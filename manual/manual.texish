@@ -38,8 +38,8 @@
 \def secname {}
 \def folio {\secno-\the\pageno}
 \def frontfolio {\roman{\the\pageno}}
-\def headrule {\vbox{\hbox to:\hsize{\hfil\sansbold{7.5}\secname}\vskip 3pt\hrule ascent:0.6}}
-\def footrule f {\vbox{\hrule ascent:0.6\vskip 3pt\hbox to:\hsize{\sansbold{7.5}\doctitle\hfil\sansbold{10}\f}}}
+\def headrule {\vbox{\hbox to:\hsize{\hfil\sansbold{7.5}\secname}\vskip 3pt\hrule height:0.6}}
+\def footrule f {\vbox{\hrule height:0.6\vskip 3pt\hbox to:\hsize{\sansbold{7.5}\doctitle\hfil\sansbold{10}\f}}}
 \def nohead {\def headline {}\def footline {}}
 \def section n name {\global\def secno {\n}\global\def secname {\upcase{\name}}\global\set pageno {1}}
 
@@ -49,7 +49,7 @@
 \def para n t {\par\medskip\noindent{\sansbold{10}\hbox to:0.45in{\n\hfil}\upcase{\t}}\par\noindent}
 
 // A section opener: the number and name centred between rules.
-\def opener n t {\hrule ascent:2\vskip 16pt\centerline{\sansbold{13}SECTION \n}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule ascent:0.6\vskip 14pt}
+\def opener n t {\hrule height:2\vskip 16pt\centerline{\sansbold{13}SECTION \n}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule height:0.6\vskip 14pt}
 
 \def caption t {\par\smallskip\centerline{\sansbold{8.5}\t}\medskip}
 
@@ -62,7 +62,7 @@
 \def fieldlabel n {{\font noto 9 regular\mono{\n}}}
 \def bitnum k {\at anchor:south {\calc{(bitw - 1 - \k) * cw + cw / 2} 18}{{\sansreg{5.5}\k}}}
 \def bitfixed b v {\rect{\calc{(bitw - 1 - \b) * cw} 0 \cw 16}\at anchor:center {\calc{(bitw - 1 - \b) * cw + cw / 2} 8}{{\sansbold{8}\v}}\bitnum{\b}}
-\def bitfield hi lo name {\rect{\calc{(bitw - 1 - \hi) * cw} 0 \calc{(\hi - \lo + 1) * cw} 16}\at anchor:center {\calc{(bitw - \hi - 1 + (\hi - \lo + 1) / 2) * cw} 8}{\fieldlabel{\name}}\for\bk{\range{\lo}{\hi}}{\bitnum{\bk}}}
+\def bitfield hi lo name {\rect{\calc{(bitw - 1 - \hi) * cw} 0 \calc{(\hi - \lo + 1) * cw} 16}\if {\= {\hi} {\lo}}\at anchor:north {\calc{(bitw - \hi - 1 + 0.5) * cw} -2}{{\sansreg{5.5}\name}}\else\at anchor:center {\calc{(bitw - \hi - 1 + (\hi - \lo + 1) / 2) * cw} 8}{\fieldlabel{\name}}\fi\for\bk{\range{\lo}{\hi}}{\bitnum{\bk}}}
 \def bitformat w cells {\set bitw {\w}\picture width:\calc{\w * cw} height:26 {\stroke{black}\nofill\linewidth{0.6}\cells}}
 
 // A worked example from formats.texish, as one row of the examples table: the assembly, its
@@ -73,10 +73,10 @@
 \def ruled {\vrule\strut\hskip 6pt}
 
 // ===== Instruction pages ==================================================================
+// Every page of Section 8 is drawn by the macros of instructions.texish, beside this file, so a
+// page's look is decided there once for all of them.
 
-\set labelw {1.35in}
-\def instrhead mn name {\hbox to:\hsize{\sansbold{20}\mn\hfil\sansbold{13}\name\hfil\sansbold{20}\mn}\vskip 3pt\hrule ascent:2\vskip 4pt}
-\def entry label {\par\medskip\noindent\llap{\hbox to:\labelw{\sansbold{9}\label\hfil}}\ignorespaces}
+\use{instructions}
 
 // ==========================================================================================
 // Front cover
@@ -145,7 +145,7 @@ purpose.
 48K is a trademark of The Bitty Computer Co.
 
 \vskip 8pt
-\hrule ascent:0.5
+\hrule height:0.5
 \vskip 10pt
 
 \font noto 8.5 bold Copyright \copyright 1979 by The Bitty Computer Co. All rights reserved.
@@ -170,7 +170,7 @@ written permission of The Bitty Computer Co.
 \vskip 0.3in
 \centerline{\sansbold{17}PREFACE}
 \vskip 10pt
-\hrule ascent:0.6
+\hrule height:0.6
 \vskip 20pt
 
 This manual describes the 48K, a 32-bit microprocessor built on a 16-bit external bus. It is written
@@ -211,8 +211,8 @@ Computer Co.
 \def tocsec t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\t}}\hfil\hbox to:0.4in{\hfil\sansbold{9.5}\pg}\par}
 \def tocpara n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
 \def tocfig n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
-\def tochead a b {\hbox to:\hsize{\sansbold{8}\hbox to:1.25in{\a\hfil}Title\hfil\b}\vskip 2pt\hrule ascent:0.6\vskip 2pt}
-\def listtitle t {\vskip 0.3in\centerline{\sansbold{17}\t}\vskip 10pt\hrule ascent:0.6\vskip 14pt}
+\def tochead a b {\hbox to:\hsize{\sansbold{8}\hbox to:1.25in{\a\hfil}Title\hfil\b}\vskip 2pt\hrule height:0.6\vskip 2pt}
+\def listtitle t {\vskip 0.3in\centerline{\sansbold{17}\t}\vskip 10pt\hrule height:0.6\vskip 14pt}
 
 \listtitle{TABLE OF CONTENTS}
 \tochead{Paragraph Number}{Page Number}
@@ -426,14 +426,14 @@ meanings. Table 2-1 gives the rule for each.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule ascent:0.6}
+\noalign{\hrule height:0.6}
 {\sansbold{7.5}BIT}&{\sansbold{7.5}FLAG}&{\sansbold{7.5}SET BY AN ADD, SUBTRACT, COMPARE OR SHIFT}\cr
-\noalign{\hrule ascent:0.6}
+\noalign{\hrule height:0.6}
 3&N Negative&To bit 31 of the result.\cr
 2&Z Zero&If the result is zero; cleared otherwise.\cr
 1&V Overflow&If the signed result does not fit in 32 bits; cleared otherwise.\cr
 0&C Carry&To the carry out of bit 31 by an add, or to the borrow by a subtract.\cr
-\noalign{\hrule ascent:0.6}
+\noalign{\hrule height:0.6}
 }}}
 \caption{Table 2-1. Condition Codes}
 
@@ -450,91 +450,96 @@ to the last bit shifted out, or clear it for a shift of zero, and always clear V
 \vfill\eject
 
 // ==========================================================================================
-// Section 8 — ADD
+// Section 8 — ADD through ANDI, each page one call of instructions.texish's macros
 // ==========================================================================================
 
 \section{8}{Instruction Descriptions}
 \global\set pageno {3}
 
-\instrhead{ADD}{Add}
+\regop{ADD}{Add}
+  {Destination \larrow{} Source1 + Source2}{rs + rt}
+  {Adds the source operands, two general registers, and stores the 32-bit result in the
+   destination register. The condition codes are set according to the result. If the destination
+   is r0 the result is discarded and only the condition codes are changed.\par\smallskip
+   \sameas{} ADD rd, rs adds rs to rd. MV rd, rs copies rs to rd: it is an ADD with r0 as the
+   second source, and so sets N and Z from the value moved and clears V and C.}
+  {*}{*}{*}{*}{\ccN\ccZ\ccV\ccC}
+  {\fmtaddlong}{two forms}
+  {\form{ADD rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs}}\form{MV rd, rs}{16-bit form: \tt{rd \larrow{} rs + r0}}}
+  {\shortform{\fmtaddshort}{ADD rd, rs}\shortform{\fmtmvshort}{MV rd, rs}}
+  {\exaddlong\exaddshort\exmvshort}
 
-{\set leftskip {\labelw}\set parskip {0pt}
+\regop{ADDC}{Add with Carry}
+  {Destination \larrow{} Source1 + Source2 + C}{rs + rt + C}
+  {Adds the source operands and the C bit, and stores the 32-bit result in the destination
+   register. N, V and C are set according to the result; Z is cleared if the result is nonzero and
+   otherwise left unchanged.\par\smallskip
+   ADDC adds numbers longer than 32 bits a word at a time, lowest word first, each word's carry
+   passed to the next in C. Begin with CMP r0, r0, which sets Z and clears C. When the last word is
+   done, Z is set only if every word of the result is zero, so the whole result is tested at
+   once.\par\smallskip
+   \sameas{} ADDC rd, rs adds rs and C to rd.}
+  {*}{*}{*}{*}{\ccN\ccZsticky\ccV\ccC}
+  {\fmtaddclong}{a form}
+  {\form{ADDC rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs + C}}}
+  {\shortform{\fmtaddcshort}{ADDC rd, rs}}
+  {\exaddclong\exaddcshort}
 
-\entry{Operation:}
-Destination \larrow{} Source1 + Source2
+\immop{ADDI}{Add Immediate}
+  {Destination \larrow{} Source + Immediate}{rs + imm}
+  {Adds a constant, sign-extended to 32 bits, to the source register and stores the result in the
+   destination register. The condition codes are set according to the result, as for
+   ADD.\par\smallskip
+   \sameas{} ADDI rd, imm adds a small constant to rd. LI rd, imm loads a small constant into rd:
+   it is an ADDI with r0 as the source, and so sets N and Z from the value loaded and clears V
+   and C.}
+  {*}{*}{*}{*}{\ccN\ccZ\ccV\ccC}
+  {\fmtaddilong}{two forms}
+  {\form{ADDI rd, imm}{16-bit form: \tt{rd \larrow{} rd + imm}}\form{LI rd, imm}{16-bit form: \tt{rd \larrow{} r0 + imm}}}
+  {\shortform{\fmtaddishort}{ADDI rd, imm}\shortform{\fmtlishort}{LI rd, imm}}
+  {\fieldsplit{imm[5], imm[4:0]}{In the 16-bit forms, a signed 6-bit constant, \textendash{}32 to
+   31, held in two pieces: bit 5 beside the opcode, bits 4\textendash{}0 at the top of the
+   halfword.}}
+  {\exaddilong\exaddishort\exlishort}
 
-\tt{rd \larrow{} rs + rt}
+\instruction{ADDPC}{Add to Program Counter}{
+  \operation{Destination \larrow{} PC + (Immediate × 2048)}{rd \larrow{} pc + (imm << 11)}
+  \syntax{\form{ADDPC rd, imm}{32-bit form}}
+  \attributes{\longonly}
+  \description{Shifts the 21-bit constant left 11 bits, adds it to the address of the ADDPC
+   instruction itself, and stores the result in the destination register. The condition codes are
+   not affected.\par\smallskip
+   A following load, store or ADDI with rd as its base supplies the low bits of a displacement,
+   so the pair reaches any address in the 4-gigabyte space from wherever the program is loaded,
+   and position-independent code needs no table of addresses.}
+  \ccnone
+  \formats{\fmtaddpclong}{}
+  \fields{\fieldrd\field{imm}{Specifies a signed 21-bit constant, the upper 21 bits of a 32-bit
+   displacement.}}
+  \examples{\exaddpclong}}
 
-\entry{Assembler Syntax:}
-\vtop{\halign{#\hfil\hskip 2em&#\hfil\cr
-\tt{ADD rd, rs, rt}&32-bit form\cr
-\tt{ADD rd, rs}&16-bit form: \tt{rd \larrow{} rd + rs}\cr
-\tt{MV rd, rs}&16-bit form: \tt{rd \larrow{} rs + r0}\cr
-}}
+\regop{AND}{AND Logical}
+  {Destination \larrow{} Source1 AND Source2}{rs \& rt}
+  {Performs a bitwise AND of the source operands and stores the result in the destination
+   register. N and Z are set according to the result. V and C are not affected, so a carry or
+   borrow from an earlier operation survives the AND.\par\smallskip
+   \sameas{} AND rd, rs ANDs rs into rd.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtandlong}{a form}
+  {\form{AND rd, rs}{16-bit form: \tt{rd \larrow{} rd \& rs}}}
+  {\shortform{\fmtandshort}{AND rd, rs}}
+  {\exandlong\exandshort}
 
-\entry{Attributes:}
-Size = (Long). One 32-bit form and two 16-bit forms; the assembler selects a 16-bit form whenever
-the operands allow.
-
-\entry{Description:}
-Adds the source operands, two general registers, and stores the 32-bit result in the destination
-register. The condition codes are set according to the result. If the destination is r0 the result
-is discarded and only the condition codes are changed.
-
-\smallskip
-Each 16-bit form is exactly equivalent to the 32-bit instruction it stands for, condition codes
-included. ADD rd, rs adds rs to rd. MV rd, rs copies rs to rd: it is an ADD with r0 as the second
-source, and so sets N and Z from the value moved and clears V and C.
-
-\entry{Condition Codes:}
-\vtop{\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule ascent:0.6}
-{\sansbold{8}N}&{\sansbold{8}Z}&{\sansbold{8}V}&{\sansbold{8}C}\cr
-\noalign{\hrule ascent:0.6}
-*&*&*&*\cr
-\noalign{\hrule ascent:0.6}
-}}
-
-\smallskip
-\noindent\hbox to:1.5em{N\hfil}Set if the result is negative. Cleared otherwise.
-
-\noindent\hbox to:1.5em{Z\hfil}Set if the result is zero. Cleared otherwise.
-
-\noindent\hbox to:1.5em{V\hfil}Set if an overflow is generated. Cleared otherwise.
-
-\noindent\hbox to:1.5em{C\hfil}Set if a carry is generated out of bit 31. Cleared otherwise.
-
-\entry{Instruction Format:}
-{\sansbold{8}32-BIT FORM}
-
-\vskip 3pt
-\noindent\fmtaddlong
-
-\vskip 6pt
-{\sansbold{8}16-BIT FORMS}
-
-\vskip 3pt
-\noindent\fmtaddshort\hskip 1.5em\raise 4pt\hbox{\tt{ADD rd, rs}}
-
-\vskip 3pt
-\noindent\fmtmvshort\hskip 1.5em\raise 4pt\hbox{\tt{MV rd, rs}}
-
-\entry{Instruction Fields:}
-rd field \textendash{} Specifies the destination register, r0\textendash{}r15; in ADD rd, rs, also the first source.
-
-rs field \textendash{} Specifies the first source register; in ADD rd, rs, the second.
-
-rt field \textendash{} Specifies the second source register.
-
-\entry{Examples:}
-\vtop{\halign{#\hfil\hskip 2em&#\hfil\hskip 2em&#\hfil\cr
-{\sansbold{7.5}ASSEMBLER SYNTAX}&{\sansbold{7.5}HEXADECIMAL}&{\sansbold{7.5}EQUIVALENT TO}\cr
-\exaddlong
-\exaddshort
-\exmvshort
-}}
-\par}
-\vfill\eject
+\immop{ANDI}{AND Immediate}
+  {Destination \larrow{} Source AND Immediate}{rs \& imm}
+  {Performs a bitwise AND of the source register and a constant, sign-extended to 32 bits, and
+   stores the result in the destination register. N and Z are set according to the result; V and
+   C are not affected.\par\smallskip
+   Because the constant is sign-extended, a small negative one keeps the high bits: ANDI rd, rs,
+   \textendash{}4 clears the low two bits, rounding an address down to a multiple of 4.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtandilong}{}{}{}{}
+  {\exandilong}
 
 // ==========================================================================================
 // Colophon — not part of the 1979 fiction
@@ -543,7 +548,7 @@ rt field \textendash{} Specifies the second source register.
 \nohead
 \vfill
 {\font noto 8 regular\set baselineskip {10}\set parskip {4pt}
-\hrule ascent:0.4
+\hrule height:0.4
 \vskip 6pt
 {\sansbold{8}About this sample}
 

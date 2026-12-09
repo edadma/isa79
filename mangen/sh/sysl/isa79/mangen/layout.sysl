@@ -1,64 +1,158 @@
 module sh.sysl.isa79.mangen
 
 import sysl.buf.{Buf, buf}
-import isa.sh.sysl.isa79.isa.{AluOp, Form, Inst, PairOp, Reg, encode}
+import isa.sh.sysl.isa79.isa.{AluOp, Form, ImmOp, Inst, PairOp, Reg, encode, reg}
 
 // An instruction format as the manual draws it, read off `isa.encode` rather than written down.
 //
 // **A format is found by probing the encoder**: the instruction is encoded once with every operand
-// zero, and once more per operand with that operand at all ones. The bits an operand's probe flips
-// are its field; every other bit is fixed, and holds what it holds in the all-zero encoding. So the
-// diagram's field boundaries and its 0s and 1s are whatever `encode` does, and cannot drift from it.
+// zero, and once more for each bit of each operand with that bit alone set. The instruction bit a
+// probe flips is where that operand bit lives; every bit no probe flips is fixed, and holds what it
+// holds in the all-zero encoding. So the diagram's field boundaries, its 0s and 1s, and the order of
+// a split field's pieces are whatever `encode` does, and cannot drift from it.
 
-// One cell of a format diagram: bits `hi` down to `lo`. A field cell carries the operand's name; a
-// fixed cell is one bit wide and carries its value, "0" or "1".
+// One cell of a format diagram: bits `hi` down to `lo`. A field cell carries the operand's name —
+// with the operand bits it holds, `imm[5]` or `imm[4:0]`, when the operand is split over several
+// cells; a fixed cell is one bit wide and carries its value, "0" or "1". A field cell also records
+// its operand, `name`, and the operand bit its bit `lo` holds, `from`; a fixed cell has "" and 0.
 struct Cell derives Eq, Display
     hi: u32
     lo: u32
     label: string
     fixed: bool
+    name: string
+    from: u32
 
-// The operand whose probe flipped `bit`, if any.
-private owner(bit: u32, names: []const string, masks: []const u32) -> Option[string]
-    for k in 0..<masks.len
-        if masks[k] >> bit & 1 == 1 then return Some(names[k])
+// Operand `name`'s bit `bit` lives at instruction bit `at`.
+struct Owner derives Eq, Display
+    name: string
+    bit: u32
+    at: u32
+
+// The one set bit of a probe's difference. A probe that flips no bit, or several, would mean the
+// operand is not a plain field (it is scaled, or folded into other bits), and the manual cannot draw it.
+place(diff: u32) -> u32
+    var at: u32 = 0
+
+    if diff == 0 || diff & (diff - 1) != 0 then panic(f"a probe flipped bits ${diff}%08X, not one bit")
+    while diff >> at != 1 do at += 1
+    at
+
+// The owner of instruction bit `at`, if any.
+private owner_at(at: u32, owners: Buf[Owner]) -> Option[Owner]
+    for o in owners
+        if o.at == at then return Some(o)
     None
 
+// How many bits operand `name` has.
+private width_of(name: string, owners: Buf[Owner]) -> u32
+    var n: u32 = 0
+
+    for o in owners
+        if o.name == name then n += 1
+    n
+
 // The cells of a `width`-bit format, high bit first. `base` is the encoding with every operand zero;
-// operand `names[k]` owns the bits set in `masks[k]`. A run of one operand's bits is one cell; every
-// bit no operand owns is a fixed cell of its own.
-layout(width: u32, base: u32, names: []const string, masks: []const u32) -> Buf[Cell]
+// `owners` says where each operand bit lives. A run of one operand's consecutive bits, high to low, is
+// one cell; every bit no operand owns is a fixed cell of its own.
+layout(width: u32, base: u32, owners: Buf[Owner]) -> Buf[Cell]
     var cells: Buf[Cell] = buf()
-    var bit = width
+    var at = width
 
-    while bit > 0
-        bit -= 1
+    while at > 0
+        at -= 1
 
-        owner(bit, names, masks) match
-            Some(name) ->
-                var lo = bit
+        owner_at(at, owners) match
+            Some(o) ->
+                var lo = at
 
-                while lo > 0 && owner(lo - 1, names, masks) == Some(name) do lo -= 1
-                cells.push(Cell(bit, lo, name, false))
-                bit = lo
-            None -> cells.push(Cell(bit, bit, if base >> bit & 1 == 1 then "1" else "0", true))
+                // Extend down while the next bit holds this operand's next lower bit.
+                loop
+                    val held = o.bit - (at - lo)
+
+                    if lo == 0 || held == 0 || owner_at(lo - 1, owners) != Some(Owner(o.name, held - 1, lo - 1)) then break
+                    lo -= 1
+
+                val low_bit = o.bit - (at - lo)
+                val label =
+                    if at - lo + 1 == width_of(o.name, owners) then o.name
+                    else if at == lo then s"${o.name}[${o.bit}]"
+                    else s"${o.name}[${o.bit}:${low_bit}]"
+
+                cells.push(Cell(at, lo, label, false, o.name, low_bit))
+                at = lo
+            None -> cells.push(Cell(at, at, if base >> at & 1 == 1 then "1" else "0", true, "", 0))
 
     cells
 end layout
 
-// `ADD rd, rs, rt`: the 32-bit R format with ADD's function and major.
-add_long() -> Buf[Cell]
-    val zero = encode(Inst.Op(AluOp.Add, Reg.R0, Reg.R0, Reg.R0))
-    val rt = encode(Inst.Op(AluOp.Add, Reg.R0, Reg.R0, Reg.R15)) ^ zero
-    val rs = encode(Inst.Op(AluOp.Add, Reg.R0, Reg.R15, Reg.R0)) ^ zero
-    val rd = encode(Inst.Op(AluOp.Add, Reg.R15, Reg.R0, Reg.R0)) ^ zero
+// `1 << j` as a `w`-bit signed value: the top bit is the negative one.
+signed_bit(j: u32, w: u32) -> int = if j == w - 1 then -(1 << j) else 1 << j
 
-    layout(32, zero, ["rt", "rs", "rd"], [rt, rs, rd])
+// `op rd, rs, rt`: the 32-bit R format with `op`'s function and major 0.
+alu_long(op: AluOp) -> Buf[Cell]
+    val zero = encode(Inst.Op(op, Reg.R0, Reg.R0, Reg.R0))
+    var owners: Buf[Owner] = buf()
+
+    for j in 0..<4
+        val r = reg(1 << j)
+
+        owners.push(Owner("rd", j, place(encode(Inst.Op(op, r, Reg.R0, Reg.R0)) ^ zero)))
+        owners.push(Owner("rs", j, place(encode(Inst.Op(op, Reg.R0, r, Reg.R0)) ^ zero)))
+        owners.push(Owner("rt", j, place(encode(Inst.Op(op, Reg.R0, Reg.R0, r)) ^ zero)))
+
+    layout(32, zero, owners)
+
+// `op rd, rs, simm17`: the 32-bit I format with `op`'s major.
+imm_long(op: ImmOp) -> Buf[Cell]
+    val zero = encode(Inst.AluImm(op, Reg.R0, Reg.R0, 0))
+    var owners: Buf[Owner] = buf()
+
+    for j in 0..<4
+        val r = reg(1 << j)
+
+        owners.push(Owner("rd", j, place(encode(Inst.AluImm(op, r, Reg.R0, 0)) ^ zero)))
+        owners.push(Owner("rs", j, place(encode(Inst.AluImm(op, Reg.R0, r, 0)) ^ zero)))
+    for j in 0..<17
+        owners.push(Owner("imm", j, place(encode(Inst.AluImm(op, Reg.R0, Reg.R0, i17(signed_bit(j, 17)))) ^ zero)))
+
+    layout(32, zero, owners)
+
+// `ADDPC rd, imm21`: the 32-bit U format with major 10.
+addpc_long() -> Buf[Cell]
+    val zero = encode(Inst.Addpc(Reg.R0, 0))
+    var owners: Buf[Owner] = buf()
+
+    for j in 0..<4
+        owners.push(Owner("rd", j, place(encode(Inst.Addpc(reg(1 << j), 0)) ^ zero)))
+    for j in 0..<21
+        owners.push(Owner("imm", j, place(encode(Inst.Addpc(Reg.R0, i21(signed_bit(j, 21)))) ^ zero)))
+
+    layout(32, zero, owners)
 
 // A quadrant-1 two-register form, `op rd, rs`.
 pair_short(op: PairOp) -> Buf[Cell]
     val zero = u32(encode(Form.RegReg(op, Reg.R0, Reg.R0)))
-    val rs = u32(encode(Form.RegReg(op, Reg.R0, Reg.R15))) ^ zero
-    val rd = u32(encode(Form.RegReg(op, Reg.R15, Reg.R0))) ^ zero
+    var owners: Buf[Owner] = buf()
 
-    layout(16, zero, ["rs", "rd"], [rs, rd])
+    for j in 0..<4
+        val r = reg(1 << j)
+
+        owners.push(Owner("rd", j, place(u32(encode(Form.RegReg(op, r, Reg.R0))) ^ zero)))
+        owners.push(Owner("rs", j, place(u32(encode(Form.RegReg(op, Reg.R0, r))) ^ zero)))
+
+    layout(16, zero, owners)
+
+// A quadrant-1 register-and-simm6 form: `ADDI rd, simm6` (`li` false) or `LI rd, simm6` (`li` true).
+imm_short(li: bool) -> Buf[Cell]
+    val zero = u32(encode(short_imm(li, Reg.R0, 0)))
+    var owners: Buf[Owner] = buf()
+
+    for j in 0..<4
+        owners.push(Owner("rd", j, place(u32(encode(short_imm(li, reg(1 << j), 0))) ^ zero)))
+    for j in 0..<6
+        owners.push(Owner("imm", j, place(u32(encode(short_imm(li, Reg.R0, i6(signed_bit(j, 6))))) ^ zero)))
+
+    layout(16, zero, owners)
+
+private short_imm(li: bool, rd: Reg, imm: i6) -> Form = if li then Form.Li(rd, imm) else Form.AddiShort(rd, imm)

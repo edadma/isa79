@@ -1,0 +1,162 @@
+// instructions — the macros that draw the instruction pages of Section 8 of the 48K manual. Loaded by
+// manual.texish with \use{instructions}; it uses that file's type macros (sansbold, tt, larrow,
+// ruled, example) and the format and example macros k48mangen writes into formats.texish.
+//
+// A page is built in three layers, so that its look is decided once, here, for every page:
+//
+//   1. The page and its entries. instruction{MN}{Name}{entries} sets the head and the label
+//      column; each entry (operation, syntax, attributes, description, ccodes, formats, fields,
+//      examples) sets its label and its body. Restyle an entry here and it changes on every page.
+//   2. The standard wording: the condition-code sentences, the attribute lines and the field
+//      descriptions that many pages share, each written once.
+//   3. The families. regop draws a register-to-register ALU page and immop an immediate ALU
+//      page from only what differs between the members of the family. A page that belongs to no
+//      family (ADDPC) is written with the entries of layer 1 directly.
+//
+// Each entry ends its own paragraphs, and none begins with \par: the entry label is set at the start
+// of a paragraph, and a \par straight after it would leave the label standing alone.
+//
+// This is a package, so a line break in a body below is layout and sets nothing; a space typed within
+// a line is still set.
+
+// ===== Layer 1 — the page and its entries ==================================================
+
+\set labelw {1.35in}
+
+\def instrhead mn name {
+  \hbox to:\hsize{\sansbold{20}\mn\hfil\sansbold{13}\name\hfil\sansbold{20}\mn}
+  \vskip 3pt\hrule height:2\vskip 4pt
+}
+
+// A label in the left column, with the entry's text beginning level with it.
+\def entry label {\par\medskip\noindent\llap{\hbox to:\labelw{\sansbold{9}\label\hfil}}\ignorespaces}
+
+// One page: the head, then the entries hung from the label column, then a new page.
+\def instruction mn name body {
+  \instrhead{\mn}{\name}
+  {\set leftskip {\labelw}\set parskip {0pt}
+   \body\par}
+  \vfill\eject
+}
+
+// The operation in words, then as a formula.
+\def operation words formula {
+  \entry{Operation:}\words\par
+  \smallskip\noindent\tt{\formula}\par
+}
+
+// The assembler syntax: a table of form rows, each written \form{assembly}{note}.
+\def syntax rows {\entry{Assembler Syntax:}\vtop{\halign{#\hfil\hskip 2em&#\hfil\cr\rows}}\par}
+\def form asm note {\tt{\asm}&\note\cr}
+
+\def attributes t {\entry{Attributes:}\t\par}
+\def description t {\entry{Description:}\t\par}
+
+// The condition codes: the four-flag box, then one \cc line per flag.
+\def ccbox nf zf vf cf {
+  \vtop{\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+    \noalign{\hrule height:0.6}
+    {\sansbold{8}N}&{\sansbold{8}Z}&{\sansbold{8}V}&{\sansbold{8}C}\cr
+    \noalign{\hrule height:0.6}
+    \nf&\zf&\vf&\cf\cr
+    \noalign{\hrule height:0.6}}}
+}
+\def ccodes nf zf vf cf notes {
+  \entry{Condition Codes:}\ccbox{\nf}{\zf}{\vf}{\cf}\par
+  \smallskip\notes
+}
+\def cc flag t {\noindent\hbox to:1.5em{\flag\hfil}\t\par}
+
+// The instruction formats: the 32-bit diagram, then any 16-bit ones, each \shortform{diagram}
+// {assembly}. `heading` is FORM or FORMS.
+\def formats long shorts {
+  \entry{Instruction Format:}{\sansbold{8}32-BIT FORM}\par
+  \vskip 3pt\noindent\long\par
+  \shorts
+}
+\def shortforms heading body {
+  \vskip 6pt\noindent{\sansbold{8}16-BIT \heading}\par
+  \body
+}
+\def shortform f asm {\vskip 8pt\noindent\f\hskip 1.5em\raise 4pt\hbox{\tt{\asm}}\par}
+
+// The fields, one \field{name}{text} each.
+\def fields body {\entry{Instruction Fields:}\body}
+\def field name t {\name{} field \textendash{} \t\par}
+\def fieldsplit names t {\names{} fields \textendash{} \t\par}
+
+// The worked examples: rows from formats.texish, each the encoder's own.
+\def examples rows {
+  \entry{Examples:}
+  \vtop{\halign{#\hfil\hskip 2em&#\hfil\hskip 2em&#\hfil\cr
+    {\sansbold{7.5}ASSEMBLER SYNTAX}&{\sansbold{7.5}HEXADECIMAL}&{\sansbold{7.5}EQUIVALENT TO}\cr
+    \rows}}\par
+}
+
+// ===== Layer 2 — the standard wording ======================================================
+// In the condition-code box, * means set by the result and a dash means not affected.
+
+\def ccN {\cc{N}{Set if the result is negative. Cleared otherwise.}}
+\def ccZ {\cc{Z}{Set if the result is zero. Cleared otherwise.}}
+\def ccZsticky {\cc{Z}{Cleared if the result is nonzero. Unchanged otherwise.}}
+\def ccV {\cc{V}{Set if an overflow is generated. Cleared otherwise.}}
+\def ccC {\cc{C}{Set if a carry is generated out of bit 31. Cleared otherwise.}}
+\def ccnot flag {\cc{\flag}{Not affected.}}
+\def ccnone {\entry{Condition Codes:}Not affected.\par}
+
+// The attributes line of an instruction with no 16-bit form, and of one with `count` of them ("a
+// form", "two forms").
+\def longonly {Size = (Long). One 32-bit form.}
+\def withshort count {Size = (Long). One 32-bit form, and \count{} in 16 bits; the assembler selects a 16-bit form whenever the operands allow.}
+
+// The sentence every page with 16-bit forms carries.
+\def sameas {A 16-bit form is exactly equivalent to the 32-bit instruction it stands for, condition codes included.}
+
+\def fieldrd {\field{rd}{Specifies the destination register, r0\textendash{}r15.}}
+\def fieldimm {\field{imm}{Specifies a signed 17-bit constant, \textendash{}65,536 to 65,535, extended to 32 bits by copying bit 16.}}
+
+// ===== Layer 3 — the families ==============================================================
+//
+// regop{MN}{Name}{operation in words}{right-hand side}{description}
+//      {N}{Z}{V}{C}{flag lines}
+//      {32-bit diagram}{16-bit count}{16-bit syntax rows}{16-bit diagrams}{example rows}
+//
+// A register-to-register operation, rd <- rs op rt. The 16-bit count is "a form" or "two forms";
+// left empty, every mention of 16-bit forms is left out, and the last three 16-bit arguments are
+// empty too.
+\def regop mn name words rhs desc nf zf vf cf notes long count shortrows shorts exrows {
+  \instruction{\mn}{\name}{
+    \operation{\words}{rd \larrow{} \rhs}
+    \syntax{\form{\mn{} rd, rs, rt}{32-bit form}\shortrows}
+    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \description{\desc}
+    \ccodes{\nf}{\zf}{\vf}{\cf}{\notes}
+    \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
+    \fields{
+      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {\count}; in \mn{} rd, rs, also the first source\fi.}
+      \field{rs}{Specifies the first source register\if {\count}; in \mn{} rd, rs, the second\fi.}
+      \field{rt}{Specifies the second source register.}}
+    \examples{\exrows}}
+}
+
+// immop{MN}{Name}{operation in words}{right-hand side}{description}
+//      {N}{Z}{V}{C}{flag lines}
+//      {32-bit diagram}{16-bit count}{16-bit syntax rows}{16-bit diagrams}{16-bit field lines}
+//      {example rows}
+//
+// A register-and-constant operation, rd <- rs op imm; the 16-bit arguments as for regop.
+\def immop mn name words rhs desc nf zf vf cf notes long count shortrows shorts shortfields exrows {
+  \instruction{\mn}{\name}{
+    \operation{\words}{rd \larrow{} \rhs}
+    \syntax{\form{\mn{} rd, rs, imm}{32-bit form}\shortrows}
+    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \description{\desc}
+    \ccodes{\nf}{\zf}{\vf}{\cf}{\notes}
+    \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
+    \fields{
+      \fieldrd
+      \field{rs}{Specifies the source register, r0\textendash{}r15.}
+      \fieldimm
+      \shortfields}
+    \examples{\exrows}}
+}
