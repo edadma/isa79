@@ -4,7 +4,7 @@
 \def headline {}
 \def footline {\footrule{\folio}}
 
-\opener{A}{Opcode Map}
+\appendixopener{A}{Opcode Map}
 
 // To be written.
 \vfill\eject

@@ -4,7 +4,7 @@
 \def headline {}
 \def footline {\footrule{\folio}}
 
-\opener{C}{Pin Assignments}
+\appendixopener{C}{Pin Assignments}
 
 // To be written.
 \vfill\eject

@@ -8,10 +8,9 @@ contents page are the director's to reconcile; report the number of pages your p
 
 ## Building
 
-Render from this directory with the development texish build, which the manual needs until the next
-texish release (the released 0.32.3 cannot set `&` and `#` in an included file):
-
-    /Users/ed/.claude/tmp/claude-501/s/869233372708/scratchpad/texish-dev/prefix/bin/texish manual.texish
+Render from this directory with `texish manual.texish`. The manual needs texish 0.32.4 or later: 0.32.3
+cannot set `&` and `#` in an included file. Until 0.32.4 is released, use a texish built from its
+`dev` branch.
 
 `formats.texish` is generated and git-ignored. Regenerate it from the repo root with
 `sysl run -p mangen --bin k48mangen . -- manual/formats.texish`, under marshal. Look at your pages

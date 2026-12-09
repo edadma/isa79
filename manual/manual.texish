@@ -48,8 +48,10 @@
 // A paragraph heading in the period's decimal numbering: "2.1 INTRODUCTION".
 \def para n t {\par\medskip\noindent{\sansbold{10}\hbox to:0.45in{\n\hfil}\upcase{\t}}\par\noindent}
 
-// A section opener: the number and name centred between rules.
-\def opener n t {\hrule height:2\vskip 16pt\centerline{\sansbold{13}SECTION \n}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule height:0.6\vskip 14pt}
+// A section or appendix opener: the kind and number, then the name, centred between rules.
+\def openerof kind n t {\hrule height:2\vskip 16pt\centerline{\sansbold{13}\kind{} \n}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule height:0.6\vskip 14pt}
+\def opener n t {\openerof{SECTION}{\n}{\t}}
+\def appendixopener n t {\openerof{APPENDIX}{\n}{\t}}
 
 \def caption t {\par\smallskip\centerline{\sansbold{8.5}\t}\medskip}
 
