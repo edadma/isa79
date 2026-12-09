@@ -1,4 +1,4 @@
-; bars.s -- Studio 48's video, shown off: sixteen colour bars at 320 x 200, then a checkerboard in
+; bars.s -- the Bitty ST's video, shown off: sixteen colour bars at 320 x 200, then a checkerboard in
 ; monochrome at 640 x 400 (docs/machine.md).
 ;
 ; Bare, from reset: no kernel. The general vector takes the vertical-blank interrupt (level 4),

@@ -1,6 +1,6 @@
 // k48emu: the 48K emulator. Runs an image hosted (user mode, system calls and TLB refills served by
 // the emulator) until the program calls `exit`, and exits with the program's status; 134 when it
-// calls `abort`. `--bare` runs it from reset at physical 0 with nothing hosted, on Studio 48's
+// calls `abort`. `--bare` runs it from reset at physical 0 with nothing hosted, on the Bitty ST's
 // devices (`docs/machine.md`); `--snapshot-at` writes the screen as a PNG at a vertical blank.
 // `--stats` prints the counters the design is measured by (`docs/timing.md`).
 //

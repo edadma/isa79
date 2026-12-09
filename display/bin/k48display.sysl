@@ -1,4 +1,4 @@
-// k48display: Studio 48 in a window (`docs/machine.md`). Runs a bare image from reset in real time
+// k48display: the Bitty ST in a window (`docs/machine.md`). Runs a bare image from reset in real time
 // at 8 MHz, drawing the screen at each vertical blank and feeding the host's keyboard and mouse to
 // the machine; `--fast` runs as fast as the host can, `--zoom N` enlarges the window. Closing the
 // window ends the run; the exit status is r1's low byte if the machine halted, else 0.

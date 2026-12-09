@@ -137,7 +137,7 @@ leaves reset state undefined, the emulator's choice is:
 - no physical address asserts the bus error pin (the `emu` library's `berr_lo`/`berr_hi` set a
   range that does, for tests).
 
-**The devices are Studio 48's** ([machine.md](machine.md)): the top 64 KB of physical memory,
+**The devices are the Bitty ST's** ([machine.md](machine.md)): the top 64 KB of physical memory,
 0xFF_0000–0xFF_FFFF, is the device page — video, palette, vertical blank, timer, keyboard and
 mouse — and RAM is the 16 MB below it. **There is no text output device.** Nothing a bare program
 stores reaches the host's stdout or stderr, so a bare kernel keeps its console in its own memory,

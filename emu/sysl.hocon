@@ -4,7 +4,7 @@
 // design is measured by — bus cycles, halfwords replayed in loop mode, instructions and an
 // estimated clock count (`docs/timing.md`). In hosted mode the ABI's system calls and user TLB
 // misses are served by the emulator itself, files only beneath a root directory (`docs/abi.md`).
-// In bare mode the machine is Studio 48 (`docs/machine.md`): a device page at the top of physical
+// In bare mode the machine is the Bitty ST (`docs/machine.md`): a device page at the top of physical
 // memory with video, palette, vertical blank, timer, keyboard and mouse, and the screen rendered to
 // RGB and written as a PNG. Module `sh.sysl.isa79.emu`. The command `k48emu` is `bin/k48emu.sysl`.
 
