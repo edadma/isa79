@@ -1,0 +1,15 @@
+\regop{REM}{Remainder, Signed}
+  {Destination \larrow{} Source1 \textendash{} (Source1 ÷ Source2) × Source2, signed}{rs - (rs / rt) × rt}
+  {Divides the first source operand by the second as signed numbers and stores the remainder in
+   the destination register. The quotient is rounded toward zero, so the remainder takes the sign
+   of the first source. N and Z are set according to the result. V and C are not
+   affected.\par\smallskip
+   If the second source is zero the processor takes the \italic{divide by zero} exception before
+   the destination register is written. The remainder of 0x80000000 divided by \textendash{}1 is 0,
+   and V is not set.\par\smallskip
+   A REM directly after a DIV with the same source registers, with neither register written by the
+   DIV, takes the leftover remainder in one cycle; the result is identical either way and only the
+   time differs.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtremlong}{}{}{}
+  {\exremlong}

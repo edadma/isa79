@@ -1,0 +1,13 @@
+\unop{SEXTB}{Sign Extend Byte}
+  {Destination \larrow{} Source bits 7:0, sign-extended}{sext(rs[7:0])}
+  {Copies bits 7:0 of the source register to the low byte of the destination register and fills
+   bits 31:8 with copies of bit 7. N and Z are set according to the result. V and C are not
+   affected.\par\smallskip
+   Arithmetic is 32 bits wide. SEXTB narrows a result to a signed byte, as a cast does, or makes a
+   byte variable kept in a register wrap as it would in memory.\par\smallskip
+   \sameas{} SEXTB rd extends the byte in rd in place.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtsextblong}{a form}
+  {\form{SEXTB rd}{16-bit form: \tt{rd \larrow{} sext(rd[7:0])}}}
+  {\shortform{\fmtsextbshort}{SEXTB rd}}
+  {\exsextblong\exsextbshort}

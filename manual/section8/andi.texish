@@ -1,0 +1,10 @@
+\immop{ANDI}{AND Immediate}
+  {Destination \larrow{} Source AND Immediate}{rs \& imm}
+  {Performs a bitwise AND of the source register and a constant, sign-extended to 32 bits, and
+   stores the result in the destination register. N and Z are set according to the result; V and
+   C are not affected.\par\smallskip
+   Because the constant is sign-extended, a small negative one keeps the high bits: ANDI rd, rs,
+   \textendash{}4 clears the low two bits, rounding an address down to a multiple of 4.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtandilong}{}{}{}{}
+  {\exandilong}

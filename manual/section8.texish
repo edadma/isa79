@@ -1,90 +1,171 @@
-// Section 8 — Instruction Descriptions. Included by manual.texish. Each page is one call of the
-// macros of instructions.texish.
+// Section 8 — Instruction Descriptions. Included by manual.texish. The section opens with the
+// introduction and the notation, then includes one file per instruction, in alphabetical order of
+// mnemonic. Each page is one call of the macros of instructions.texish; a file holding only a
+// comment is a page not yet written.
 
 \section{8}{Instruction Descriptions}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{8}{Instruction Descriptions}
+
+\para{8.1}{Introduction}
+This section describes every instruction of the 48K, one to a page, in alphabetical order of
+mnemonic. The 48K has 63 instructions. Bcc, the conditional branch, is described once for all of its
+sixteen conditions. Each instruction is described in the 32-bit encoding that defines it; where it
+also has a 16-bit form, the form is described on the same page.
+
+A page has the following entries.
+
+\smallskip
+\halign{\hskip 1em\sansbold{8}#\hfil\hskip 1.5em&#\hfil\cr
+OPERATION&What the instruction does, in words and then as a formula.\cr
+ASSEMBLER SYNTAX&Each form the assembler reads, 16-bit forms and aliases included.\cr
+ATTRIBUTES&The size of the instruction: the 32-bit form, and the number of 16-bit forms.\cr
+DESCRIPTION&The action in full, with its special cases.\cr
+CONDITION CODES&A box showing the effect on N, Z, V and C, and a line for each flag.\cr
+INSTRUCTION FORMAT&A diagram of each encoding, high bit at the left.\cr
+INSTRUCTION FIELDS&The meaning of each named field.\cr
+EXAMPLES&Assembled instructions, in hexadecimal.\cr}
+
+\para{8.2}{Notation}
+Table 8-1 gives the symbols used in the operation formulas and the register and field names.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}SYMBOL}&{\sansbold{7.5}MEANING}&{\sansbold{7.5}NOTE}\cr
+\noalign{\hrule height:0.6}
+rd&Destination register&A 4-bit field, naming r0\textendash{}r15.\cr
+rs, rt&Source registers&Reading r0 gives 0; writing r0 changes nothing.\cr
+imm&Immediate constant&Always sign-extended to 32 bits.\cr
+shamt, amount&Shift amount&0 to 31.\cr
+pc&Address of the instruction&Used for r0 as a base, and by ADDPC.\cr
+\larrow{}&Is replaced by&\cr
++ \textendash{} × ÷&Add, subtract, multiply, divide&\cr
+\&  |  ^&Bitwise AND, OR, exclusive OR&\cr
+<< >>&Shift left, shift right&\cr
+mod&Remainder of unsigned division&\cr
+x[h:l]&Bits h to l of x&Bits are numbered from 0, the low bit.\cr
+clz(x)&Leading zero bits of x&The number of zero bits above the highest 1 bit.\cr
+sext, zext&Sign-extended, zero-extended&To 32 bits.\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 8-1. Notation}
+
+The condition-code box of each page names N, Z, V and C in turn, with one of these entries beneath
+each. The condition codes are described in paragraph 2.5.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}ENTRY}&{\sansbold{7.5}MEANING}\cr
+\noalign{\hrule height:0.6}
+*&Set or cleared according to the result.\cr
+\textendash{}&Not affected.\cr
+0&Always cleared.\cr
+1&Always set.\cr
+U&Undefined.\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 8-2. Condition Code Entries}
+
+The 16-bit forms are described under the 32-bit instruction each one expands to. A 16-bit form is
+exactly equivalent to that instruction in every respect, condition codes included. Where a form names
+two registers, as in ADD rd, rs, the first is both the destination and the first source. The
+assembler chooses a 16-bit form whenever the instruction has one and the operands allow it, and the
+suffix .W, as in ADD.W, forces the 32-bit encoding. A 16-bit form whose expansion is illegal is
+illegal.
+
+A field of an instruction marked 0 in a diagram must be zero. An instruction with a nonzero bit in
+such a field, or with an unassigned opcode or function code, takes the \italic{illegal instruction}
+exception.
+
+The assembler also reads the aliases of Table 8-3. They are not instructions of their own, and have
+no pages: each is described on the page of the instruction it stands for.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}ALIAS}&{\sansbold{7.5}STANDS FOR}&{\sansbold{7.5}SEE}\cr
+\noalign{\hrule height:0.6}
+MV rd, rs&ADD rd, rs, r0&ADD\cr
+LI rd, imm&ADDI rd, r0, imm&ADDI\cr
+CMP rs, rt&SUB r0, rs, rt&SUB\cr
+TST rs&OR r0, rs, r0&OR\cr
+NOP&ADD r0, r0, r0&ADD\cr
+J target&JAL r0, target&JAL\cr
+CALL target&JAL r14, target&JAL\cr
+JR rs&JALR r0, [rs]&JALR\cr
+RET&JALR r0, [r14]&JALR\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 8-3. Assembler Aliases}
+\vfill\eject
+
+\def headline {\headrule}
 \global\set pageno {3}
 
-\regop{ADD}{Add}
-  {Destination \larrow{} Source1 + Source2}{rs + rt}
-  {Adds the source operands, two general registers, and stores the 32-bit result in the
-   destination register. The condition codes are set according to the result. If the destination
-   is r0 the result is discarded and only the condition codes are changed.\par\smallskip
-   \sameas{} ADD rd, rs adds rs to rd. MV rd, rs copies rs to rd: it is an ADD with r0 as the
-   second source, and so sets N and Z from the value moved and clears V and C.}
-  {*}{*}{*}{*}{\ccN\ccZ\ccV\ccC}
-  {\fmtaddlong}{two forms}
-  {\form{ADD rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs}}\form{MV rd, rs}{16-bit form: \tt{rd \larrow{} rs + r0}}}
-  {\shortform{\fmtaddshort}{ADD rd, rs}\shortform{\fmtmvshort}{MV rd, rs}}
-  {\exaddlong\exaddshort\exmvshort}
-
-\regop{ADDC}{Add with Carry}
-  {Destination \larrow{} Source1 + Source2 + C}{rs + rt + C}
-  {Adds the source operands and the C bit, and stores the 32-bit result in the destination
-   register. N, V and C are set according to the result; Z is cleared if the result is nonzero and
-   otherwise left unchanged.\par\smallskip
-   ADDC adds numbers longer than 32 bits a word at a time, lowest word first, each word's carry
-   passed to the next in C. Begin with CMP r0, r0, which sets Z and clears C. When the last word is
-   done, Z is set only if every word of the result is zero, so the whole result is tested at
-   once.\par\smallskip
-   \sameas{} ADDC rd, rs adds rs and C to rd.}
-  {*}{*}{*}{*}{\ccN\ccZsticky\ccV\ccC}
-  {\fmtaddclong}{a form}
-  {\form{ADDC rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs + C}}}
-  {\shortform{\fmtaddcshort}{ADDC rd, rs}}
-  {\exaddclong\exaddcshort}
-
-\immop{ADDI}{Add Immediate}
-  {Destination \larrow{} Source + Immediate}{rs + imm}
-  {Adds a constant, sign-extended to 32 bits, to the source register and stores the result in the
-   destination register. The condition codes are set according to the result, as for
-   ADD.\par\smallskip
-   \sameas{} ADDI rd, imm adds a small constant to rd. LI rd, imm loads a small constant into rd:
-   it is an ADDI with r0 as the source, and so sets N and Z from the value loaded and clears V
-   and C.}
-  {*}{*}{*}{*}{\ccN\ccZ\ccV\ccC}
-  {\fmtaddilong}{two forms}
-  {\form{ADDI rd, imm}{16-bit form: \tt{rd \larrow{} rd + imm}}\form{LI rd, imm}{16-bit form: \tt{rd \larrow{} r0 + imm}}}
-  {\shortform{\fmtaddishort}{ADDI rd, imm}\shortform{\fmtlishort}{LI rd, imm}}
-  {\fieldsplit{imm[5], imm[4:0]}{In the 16-bit forms, a signed 6-bit constant, \textendash{}32 to
-   31, held in two pieces: bit 5 beside the opcode, bits 4\textendash{}0 at the top of the
-   halfword.}}
-  {\exaddilong\exaddishort\exlishort}
-
-\instruction{ADDPC}{Add to Program Counter}{
-  \operation{Destination \larrow{} PC + (Immediate × 2048)}{rd \larrow{} pc + (imm << 11)}
-  \syntax{\form{ADDPC rd, imm}{32-bit form}}
-  \attributes{\longonly}
-  \description{Shifts the 21-bit constant left 11 bits, adds it to the address of the ADDPC
-   instruction itself, and stores the result in the destination register. The condition codes are
-   not affected.\par\smallskip
-   A following load, store or ADDI with rd as its base supplies the low bits of a displacement,
-   so the pair reaches any address in the 4-gigabyte space from wherever the program is loaded,
-   and position-independent code needs no table of addresses.}
-  \ccnone
-  \formats{\fmtaddpclong}{}
-  \fields{\fieldrd\field{imm}{Specifies a signed 21-bit constant, the upper 21 bits of a 32-bit
-   displacement.}}
-  \examples{\exaddpclong}}
-
-\regop{AND}{AND Logical}
-  {Destination \larrow{} Source1 AND Source2}{rs \& rt}
-  {Performs a bitwise AND of the source operands and stores the result in the destination
-   register. N and Z are set according to the result. V and C are not affected, so a carry or
-   borrow from an earlier operation survives the AND.\par\smallskip
-   \sameas{} AND rd, rs ANDs rs into rd.}
-  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
-  {\fmtandlong}{a form}
-  {\form{AND rd, rs}{16-bit form: \tt{rd \larrow{} rd \& rs}}}
-  {\shortform{\fmtandshort}{AND rd, rs}}
-  {\exandlong\exandshort}
-
-\immop{ANDI}{AND Immediate}
-  {Destination \larrow{} Source AND Immediate}{rs \& imm}
-  {Performs a bitwise AND of the source register and a constant, sign-extended to 32 bits, and
-   stores the result in the destination register. N and Z are set according to the result; V and
-   C are not affected.\par\smallskip
-   Because the constant is sign-extended, a small negative one keeps the high bits: ANDI rd, rs,
-   \textendash{}4 clears the low two bits, rounding an address down to a multiple of 4.}
-  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
-  {\fmtandilong}{}{}{}{}
-  {\exandilong}
+\include{section8/add.texish}
+\include{section8/addc.texish}
+\include{section8/addi.texish}
+\include{section8/addpc.texish}
+\include{section8/and.texish}
+\include{section8/andi.texish}
+\include{section8/bcc.texish}
+\include{section8/break.texish}
+\include{section8/cas.texish}
+\include{section8/clz.texish}
+\include{section8/cmpi.texish}
+\include{section8/dbnz.texish}
+\include{section8/div.texish}
+\include{section8/divu.texish}
+\include{section8/eret.texish}
+\include{section8/jal.texish}
+\include{section8/jalr.texish}
+\include{section8/lb.texish}
+\include{section8/lbu.texish}
+\include{section8/lh.texish}
+\include{section8/lhu.texish}
+\include{section8/link.texish}
+\include{section8/lui.texish}
+\include{section8/lw.texish}
+\include{section8/mfsr.texish}
+\include{section8/movem.texish}
+\include{section8/mtsr.texish}
+\include{section8/mul.texish}
+\include{section8/mulh.texish}
+\include{section8/mulhu.texish}
+\include{section8/or.texish}
+\include{section8/ori.texish}
+\include{section8/rem.texish}
+\include{section8/remu.texish}
+\include{section8/sb.texish}
+\include{section8/sextb.texish}
+\include{section8/sexth.texish}
+\include{section8/sh.texish}
+\include{section8/sll.texish}
+\include{section8/slli.texish}
+\include{section8/slt.texish}
+\include{section8/slti.texish}
+\include{section8/sltiu.texish}
+\include{section8/sltu.texish}
+\include{section8/sra.texish}
+\include{section8/srai.texish}
+\include{section8/srl.texish}
+\include{section8/srli.texish}
+\include{section8/sub.texish}
+\include{section8/subc.texish}
+\include{section8/sw.texish}
+\include{section8/swap.texish}
+\include{section8/syscall.texish}
+\include{section8/tlbp.texish}
+\include{section8/tlbwi.texish}
+\include{section8/tlbwr.texish}
+\include{section8/unlk.texish}
+\include{section8/wait.texish}
+\include{section8/xor.texish}
+\include{section8/xori.texish}
+\include{section8/xsr.texish}
+\include{section8/zextb.texish}
+\include{section8/zexth.texish}

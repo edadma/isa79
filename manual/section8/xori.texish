@@ -1,0 +1,9 @@
+\immop{XORI}{Exclusive OR Immediate}
+  {Destination \larrow{} Source XOR Immediate}{rs ^ imm}
+  {Performs a bitwise exclusive OR of the source register and a constant, sign-extended to 32
+   bits, and stores the result in the destination register. N and Z are set according to the
+   result; V and C are not affected.\par\smallskip
+   Because the constant is sign-extended, XORI rd, rs, \textendash{}1 complements every bit of rs.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtxorilong}{}{}{}{}
+  {\exxorilong}

@@ -1,0 +1,11 @@
+\shiftop{SRAI}{Shift Right Arithmetic Immediate}
+  {Destination \larrow{} Source shifted right by Amount, sign in}{rs >> amount}
+  {Shifts the source register right by the amount given in the instruction, 0 to 31, filling the
+   vacated high bits with copies of bit 31 of the source, and stores the result in the destination
+   register. N and Z are set according to the result. C is the last bit shifted out, or 0 for a
+   shift of 0. V is cleared.\par\smallskip
+   \sameas{} SRAI rd, amount shifts rd right.}
+  {\fmtsrailong}{a form}
+  {\form{SRAI rd, amount}{16-bit form: \tt{rd \larrow{} rd >> amount, sign in}}}
+  {\shortform{\fmtsraishort}{SRAI rd, amount}}
+  {\exsrailong\exsraishort}
