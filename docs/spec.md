@@ -599,6 +599,36 @@ int, long and pointers are 32 bits; arguments go in registers, and the hardware 
 
 Arguments past the fourth, and variadic arguments, go on the stack. Structs over 8 bytes return through a hidden pointer. A system call is `SYSCALL` with the call number in r1 and arguments in r2–r4; the result comes back in r1.
 
+## Block diagram
+
+The blocks of the transistor budget below, arranged by the pipeline stage that uses them:
+
+```
+                  ┌──────────────────────── 48K ─────────────────────────┐
+  A23–A1  ◄───────┤  BUS INTERFACE ◄──── TLB: 32 entries, ASID tags      │
+  D15–D0  ◄──────►│  byte lanes,         (virtual → physical, 4 KB pages)│
+  AS R/W DTACK... │  16/32-bit assembly        ▲                         │
+                  │      │                     │ addresses               │
+                  │      ▼                     │                         │
+  FETCH           │  PREFETCH QUEUE ──► 16→32-bit ──► DECODE PLA         │
+                  │  12 halfwords,      expansion     hardwired control, │
+                  │  loop-mode replay                 ~250 terms,        │
+                  │      ▲                            no microcode       │
+                  │  PC, incrementer,                     │              │
+                  │  branch adder                         ▼              │
+  DECODE/READ     │                     REGISTER FILE 15 × 32            │
+                  │                     2 read ports, 1 write port       │
+                  │                        │          │      ▲           │
+                  │                        ▼          ▼      │ bypass    │
+  EXECUTE/MEMORY  │          ALU 32  │ BARREL SHIFTER │ MUL/DIV          │
+                  │      (Manchester carry, SLT, CLZ)   (Booth, 2 bits/  │
+                  │                                      cycle)          │
+                  │  FLAGS + MOVEM sequencer    SYSTEM REGISTERS         │
+                  │  (NZCV, CAS sequencing)     STATUS CAUSE EPC         │
+                  │                             BADVADDR ENTRYHI/LO ...  │
+                  └──────────────────────────────────────────────────────┘
+```
+
 ## Transistor budget
 
 The estimate is 41–59k transistor sites, 60–87% of the 68000's \~68k; the middle of the range, about 50k, is a quarter smaller. These are hand estimates for NMOS depletion-load logic; the real figure comes from synthesising RTL with Yosys and counting sites from the netlist, then counting the 68000 the same way.
@@ -608,7 +638,7 @@ The estimate is 41–59k transistor sites, 60–87% of the 68000's \~68k; the mi
 | Control and decode (hardwired PLA) | 6–10 | \~250 product terms; no microcode ROM |
 | TLB, 32 entries | 10–13 | 832 associative cells, 480 data cells, match and drivers |
 | Register file, 15 × 32 bits | 4–6 | Two read ports, one write port |
-| Bus interface and pads | 3–4 | 59 pins, byte lanes, 16/32-bit assembly |
+| Bus interface and pads | 3–4 | 58 signal pins, byte lanes, 16/32-bit assembly |
 | ALU, 32 bits | 2.5–3.5 | Manchester carry chain, logic functions, SLT, CLZ, index scaling |
 | PC, incrementer, branch adder | 2–3 | Separate adder so branches don't wait for the ALU |
 | Prefetch queue and 16-bit expansion | 3.5–5.5 | 12 halfwords with loop-mode replay; 16→32-bit expansion PLA |
