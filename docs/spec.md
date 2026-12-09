@@ -441,9 +441,124 @@ The chip uses the 68000's bus shape — 16-bit data, 24-bit physical address, 4-
 | Clock, reset, halt | 3 |
 | Interrupt level IPL0–IPL2 | 3 |
 | Status: user/supervisor, instruction/data | 2 |
-| Bus request, bus grant | 2 |
+| Bus request, bus grant, bus grant acknowledge | 3 |
+| Locked sequence LOCK, word transfer WORD | 2 |
 | Power and ground | 4 |
-| **Total** | **59 of 64** |
+| Reserved, not connected | 2 |
+| **Total** | **64 of 64** |
+
+### Pin assignments
+
+The pinout follows the 68000's own wherever a signal is shared, pin for pin, so a 68000 board layout and its glue logic carry over. The 68000's 6800-peripheral pins (E, VMA, VPA) and FC0 are gone; their places hold LOCK, WORD and the two reserved pins. Pin 1 is top left, and numbering runs counter-clockwise, down the left side to pin 32 and up the right side to pin 64.
+
+An active-low signal is asserted at the low level; R/W is high for a read. Every pin marked three-state floats while another master holds the bus.
+
+| Pin | Name | Direction | Active | Function |
+| --- | --- | --- | --- | --- |
+| 1 | D4 | bidirectional, three-state | — | Data bit 4 |
+| 2 | D3 | bidirectional, three-state | — | Data bit 3 |
+| 3 | D2 | bidirectional, three-state | — | Data bit 2 |
+| 4 | D1 | bidirectional, three-state | — | Data bit 1 |
+| 5 | D0 | bidirectional, three-state | — | Data bit 0 |
+| 6 | AS | out, three-state | low | Address strobe: the address and status pins are valid |
+| 7 | UDS | out, three-state | low | Upper data strobe: D15–D8, the byte at the odd address |
+| 8 | LDS | out, three-state | low | Lower data strobe: D7–D0, the byte at the even address |
+| 9 | R/W | out, three-state | high = read | Direction of the transfer |
+| 10 | DTACK | in | low | Data transfer acknowledge: the cycle may end |
+| 11 | BG | out | low | Bus grant: the chip will release the bus when AS negates |
+| 12 | BGACK | in | low | Bus grant acknowledge: another master holds the bus |
+| 13 | BR | in | low | Bus request from another master |
+| 14 | VCC | power | — | +5 V |
+| 15 | CLK | in | — | Clock, 8 MHz, TTL level |
+| 16 | GND | ground | — | Ground |
+| 17 | HALT | in | low | Stop at the end of the current bus cycle; with RESET, reset |
+| 18 | RESET | in | low | With HALT, reset the chip |
+| 19 | LOCK | out, three-state | low | A SWAP or CAS sequence is in progress |
+| 20 | NC | — | — | Reserved, not connected |
+| 21 | NC | — | — | Reserved, not connected |
+| 22 | BERR | in | low | Bus error: end the cycle and raise exception 6 |
+| 23 | IPL2 | in | low | Interrupt level, bit 2 |
+| 24 | IPL1 | in | low | Interrupt level, bit 1 |
+| 25 | IPL0 | in | low | Interrupt level, bit 0 |
+| 26 | SUP | out, three-state | high | The access is made in supervisor mode |
+| 27 | PRG | out, three-state | high | The access is an instruction fetch |
+| 28 | WORD | out, three-state | low | This halfword is half of a word access |
+| 29 | A1 | out, three-state | — | Address bit 1 |
+| 30 | A2 | out, three-state | — | Address bit 2 |
+| 31 | A3 | out, three-state | — | Address bit 3 |
+| 32 | A4 | out, three-state | — | Address bit 4 |
+| 33 | A5 | out, three-state | — | Address bit 5 |
+| 34 | A6 | out, three-state | — | Address bit 6 |
+| 35 | A7 | out, three-state | — | Address bit 7 |
+| 36 | A8 | out, three-state | — | Address bit 8 |
+| 37 | A9 | out, three-state | — | Address bit 9 |
+| 38 | A10 | out, three-state | — | Address bit 10 |
+| 39 | A11 | out, three-state | — | Address bit 11 |
+| 40 | A12 | out, three-state | — | Address bit 12 |
+| 41 | A13 | out, three-state | — | Address bit 13 |
+| 42 | A14 | out, three-state | — | Address bit 14 |
+| 43 | A15 | out, three-state | — | Address bit 15 |
+| 44 | A16 | out, three-state | — | Address bit 16 |
+| 45 | A17 | out, three-state | — | Address bit 17 |
+| 46 | A18 | out, three-state | — | Address bit 18 |
+| 47 | A19 | out, three-state | — | Address bit 19 |
+| 48 | A20 | out, three-state | — | Address bit 20 |
+| 49 | VCC | power | — | +5 V |
+| 50 | A21 | out, three-state | — | Address bit 21 |
+| 51 | A22 | out, three-state | — | Address bit 22 |
+| 52 | A23 | out, three-state | — | Address bit 23 |
+| 53 | GND | ground | — | Ground |
+| 54 | D15 | bidirectional, three-state | — | Data bit 15 |
+| 55 | D14 | bidirectional, three-state | — | Data bit 14 |
+| 56 | D13 | bidirectional, three-state | — | Data bit 13 |
+| 57 | D12 | bidirectional, three-state | — | Data bit 12 |
+| 58 | D11 | bidirectional, three-state | — | Data bit 11 |
+| 59 | D10 | bidirectional, three-state | — | Data bit 10 |
+| 60 | D9 | bidirectional, three-state | — | Data bit 9 |
+| 61 | D8 | bidirectional, three-state | — | Data bit 8 |
+| 62 | D7 | bidirectional, three-state | — | Data bit 7 |
+| 63 | D6 | bidirectional, three-state | — | Data bit 6 |
+| 64 | D5 | bidirectional, three-state | — | Data bit 5 |
+
+**Count:** data 16 + address 23 + strobes 2 + AS, R/W, DTACK 3 + BERR 1 + CLK, RESET, HALT 3 + IPL 3 + SUP, PRG 2 + BR, BG, BGACK 3 + LOCK, WORD 2 + power and ground 4 + reserved 2 = **64**.
+
+#### Signal groups
+
+**Address: A23–A1 with byte strobes UDS and LDS.** The bus moves a halfword, so A0 never leaves the chip: it becomes the choice of strobe. A halfword or word access asserts both strobes; a byte access asserts LDS for an even address and UDS for an odd one. The mapping is the 68000's turned round, because the 48K is little-endian: the byte at the lower address travels on D7–D0. A word is two halfword cycles, the lower address first, as [machine.md](machine.md) § How the device page answers says. A23–A1 with strobes saves a pin over A23–A0 plus a byte/word line, and lets a memory board decode bank enables straight from the strobes. *Precedent: Motorola 68000 A23–A1, UDS, LDS; Intel 8086 BHE and A0 (1978).*
+
+**Data: D15–D0.** Bidirectional and three-state. A byte write drives the byte on both halves, so a memory needs no steering; only the strobe tells which half is written. A byte read takes the byte from the strobed half. *Precedent: 68000.*
+
+**Asynchronous bus control: AS, R/W, DTACK.** The chip starts a cycle and waits for DTACK, so a slow device stretches the cycle by whole clocks and a fast one costs nothing extra. An asynchronous bus suits a machine whose memory, devices and video come from one board designer's choices, and it lets the same chip run with faster memory later. *Precedent: 68000; DEC Unibus MSYN/SSYN (1970).*
+
+**Interrupt request: IPL2–IPL0.** An encoded level, 0 none and 7 the highest, inverted on the pins as on the 68000. The chip samples the pins each clock and accepts a level once two samples in a row agree. A level above STATUS's mask with IE set is taken between instructions; a change to level 7 from any lower level is taken whatever the mask and IE ([isa.md](isa.md) § Priority). There is **no interrupt-acknowledge cycle**: the level goes into CAUSE and every interrupt enters at one vector, so the 68000's acknowledge cycle, function code 7 and autovector pin have no work to do. A device drops its request when its handler writes the device's status register, as every Bitty ST device does. A board with several devices on one level encodes them with a priority encoder, as 68000 boards did. *Precedent: 68000 IPL pins; PDP-11 BR4–BR7 levels; the polled IRQ of the Motorola 6800 (1974) and MOS 6502 (1975).*
+
+**Bus arbitration: BR, BG, BGACK.** Another master (a disk controller's DMA, a second processor) asserts BR; the chip answers with BG; the master waits for AS to negate, asserts BGACK and drives the bus; the chip floats every three-state pin until BGACK negates. The three-wire form lets a chain of requesters share one grant without a race. The Bitty ST's video needs none of it, since it takes the idle half of each bus cycle ([machine.md](machine.md) § Bus sharing); a floppy or hard-disk controller that moves blocks by DMA does. *Precedent: 68000 BR/BG/BGACK; Unibus NPR/NPG (1970).*
+
+**System control: RESET, HALT, BERR.** All three are inputs. RESET and HALT asserted together reset the chip ([isa.md](isa.md) § Reset); the board holds them for the power-up time the data sheet names. HALT alone stops the chip at the end of the current bus cycle, or of a locked sequence, with the bus idle and still driven; a front panel uses it to step bus cycles. BERR in place of DTACK ends the cycle and raises *bus error* (exception 6). The 68000 also drove RESET and HALT as outputs, for its RESET instruction and its double-fault halt; the 48K has neither, so the pins are inputs only, and the 68000's BERR-with-HALT retry is dropped because a precise bus-error exception already lets the kernel retry. *Precedent: 68000.*
+
+**Status: SUP and PRG.** SUP is the current S bit and PRG marks an instruction fetch; both are valid with the address. External logic can keep user programs out of a region (SUP), and the device page refuses an instruction fetch (PRG), as [machine.md](machine.md) § How the device page answers requires. They carry the 68000's FC2 and FC1 meanings; FC0 is redundant with PRG and is dropped, and there is no acknowledge cycle to encode. Addresses on the pins are already physical, so nothing outside the chip needs to know about translation. *Precedent: 68000 FC2–FC0; Zilog Z8000 N/S (1979).*
+
+**LOCK, a 48K addition.** LOCK is asserted from the first transfer of a SWAP or CAS to the last. Holding AS is enough to keep another master off the bus, as the 68000's TAS showed, but a device sees that AS was held only after its first transfer has already happened. LOCK is valid with the first address, so a decoder can refuse the whole sequence with BERR before any transfer, as the device page must ([machine.md](machine.md) § How the device page answers: SWAP and CAS are bus errors), and a dual-ported memory can lock out its other port. *Precedent: Intel 8086 LOCK (1978).*
+
+**WORD, a 48K addition.** WORD is asserted on both halfword cycles of a data word access (LW, SW, each MOVEM word, SWAP, CAS); instruction fetches and halfword and byte accesses leave it negated. A decoder needs it because [machine.md](machine.md) says a word access to the device page whose second halfword is unassigned is a bus error with neither half done: on the first cycle, WORD and the address together name the pair, so the decoder can refuse before writing anything. *Precedent: Zilog Z8000 B/W status output (1979); 68000 UDS/LDS as a size signal.*
+
+**Clock: CLK.** One TTL-level input at 8 MHz; the chip makes its own internal phases. *Precedent: 68000.*
+
+**Power: VCC and GND, two of each**, placed as on the 68000.
+
+**Reserved: pins 20 and 21.** Not connected, kept free for a later need — a coprocessor select, or a third power and ground pair if the outputs switching together prove noisy.
+
+#### Bus cycles
+
+Every transfer is one halfword (or one byte) and takes 4 clocks, 500 ns at 8 MHz, when DTACK arrives in time, as [timing.md](timing.md) counts. The cycle follows the 68000's state sequence; the edges and nanoseconds are the data sheet's, not this spec's.
+
+- **Read.** In the first clock the chip drives A23–A1, SUP, PRG, WORD and R/W high. It then asserts AS and the strobes for the halves it wants. It samples DTACK in the third clock; if DTACK is asserted it latches D15–D0 and, in the fourth clock, negates AS and the strobes, and the device stops driving the data bus.
+- **Write.** The same, with R/W low, except that the chip drives the data after AS and asserts the strobes only once the data is stable, so a memory may write on the strobe's edge. AS and the strobes negate in the fourth clock and the data is held past them.
+- **Wait states.** If DTACK is not asserted when sampled, the chip adds whole clocks until it is. A cycle is never shorter than 4 clocks. BERR asserted instead of DTACK ends the cycle.
+
+The board designer chooses the memory timing, when DTACK is asserted, and how the idle part of each cycle is used. The Bitty ST asserts DTACK in time for every RAM and device access, so it has no wait states, and its memory controller fits the video's reads into the half of each cycle the CPU leaves idle ([machine.md](machine.md) § Bus sharing).
+
+**A locked sequence** (SWAP, CAS) is up to four halfword transfers on an aligned word: read the low half, read the high half, write the low half, write the high half. LOCK and AS are asserted with the first and stay asserted until the last transfer ends; between transfers only A1, R/W and the strobes change, and each transfer is its own strobe and DTACK handshake. A23–A2 stay fixed, so a memory board must take A1 at each strobe, not at AS. A CAS that fails ends after the two reads. Because AS never negates, no other master can take the bus inside the sequence, and HALT waits for its end. A BERR ends the sequence at once.
 
 ### Pipeline
 
@@ -562,6 +677,9 @@ Every circuit in the 48K had run in a machine by 1979; what is new is only the c
 | Halt until interrupt (WAIT) | Motorola 6800's WAI (1974) |
 | Register exchange (XSR) | Intel 8080's XCHG (1974) |
 | 16-bit data, 24-bit address, 4-clock bus | Motorola 68000 |
+| Asynchronous bus with byte strobes, three-wire arbitration, encoded interrupt levels | Motorola 68000; DEC Unibus (1970) |
+| Locked-sequence output pin (LOCK) | Intel 8086 LOCK (1978) |
+| Transfer-size status pin (WORD) | Zilog Z8000 B/W (1979) |
 | Loop mode (replaying loops from the instruction queue) | CDC 6600 instruction stack (1964) |
 | Multiply at 2 bits per cycle | Modified Booth recoding (MacSorley, 1961); IBM System/360 Model 91 |
 | Count leading zeros | DEC PDP-10 JFFO (1966); CDC 6600 normalize |
