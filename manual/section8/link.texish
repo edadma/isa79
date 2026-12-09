@@ -1,1 +1,19 @@
-// To be written: LINK
+\instruction{LINK}{Link and Allocate Frame}{
+  \operation{Push the register; the register \larrow{} the new stack pointer; allocate the frame}{[r15 \textendash{} 4] \larrow{} rd\par r15 \larrow{} r15 \textendash{} 4\par rd \larrow{} r15\par r15 \larrow{} r15 + imm}
+  \syntax{\form{LINK rd, imm}{32-bit form}}
+  \attributes{\longonly}
+  \description{Pushes register rd on the stack, makes rd the frame pointer by copying the new
+   stack pointer into it, and allocates the frame by adding the constant to r15. The frame size is
+   negative, as the stack grows downward: \tt{LINK r13, \textendash{}24}. UNLK undoes the instruction.
+   The condition codes are not affected.\par\smallskip
+   The registers rd = r0 and rd = r15 are illegal. A fault on the push changes no register.}
+  \exceptions{The push is a word store at r15 \textendash{} 4, and takes the exceptions of a store, in the order of their priority.\par\smallskip
+   \excmisalw
+   \excprot\excmiss\excinval\excmod\excbus
+   \excillegal{rd is r0 or r15; a nonzero bit in the rs field.}\par\smallskip
+   An instruction that takes an exception has changed no register and no memory. EPC names the instruction and BADVADDR holds the address of the push, so the instruction restarts from the beginning after the handler.\par}
+  \ccnone
+  \formats{\fmtlinklong}{}
+  \fields{\fieldrd
+   \field{imm}{Specifies a signed 17-bit frame size, \textendash{}65,536 to 65,535, extended to 32 bits by copying bit 16, and added to r15 after the push.}}
+  \examples{\exlinklong}}

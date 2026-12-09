@@ -64,7 +64,7 @@
 \def fieldlabel n {{\font noto 9 regular\mono{\n}}}
 \def bitnum k {\at anchor:south {\calc{(bitw - 1 - \k) * cw + cw / 2} 18}{{\sansreg{5.5}\k}}}
 \def bitfixed b v {\rect{\calc{(bitw - 1 - \b) * cw} 0 \cw 16}\at anchor:center {\calc{(bitw - 1 - \b) * cw + cw / 2} 8}{{\sansbold{8}\v}}\bitnum{\b}}
-\def bitfield hi lo name {\rect{\calc{(bitw - 1 - \hi) * cw} 0 \calc{(\hi - \lo + 1) * cw} 16}\if {\= {\hi} {\lo}}\at anchor:north {\calc{(bitw - \hi - 1 + 0.5) * cw} -2}{{\sansreg{5.5}\name}}\else\at anchor:center {\calc{(bitw - \hi - 1 + (\hi - \lo + 1) / 2) * cw} 8}{\fieldlabel{\name}}\fi\for\bk{\range{\lo}{\hi}}{\bitnum{\bk}}}
+\def bitfield hi lo name {\rect{\calc{(bitw - 1 - \hi) * cw} 0 \calc{(\hi - \lo + 1) * cw} 16}\if {\< {\calc{\hi - \lo}} {2}}\at anchor:north {\calc{(bitw - 1 - \hi + (\hi - \lo + 1) / 2) * cw} -2}{{\sansreg{5.5}\name}}\else\at anchor:center {\calc{(bitw - \hi - 1 + (\hi - \lo + 1) / 2) * cw} 8}{\fieldlabel{\name}}\fi\for\bk{\range{\lo}{\hi}}{\bitnum{\bk}}}
 \def bitformat w cells {\set bitw {\w}\picture width:\calc{\w * cw} height:26 {\stroke{black}\nofill\linewidth{0.6}\cells}}
 
 // A worked example from formats.texish, as one row of the examples table: the assembly, its

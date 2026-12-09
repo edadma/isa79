@@ -1,1 +1,9 @@
-// To be written: LHU
+\loadop{LHU}{Load Halfword Unsigned}
+  {Destination \larrow{} Halfword at the effective address, zero-extended}{rd \larrow{} zext(half[ea])}
+  {Loads the 16-bit halfword at the effective address into the low 16 bits of the destination
+   register and clears bits 31:16. The address must be even. The value written is never negative, so
+   N is always cleared.}
+  {2}{halfword}{\excmisalh}
+  {\longform{OFFSET FORM}{\fmtlhulong}\longform{INDEXED FORM}{\fmtlhuidxlong}\longform{POST-INCREMENT FORM}{\fmtlhupostlong}\longform{PRE-DECREMENT FORM}{\fmtlhuprelong}}
+  {}{}{}{}
+  {\exlhulong\exlhuidxlong\exlhupostlong\exlhuprelong}

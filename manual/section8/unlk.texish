@@ -1,1 +1,19 @@
-// To be written: UNLK
+\instruction{UNLK}{Unlink Frame}{
+  \operation{Stack pointer \larrow{} the frame pointer; the register \larrow{} the saved word; pop}{r15 \larrow{} rd\par rd \larrow{} word[r15]\par r15 \larrow{} r15 + 4}
+  \syntax{\form{UNLK rd}{32-bit form}\form{UNLK rd}{16-bit form}}
+  \attributes{\withshort{a form}}
+  \description{Copies the frame pointer rd into r15, discarding the frame, then loads rd from the
+   word at the top of the stack and pops it by adding 4 to r15. It undoes LINK. The condition codes
+   are not affected.\par\smallskip
+   The registers rd = r0 and rd = r15 are illegal, in the 16-bit form as in the 32-bit form. A fault
+   on the pop changes no register.\par\smallskip
+   \sameas{}}
+  \exceptions{The pop is a word load from the address in rd, and takes the exceptions of a load, in the order of their priority.\par\smallskip
+   \excmisalw
+   \excprot\excmiss\excinval\excbus
+   \excillegal{rd is r0 or r15; a nonzero bit in the rs or rt field.}\par\smallskip
+   An instruction that takes an exception has changed no register. EPC names the instruction and BADVADDR holds the address of the pop, so the instruction restarts from the beginning after the handler.\par}
+  \ccnone
+  \formats{\fmtunlklong}{\shortforms{FORM}{\shortform{\fmtunlkshort}{UNLK rd}}}
+  \fields{\field{rd}{Specifies the frame pointer, r1\textendash{}r14; it receives the saved word.}}
+  \examples{\exunlklong\exunlkshort}}

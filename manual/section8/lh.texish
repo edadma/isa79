@@ -1,1 +1,8 @@
-// To be written: LH
+\loadop{LH}{Load Halfword}
+  {Destination \larrow{} Halfword at the effective address, sign-extended}{rd \larrow{} sext(half[ea])}
+  {Loads the 16-bit halfword at the effective address into the low 16 bits of the destination
+   register and fills bits 31:16 with copies of the halfword's bit 15. The address must be even.}
+  {2}{halfword}{\excmisalh}
+  {\longform{OFFSET FORM}{\fmtlhlong}\longform{INDEXED FORM}{\fmtlhidxlong}\longform{POST-INCREMENT FORM}{\fmtlhpostlong}\longform{PRE-DECREMENT FORM}{\fmtlhprelong}}
+  {}{}{}{}
+  {\exlhlong\exlhidxlong\exlhpostlong\exlhprelong}

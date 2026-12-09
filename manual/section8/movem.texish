@@ -1,1 +1,43 @@
-// To be written: MOVEM
+\instruction{MOVEM}{Move Multiple Registers}{
+  \operation{Registers in the list \larrow{} Words in memory, or the reverse}{L = 1: reg[i] \larrow{} word[rs + 4k]\par L = 0: word[rs + 4k] \larrow{} reg[i]}
+  \syntax{\form{MOVEM \{list\}, [rs]}{load, base unchanged}\form{MOVEM \{list\}, [rs]+}{load, post-increment}\form{MOVEM [rs], \{list\}}{store, base unchanged}\form{MOVEM \textendash{}[rs], \{list\}}{store, pre-decrement}}
+  \attributes{\longonly}
+  \description{Transfers to or from memory the registers named by a 16-bit mask, with a single instruction.
+   Bit L is 1 for a load, which reads the registers from memory, and 0 for a store, which writes them.
+   Mask bit i, which is instruction bit 15 + i, selects register ri; mask bit 0, the r0 slot, selects the
+   pc instead. The assembler writes the list in braces, registers ascending and pc last:
+   \tt{\{r1, r9\textendash{}r13, pc\}}; \tt{\{\}} is an empty mask. Bit W asks for the base register to be
+   written back. Bits 10:8 must be 0. n is the number of mask bits set.\par\smallskip
+   A load transfers the lowest register from the lowest address, ascending by 4, from [rs]. With W = 0
+   the base is unchanged; with W = 1 it becomes rs + 4n. A store with W = 0 writes the lowest register
+   at [rs], ascending by 4, and leaves the base unchanged. A store with W = 1 pre-decrements: it writes
+   the highest register at rs \textendash{} 4, descending by 4, and the base becomes rs \textendash{} 4n.
+   The condition codes are not affected.\par\smallskip
+   If the list of a load includes the pc, the pc is loaded last, from the highest address, and
+   execution continues at that address. \tt{MOVEM \{r9\textendash{}r13, pc\}, [r15]+} thus restores
+   registers and returns in one instruction. The loaded word must be even. A store whose list includes
+   the pc is illegal. A load with W whose list includes the base register is illegal. A store with W
+   whose list includes the base register stores the value the base had before the instruction. A base of
+   r0, the pc, with W is illegal.\par\smallskip
+   An empty mask transfers nothing, leaves the base unchanged, and makes no access, so it cannot take an
+   exception.\par\smallskip
+   The base must be word-aligned. A fault partway through the transfer leaves the base unchanged, so the
+   instruction restarts from the beginning, and registers already loaded are loaded again. MOVEM is not
+   interrupted: an interrupt that arrives during it is held off until it ends. At most 16 words move, so with the fetch of
+   the instruction itself an interrupt is held off for at most 34 bus cycles (17 µs at 8 MHz).}
+  \exceptions{MOVEM can take these exceptions, in the order of their priority. The word that first
+   takes a data-access exception is the one reported.\par\smallskip
+   \exc{Misaligned}{The base is not word-aligned; BADVADDR names the first word the instruction would move, which for a pre-decrementing store is rs \textendash{} 4. Or the word loaded for the pc has bit 0 set; BADVADDR then holds the loaded value, as for a JALR to an odd target, and no register changes.}
+   \excprot\excmiss\excinval
+   \exc{TLB modified}{A store to a matching entry with W = 0.}
+   \excbus
+   \excillegal{The pc in a store list; a load with W whose list includes the base; base r0 with W; a nonzero bit in bits 10:8.}\par\smallskip
+   An instruction that takes an exception leaves the base register unchanged. EPC names the instruction.\par}
+  \ccnone
+  \formats{\fmtmovemlong}{}
+  \fields{
+   \field{L}{Bit 31. 1 for a load, 0 for a store.}
+   \field{mask}{Bits 30:15. Bit i of the mask, instruction bit 15 + i, selects register ri; bit 0 selects the pc.}
+   \field{rs}{Specifies the base register, r0\textendash{}r15; r0 names the pc.}
+   \field{W}{Bit 7. 1 asks for the base register to be written back; 0 leaves it unchanged.}}
+  \examples{\exmovemlong}}
