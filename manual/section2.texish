@@ -99,7 +99,37 @@ translation miss on a user address before an exception handler has saved STATUS.
 
 Bits 31:24 read as zero, and writes to them are ignored. The old and previous levels have the same
 layout as the current level, bits 6:0. The interrupt mask, bits 23:21, is the lowest interrupt level
-not accepted; a level 7 interrupt is accepted whatever the mask.
+not accepted; a level 7 interrupt is accepted whatever the mask. Figure 2-3 shows how the levels
+move on exception entry and on return. The flags of the interrupted program are kept at each level,
+and the old level's previous contents are discarded when an exception pushes the stack.
+
+\medskip
+\def sbox x y t {\rect{\x \y 120 20}\at anchor:center {\calc{\x + 60} \calc{\y + 10}}{{\sansreg{6.5}\t}}}
+\def ahD x y {\line{\calc{\x - 2.5} \calc{\y + 4} \x \y}\line{\calc{\x + 2.5} \calc{\y + 4} \x \y}}
+\def ahU x y {\line{\calc{\x - 2.5} \calc{\y - 4} \x \y}\line{\calc{\x + 2.5} \calc{\y - 4} \x \y}}
+\centerline{\picture width:\hsize height:150 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \at anchor:west {10 140}{{\sansbold{7.5}EXCEPTION ENTRY (PUSH)}}
+  \sbox{10}{100}{CURRENT LEVEL (BITS 6:0)}
+  \sbox{10}{56}{PREVIOUS LEVEL (BITS 13:7)}
+  \sbox{10}{12}{OLD LEVEL (BITS 20:14)}
+  \line{70 100 70 76}\ahD{70}{76}
+  \line{70 56 70 32}\ahD{70}{32}
+  \at anchor:west {136 114}{{\sansreg{6.5}S \larrow{} 1, E \larrow{} 0, T \larrow{} 0}}
+  \at anchor:west {136 104}{{\sansreg{6.5}N, Z, V, C KEPT}}
+  \at anchor:west {136 88}{{\sansreg{6.5}PREVIOUS \larrow{} CURRENT}}
+  \at anchor:west {136 44}{{\sansreg{6.5}OLD \larrow{} PREVIOUS}}
+  \at anchor:west {250 140}{{\sansbold{7.5}ERET (POP)}}
+  \sbox{250}{100}{CURRENT LEVEL (BITS 6:0)}
+  \sbox{250}{56}{PREVIOUS LEVEL (BITS 13:7)}
+  \sbox{250}{12}{OLD LEVEL (BITS 20:14)}
+  \line{310 76 310 100}\ahU{310}{100}
+  \line{310 32 310 56}\ahU{310}{56}
+  \at anchor:west {376 88}{{\sansreg{6.5}CURRENT \larrow{} PREVIOUS}}
+  \at anchor:west {376 44}{{\sansreg{6.5}PREVIOUS \larrow{} OLD}}
+  \at anchor:west {376 22}{{\sansreg{6.5}OLD UNCHANGED}}
+}}
+\caption{Figure 2-3. The Status Register Stack}
 
 \para{2.5}{Condition Codes}
 The four condition codes occupy bits 3:0 of the current level, in the order of the condition code
@@ -129,4 +159,141 @@ The add-with-carry and subtract-with-carry instructions, ADDC and SUBC, leave Z 
 result is zero and clear it otherwise. A multi-word operation therefore begins by setting Z, and
 when its last word is done Z tells whether the whole multi-word result is zero. The shifts set C
 to the last bit shifted out, or clear it for a shift of zero, and always clear V.
+
+\para{2.6}{Privilege States}
+The processor is in the supervisor state when bit 6 of the current level of STATUS, S, is set, and in
+the user state when it is clear. The S bit is also presented on the signal SUP with every bus cycle.
+The operating system runs in the supervisor state; the programs it controls run in the user state.
+
+\italic{The user state.} A program in the user state has the registers of Figure 2-1 and may execute
+every instruction except the privileged instructions. There are eight privileged instructions: ERET,
+WAIT, MFSR, MTSR, XSR, TLBP, TLBWI and TLBWR. The attempt to execute one in the user state raises the
+privileged instruction exception, code 8; the instruction has no other effect. The system registers
+of paragraph 2.7 are therefore out of the reach of a user program. SYSCALL and BREAK are not
+privileged: a SYSCALL is the means by which a user program asks the operating system for a service,
+and raises the system call exception, code 9, with the 12-bit number of the request in BADVADDR.
+
+\italic{Memory access.} A user program may address only the lower half of the virtual address space,
+0x00000000 through 0x7FFFFFFF, which is translated by the translation lookaside buffer. An access by a
+user program to 0x80000000 or above raises the protection exception, code 5. The supervisor state may
+also address 0x80000000 through 0x80FFFFFF, which is not translated: the physical address is the low 24
+bits of the virtual address. An access in either state to 0x81000000 or above raises the protection
+exception. Section 6 describes the address map.
+
+\italic{Changing state.} The processor enters the supervisor state when it takes an exception, which
+sets S in the new current level, and returns to the state of the interrupted program with ERET, which
+restores S from the previous level. MTSR and XSR discard the instruction queue, so that a change to S
+by a write to STATUS governs the instruction that follows. Following RESET the processor is in the
+supervisor state, with interrupts disabled, tracing off and the interrupt mask at 7 (paragraph 5.4).
+
+No instruction executed in the user state can discover that it is not running in the supervisor
+state under the control of a monitor: every instruction that reads or writes STATUS or any other
+system register is privileged, and traps.
+
+\para{2.7}{System Registers}
+The ten system registers, SR0 through SR9, hold the state of exception processing and memory
+management. They are available only in the supervisor state, and only through three privileged
+instructions: \tt{MFSR rd, SR} copies a system register to rd, \tt{MTSR SR, rs} copies rs to a system
+register, and \tt{XSR rd, SR} exchanges rd and a system register. In the assembler the registers are
+named as in Table 2-2. A write by MTSR or XSR to a register marked read-only changes nothing and is not
+an error. A register number from 10 through 15 is illegal and raises the illegal instruction exception,
+code 7.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}SR}&{\sansbold{7.5}NAME}&{\sansbold{7.5}ACCESS}&{\sansbold{7.5}HOLDS}\cr
+\noalign{\hrule height:0.6}
+0&STATUS&Read/write&Flags, mode and enable stack, interrupt mask\cr
+1&EPC&Read/write&Address of the instruction to resume\cr
+2&CAUSE&Read-only&Why the last exception happened\cr
+3&BADVADDR&Read-only&Faulting virtual address, or a system call's number\cr
+4&SCRATCH&Read/write&Kernel stack pointer, swapped with r15 by XSR\cr
+5&ENTRYHI&Read/write&Virtual page number and the current ASID\cr
+6&ENTRYLO&Read/write&Physical frame number and the page bits\cr
+7&INDEX&Read/write&Buffer slot for TLBWI; result of TLBP\cr
+8&RANDOM&Read-only&Buffer slot for TLBWR\cr
+9&SID&Read-only&Chip identification\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 2-2. System Registers}
+
+\italic{STATUS} (SR0) is described in paragraphs 2.4 and 2.5.
+
+\italic{EPC} (SR1) receives the address at which the program is to resume when the processor takes an
+exception, and ERET jumps to it. For an interrupt it is the address of the next instruction to run;
+for a trace exception, the address of the instruction after the traced one; for every other
+exception, the address of the faulting instruction. A SYSCALL or BREAK leaves EPC naming itself. EPC
+is a single register: a second exception taken before a handler has saved it destroys it. Bit 0 of EPC
+reads as zero, so that ERET always resumes at an even address.
+
+\italic{CAUSE} (SR2) holds the reason for the last exception, in the format of Figure 2-4. The code
+field gives the exception, as paragraph 5.2 lists; for an interrupt, code 0, the lvl field gives the
+interrupt level. W is set when the faulting access was a write, and F when the fault was on an
+instruction fetch. L is set when the SYSCALL or BREAK that raised the exception is 32 bits long, and
+is zero for every other code; the handler resumes after the instruction at EPC + 2 + 2L. Bits
+31:11 read as zero, and F and W are zero for codes 9 and 10, so that CAUSE shifted right by 9 is 2L
+for these two.
+
+\medskip
+{\set cw {13}\def fieldlabel n {{\sansreg{7}\n}}
+\centerline{\bitformat{32}{\bitfield{31}{11}{0}\bitfield{10}{10}{L}\bitfield{9}{9}{F}\bitfield{8}{8}{W}\bitfield{7}{5}{lvl}\bitfield{4}{0}{code}}}
+}
+\vskip 10pt
+\caption{Figure 2-4. CAUSE Register}
+
+\italic{BADVADDR} (SR3) receives the faulting virtual address when the exception is a TLB miss, a TLB
+invalid, a TLB modified, a misaligned access, a protection or a bus error exception. For a system call
+it receives the number of the call, zero-extended, so that a handler reads it with one MFSR.
+
+\italic{SCRATCH} (SR4) holds the kernel stack pointer while a program runs. Hardware does not save r15
+on an exception; the handler's first instruction, \tt{XSR r15, SCRATCH}, exchanges the stack pointer of
+the interrupted program with the kernel stack pointer, so that the handler has a stack without a
+spare register.
+
+\italic{ENTRYHI} (SR5) and \italic{ENTRYLO} (SR6) hold the translation lookaside buffer entry that is
+to be written or probed, in the formats of Figure 2-5. The ASID in bits 5:0 of ENTRYHI is the current
+address space: every translated access is matched against it. When a TLB miss, TLB invalid or TLB
+modified exception occurs, the processor writes the number of the faulting page into the VPN field of
+ENTRYHI, leaving the ASID, so that the refill handler does not shift BADVADDR. The PFN field of
+ENTRYLO is in the position of the frame number in a physical address, so that ENTRYLO is the address
+of the frame with the page bits, V, W and G, ORed in. Bits 31:24 and 11:3 of ENTRYLO must be written
+as zero, or the instruction that writes the buffer, TLBWI or TLBWR, raises the illegal instruction
+exception. Bits 11:6 of ENTRYHI read as zero and ignore writes.
+
+\medskip
+{\set cw {13}\def fieldlabel n {{\sansreg{7}\n}}
+\centerline{\sansbold{7.5}ENTRYHI}
+\centerline{\bitformat{32}{\bitfield{31}{12}{VPN}\bitfield{11}{6}{0}\bitfield{5}{0}{ASID}}}
+\vskip 8pt
+\centerline{\sansbold{7.5}ENTRYLO}
+\centerline{\bitformat{32}{\bitfield{31}{24}{0}\bitfield{23}{12}{PFN}\bitfield{11}{3}{0}\bitfield{2}{2}{V}\bitfield{1}{1}{W}\bitfield{0}{0}{G}}}
+}
+\vskip 10pt
+\caption{Figure 2-5. ENTRYHI and ENTRYLO Registers}
+
+\italic{INDEX} (SR7) names the buffer slot, 0 through 31, that TLBWI writes. TLBP sets INDEX to the slot
+that matches ENTRYHI, with P clear; if no slot matches it sets P and leaves the slot field as it was.
+\italic{RANDOM} (SR8) is a counter that counts down by one every instruction, from 31 to 0 and
+round again; TLBWR writes the slot that RANDOM names, so the hardware needs no replacement logic. Bits
+30:5 of INDEX read as zero and ignore writes. Two entries that match the same address give an
+unpredictable translation, though they never damage the chip; software must not write a duplicate,
+and a TLBP before a TLBWR is the usual guard.
+
+\italic{SID} (SR9) identifies the chip: bits 15:8 read as 0x48, and bits 7:0 hold the revision.
+Bits 31:16 read as zero.
+
+\medskip
+{\set cw {13}\def fieldlabel n {{\sansreg{7}\n}}
+\centerline{\sansbold{7.5}INDEX}
+\centerline{\bitformat{32}{\bitfield{31}{31}{P}\bitfield{30}{5}{0}\bitfield{4}{0}{slot}}}
+\vskip 8pt
+\centerline{\sansbold{7.5}RANDOM}
+\centerline{\bitformat{32}{\bitfield{31}{5}{0}\bitfield{4}{0}{slot}}}
+\vskip 8pt
+\centerline{\sansbold{7.5}SID}
+\centerline{\bitformat{32}{\bitfield{31}{16}{0}\bitfield{15}{8}{0x48}\bitfield{7}{0}{revision}}}
+}
+\vskip 10pt
+\caption{Figure 2-6. INDEX, RANDOM and SID Registers}
 \vfill\eject
