@@ -1,1 +1,22 @@
-// To be written: DBNZ
+\instruction{DBNZ}{Decrement and Branch if Not Zero}{
+  \operation{Register \larrow{} Register \textendash{} 1; if Register ≠ 0 then PC \larrow{} PC + (Offset × 2)}{rd \larrow{} rd - 1; if rd != 0: pc \larrow{} pc + (off << 1)}
+  \syntax{\form{DBNZ rd, target}{32-bit form}\form{DBNZ rd, target}{16-bit form, backward targets only}}
+  \attributes{\withshort{a form}}
+  \description{Subtracts 1 from the register. If the result is not zero, the program counter is
+   replaced by the address of the DBNZ instruction itself plus twice the signed offset; otherwise
+   the next instruction runs. The assembler writes the target as a distance in bytes from the DBNZ,
+   such as \tt{.-12}; it is always even. The reach of the 32-bit form is \textendash{}2,097,152 to
+   +2,097,150 bytes. The condition codes are not affected, and the branch is not delayed.\par\smallskip
+   A register holding 0 wraps to 0xFFFFFFFF and the loop runs 2³² times. DBNZ with rd = r0 is illegal. A taken DBNZ to a
+   lower address that is still held in the instruction queue restarts from the queue without a
+   fetch; every other taken branch discards the queue.\par\smallskip
+   \sameas{} The 16-bit form reaches only backward, 2 to 128 bytes, and so is the form of a short
+   loop. DBNZ with rd = r0 is illegal in it as well.}
+  \ccnone
+  \formats{\fmtdbnzlong}{\shortforms{FORM}{\shortform{\fmtdbnzshort}{DBNZ rd, target}}}
+  \fields{\fieldrd
+   \field{off}{Specifies a signed 21-bit halfword count.}
+   \fieldsplit{uimm[5], uimm[4:0]}{In the 16-bit form, an unsigned 6-bit count, 0 to 63, held in two
+   pieces: bit 5 beside the opcode, bits 4\textendash{}0 at the top of the halfword. The offset is
+   \textendash{}(uimm + 1) halfwords.}}
+  \examples{\exdbnzlong\exdbnzshort}}

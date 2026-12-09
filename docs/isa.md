@@ -308,8 +308,9 @@ All others are illegal.
   has no 16-bit form, so its L is always 1.
 - **ERET** in user mode is privileged. ERET to an address the restored mode cannot reach faults on
   the fetch at that address.
-- **MTSR and XSR** to a read-only register write nothing and are not illegal; an unassigned
-  register number is illegal. Both discard the instruction queue, so a change of mode, ASID or
+- **MTSR and XSR** to a read-only register write nothing and are not illegal; XSR still gives rd
+  the register's value. An unassigned register number is illegal. MTSR or XSR to STATUS sets the
+  flags from the written value's bits 3:0. Both discard the instruction queue, so a change of mode, ASID or
   interrupt mask is in force from the next instruction.
 - **WAIT** ends when an interrupt above the mask is pending, whether or not IE is set. If IE is set
   the interrupt is taken with EPC naming the instruction after WAIT; if not, execution continues
@@ -326,7 +327,9 @@ All others are illegal.
 
 Every major-28 instruction raises *coprocessor* with EPC naming it. This is the 68000's line F: a
 floating-point emulator decodes the instruction in software today, and a later coprocessor chip can
-answer the same encodings. Bits 31:7 are free for that coprocessor to define.
+answer the same encodings. Bits 31:7 are free for that coprocessor to define. COP is not
+privileged: it raises *coprocessor* in either mode, as line F did in the 68000's user state, so a
+user program's floating point reaches the emulator.
 
 ## 16-bit forms
 

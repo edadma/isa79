@@ -1,1 +1,22 @@
-// To be written: SYSCALL
+\instruction{SYSCALL}{System Call}{
+  \operation{BADVADDR \larrow{} Trap number; raise the system call exception}{BADVADDR \larrow{} n; raise exception 9}
+  \syntax{\form{SYSCALL \#n}{32-bit form and 16-bit form; n is 0 to 4095}\form{SYSCALL}{\tt{SYSCALL \#0}}}
+  \attributes{\withshort{a form}}
+  \description{Raises the \italic{system call} exception, code 9. BADVADDR receives the trap number
+   n, zero-extended, so that the handler reads the number with one MFSR and never reads the
+   instruction back from memory. The instruction is not privileged, and it is the means by which a
+   program in the user state enters the supervisor state. The condition codes are not
+   affected.\par\smallskip
+   EPC names the SYSCALL itself. The L bit of CAUSE is set if the SYSCALL is 32 bits long and
+   cleared if it is 16 bits long, so that a handler continues after the instruction by adding 2 to
+   EPC, and 2 more when L is set, before executing ERET. The handler is entered at the general
+   vector, 0x80000080.\par\smallskip
+   Every trap number has a 16-bit form, and the assembler selects it unless the instruction is
+   written SYSCALL.W. \sameas{}}
+  \ccnone
+  \formats{\fmtsyscalllong}{\shortforms{FORM}{\shortform{\fmtsyscallshort}{SYSCALL \#n}}}
+  \fields{\field{n}{Specifies the trap number, 0 to 4095. In the 32-bit form it occupies the three
+   register fields: rd is n[3:0], rs is n[7:4] and rt is n[11:8]. In the 16-bit form it is held in
+   two pieces: bits 11\textendash{}9 beside the opcode, bits 8\textendash{}0 at the top of the
+   halfword.}}
+  \examples{\exsyscalllong\exsyscallshort}}

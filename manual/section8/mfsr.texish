@@ -1,1 +1,15 @@
-// To be written: MFSR
+\instruction{MFSR}{Move from System Register}{
+  \operation{Destination \larrow{} System register}{rd \larrow{} sr}
+  \syntax{\form{MFSR rd, sr}{32-bit form; sr is a register name or a number, 0 to 9}}
+  \attributes{\longonly{} Privileged.}
+  \description{Copies the system register named by sr into the destination register. The system
+   registers and their numbers are those of Table 2-2: STATUS 0, EPC 1, CAUSE 2, BADVADDR 3, SCRATCH
+   4, ENTRYHI 5, ENTRYLO 6, INDEX 7, RANDOM 8 and SID 9. A register number from 10 to 15 raises the
+   \italic{illegal instruction} exception. The system register is not changed, and the condition
+   codes are not affected, even when the register read is STATUS.\par\smallskip
+   In the user state MFSR raises the \italic{privileged instruction} exception.}
+  \ccnone
+  \formats{\fmtmfsrlong}{}
+  \fields{\fieldrd
+   \field{sr}{Specifies the system register, 0 to 9. Bits 14:11 of the instruction must be 0.}}
+  \examples{\exmfsrlong}}

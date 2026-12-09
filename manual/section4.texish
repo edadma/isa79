@@ -314,12 +314,12 @@ system register, sr, by the number or the name given in Table 2-2.
 \mrowp{ERET}{Pop the STATUS stack; PC \larrow{} EPC}{Restored}{Yes}
 \mrowp{WAIT}{Stop issuing until an interrupt is pending}{\nf}{Yes}
 \mrowp{MFSR rd, sr}{rd \larrow{} system register}{\nf}{Yes}
-\mrowp{MTSR sr, rs}{System register \larrow{} rs}{\nf}{Yes}
-\mrowp{XSR rd, sr}{Exchange rd and the system register}{\nf}{Yes}
+\mrowp{MTSR sr, rs}{System register \larrow{} rs}{If STATUS}{Yes}
+\mrowp{XSR rd, sr}{Exchange rd and the system register}{If STATUS}{Yes}
 \mrowp{TLBP}{Search the TLB for ENTRYHI; set INDEX}{\nf}{Yes}
 \mrowp{TLBWI}{TLB[INDEX] \larrow{} ENTRYHI, ENTRYLO}{\nf}{Yes}
 \mrowp{TLBWR}{TLB[RANDOM] \larrow{} ENTRYHI, ENTRYLO}{\nf}{Yes}
-\mrowp{COP bits}{Raise coprocessor exception}{\nf}{\nf}
+\mrowp{COP bits}{Raise coprocessor exception}{\nf}{No}
 \noalign{\hrule height:0.6}
 }}}
 \caption{Table 4-7. System Control Instructions}

@@ -117,6 +117,7 @@ RET&JALR r0, [r14]&JALR\cr
 \include{section8/cas.texish}
 \include{section8/clz.texish}
 \include{section8/cmpi.texish}
+\include{section8/cop.texish}
 \include{section8/dbnz.texish}
 \include{section8/div.texish}
 \include{section8/divu.texish}
