@@ -1,0 +1,132 @@
+module sh.sysl.isa79.isa
+
+// 16-bit forms and the 32-bit instructions they stand for (`docs/isa.md` § 16-bit forms).
+//
+// **`expand` is the last column of the reference's tables; `compress` is its inverse**, choosing,
+// where two forms expand to one instruction, the one the reference names as canonical (§ Forms with
+// the same expansion): `MV rd, rd` over `ADD rd, r0`, `SUB r0, rs` over `CMP r0, rs`, `ADDI r0` over
+// `LI r0`, and quadrant 0's `LW`/`SW rd, [r15 + 0–124]` over quadrant 1's. `compress` answers only
+// legal forms, so `LW r0, [pc]` (0x0000), `JALR r0, [r0]` and `DBNZ r0` have none.
+
+// The 32-bit instruction `f` stands for.
+expand(f: Form) -> Inst = f match
+    LwOff(rd, rs, uimm) -> Load(Lw, rd, rs, i17(uimm) * 4)
+    SwOff(rd, rs, uimm) -> Store(Sw, rd, rs, i17(uimm) * 4)
+    RegReg(op, rd, rs) ->
+        op match
+            Mv -> Op(Add, rd, rs, R0)
+            Add -> Op(Add, rd, rd, rs)
+            Sub -> Op(Sub, rd, rd, rs)
+            Cmp -> Op(Sub, R0, rd, rs)
+            And -> Op(And, rd, rd, rs)
+            Or -> Op(Or, rd, rd, rs)
+            Xor -> Op(Xor, rd, rd, rs)
+            Addc -> Op(Addc, rd, rd, rs)
+            Subc -> Op(Subc, rd, rd, rs)
+            Sll -> Op(Sll, rd, rd, rs)
+            Srl -> Op(Srl, rd, rd, rs)
+            Sra -> Op(Sra, rd, rd, rs)
+    OneReg(op, rd) ->
+        op match
+            Jr -> Jalr(R0, rd, 0)
+            Jalr -> Jalr(R14, rd, 0)
+            Unlk -> Unlk(rd)
+            Sextb -> Unary(Sextb, rd, rd)
+            Sexth -> Unary(Sexth, rd, rd)
+            Zextb -> Unary(Zextb, rd, rd)
+            Zexth -> Unary(Zexth, rd, rd)
+    AddiShort(rd, imm) -> AluImm(Addi, rd, rd, i17(imm))
+    Li(rd, imm) -> AluImm(Addi, rd, R0, i17(imm))
+    CmpiShort(rd, imm) -> Cmpi(rd, i17(imm))
+    ShiftImm(kind, rd, shamt) -> Shi(kind, rd, rd, shamt)
+    LwSp(rd, uimm) -> Load(Lw, rd, R15, i17(uimm) * 4)
+    SwSp(rd, uimm) -> Store(Sw, rd, R15, i17(uimm) * 4)
+    DbnzBack(rd, uimm) -> Dbnz(rd, -i21(uimm) - 1)
+    LwAuto(mode, rd, rs) -> LoadAuto(Lw, mode, rd, rs)
+    SwAuto(mode, rd, rs) -> StoreAuto(Sw, mode, rd, rs)
+    LbuAuto(mode, rd, rs) -> LoadAuto(Lbu, mode, rd, rs)
+    SbAuto(mode, rd, rs) -> StoreAuto(Sb, mode, rd, rs)
+    BccShort(c, off) -> Bcc(c, i21(off))
+    JShort(off) -> Jal(R0, i21(off))
+    LbuOff(rd, rs, uimm) -> Load(Lbu, rd, rs, i17(uimm))
+    SbOff(rd, rs, uimm) -> Store(Sb, rd, rs, i17(uimm))
+end expand
+
+// The 16-bit form `i` has, if any: the one the assembler emits for it.
+compress(i: Inst) -> Option[Form]
+    val f = candidate(i)
+    // A candidate is checked against the decoder, so a form the reference makes illegal (0x0000,
+    // `JR r0`) is never answered.
+    if f is Some(form) && legal(form) then f else None
+
+// `imm` as a `uimm` scaled by `scale`, when it is a multiple of it in 0 to `limit` × `scale`.
+private scaled(imm: i17, scale: i17, limit: i17) -> Option[u32] =
+    if imm >= 0 && imm % scale == 0 && imm / scale <= limit then Some(u32(imm / scale)) else None
+
+private fits(imm: i17, lo: i17, hi: i17) -> bool = imm >= lo && imm <= hi
+
+private pair(op: AluOp) -> Option[PairOp] = op match
+    And -> Some(PairOp.And)
+    Or -> Some(PairOp.Or)
+    Xor -> Some(PairOp.Xor)
+    Addc -> Some(PairOp.Addc)
+    Subc -> Some(PairOp.Subc)
+    Sll -> Some(PairOp.Sll)
+    Srl -> Some(PairOp.Srl)
+    Sra -> Some(PairOp.Sra)
+    _ -> None
+
+private one(op: UnaryOp) -> Option[OneOp] = op match
+    Sextb -> Some(OneOp.Sextb)
+    Sexth -> Some(OneOp.Sexth)
+    Zextb -> Some(OneOp.Zextb)
+    Zexth -> Some(OneOp.Zexth)
+    Clz -> None
+
+// The form `i` would take, before the legality check.
+private candidate(i: Inst) -> Option[Form] = i match
+    Op(Add, rd, rs, rt) ->
+        if rt == R0 then Some(RegReg(Mv, rd, rs))
+        elif rs == rd then Some(RegReg(PairOp.Add, rd, rt))
+        else None
+    Op(Sub, rd, rs, rt) ->
+        if rs == rd then Some(RegReg(PairOp.Sub, rd, rt))
+        elif rd == R0 then Some(RegReg(Cmp, rs, rt))
+        else None
+    Op(op, rd, rs, rt) ->
+        pair(op) match
+            Some(p) if rs == rd -> Some(RegReg(p, rd, rt))
+            _ -> None
+    Unary(op, rd, rs) ->
+        one(op) match
+            Some(o) if rs == rd -> Some(OneReg(o, rd))
+            _ -> None
+    AluImm(Addi, rd, rs, imm) ->
+        if !fits(imm, -32, 31) then None
+        elif rs == rd then Some(AddiShort(rd, i6(imm)))
+        elif rs == R0 then Some(Li(rd, i6(imm)))
+        else None
+    Cmpi(rs, imm) -> if fits(imm, -32, 31) then Some(CmpiShort(rs, i6(imm))) else None
+    Shi(kind, rd, rs, shamt) -> if rs == rd then Some(ShiftImm(kind, rd, shamt)) else None
+    Load(Lw, rd, rs, imm) ->
+        if scaled(imm, 4, 31) is Some(u) then Some(LwOff(rd, rs, u5(u)))
+        elif rs == R15 && scaled(imm, 4, 63) is Some(u) then Some(LwSp(rd, u6(u)))
+        else None
+    Store(Sw, rv, rs, imm) ->
+        if scaled(imm, 4, 31) is Some(u) then Some(SwOff(rv, rs, u5(u)))
+        elif rs == R15 && scaled(imm, 4, 63) is Some(u) then Some(SwSp(rv, u6(u)))
+        else None
+    Load(Lbu, rd, rs, imm) -> if fits(imm, 0, 7) then Some(LbuOff(rd, rs, u3(imm))) else None
+    Store(Sb, rv, rs, imm) -> if fits(imm, 0, 7) then Some(SbOff(rv, rs, u3(imm))) else None
+    LoadAuto(Lw, mode, rd, rs) -> Some(LwAuto(mode, rd, rs))
+    LoadAuto(Lbu, mode, rd, rs) -> Some(LbuAuto(mode, rd, rs))
+    StoreAuto(Sw, mode, rv, rs) -> Some(SwAuto(mode, rv, rs))
+    StoreAuto(Sb, mode, rv, rs) -> Some(SbAuto(mode, rv, rs))
+    Dbnz(rd, off) -> if off >= -64 && off <= -1 then Some(DbnzBack(rd, u6(-off - 1))) else None
+    Bcc(c, off) -> if off >= -128 && off <= 127 then Some(BccShort(c, i8(off))) else None
+    Jal(R0, off) -> if off >= -2048 && off <= 2047 then Some(JShort(i12(off))) else None
+    Jalr(R0, rs, 0) -> Some(OneReg(Jr, rs))
+    Jalr(R14, rs, 0) -> Some(OneReg(OneOp.Jalr, rs))
+    Unlk(rd) -> Some(OneReg(OneOp.Unlk, rd))
+    _ -> None
+end candidate

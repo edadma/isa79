@@ -1,0 +1,108 @@
+module sh.sysl.isa79.isa
+
+// Instructions to bits (`docs/isa.md` § 32-bit formats, § 16-bit forms).
+//
+// **`encode` is total**: every value of `Inst` and of `Form` has one bit pattern, and every field is
+// placed exactly where the format puts it, illegal combinations included (`decode` is the judge of
+// those). A 32-bit instruction is stored low halfword first, so bits 15:0 are fetched first.
+
+// One instruction's halfwords in fetch order: `len` is 2 or 4 bytes, and `second` is 0 for a
+// 16-bit form.
+struct Encoded derives Eq, Display
+    len: u32
+    first: u16
+    second: u16
+
+// An R-format word: `func` is the 13-bit field, bits 31:19.
+private r_word(major: u32, rd: Reg, rs: Reg, rt: Reg, func: u32) -> u32 =
+    3 | major << 2 | rd.num() << 7 | rs.num() << 11 | rt.num() << 15 | func << 19
+
+// An I- or S-format word.
+private i_word(major: u32, rd: Reg, rs: Reg, imm: i17) -> u32 =
+    3 | major << 2 | rd.num() << 7 | rs.num() << 11 | (u32.wrap(imm) & 0x1_FFFF) << 15
+
+// A B-, U- or J-format word: the 21-bit field fills bits 31:11.
+private b_word(major: u32, field: u32, imm: u32) -> u32 = 3 | major << 2 | field << 7 | (imm & 0x1F_FFFF) << 11
+
+// A SYS (major 27) word.
+private sys_word(func: u32, rd: Reg, rs: Reg, rt: Reg) -> u32 = r_word(27, rd, rs, rt, func)
+
+private bit(b: bool) -> u32 = if b then 1 else 0
+
+// The 32-bit word of `i`; bits 15:0 are its first halfword.
+encode(i: Inst) -> u32 = i match
+    Op(op, rd, rs, rt) -> r_word(0, rd, rs, rt, op.num())
+    Unary(op, rd, rs) -> r_word(0, rd, rs, R0, op.num())
+    AluImm(op, rd, rs, imm) -> i_word(op.num(), rd, rs, imm)
+    Cmpi(rs, imm) -> i_word(7, R0, rs, imm)
+    Shi(kind, rd, rs, shamt) -> 3 | 8 << 2 | rd.num() << 7 | rs.num() << 11 | u32(shamt) << 15 | kind.num() << 20
+    Lui(rd, imm) -> b_word(9, rd.num(), u32(imm))
+    Addpc(rd, imm) -> b_word(10, rd.num(), u32.wrap(imm))
+    Link(rd, imm) -> i_word(11, rd, R0, imm)
+    Load(w, rd, rs, imm) -> i_word(12 + w.num(), rd, rs, imm)
+    Store(w, rv, rs, imm) -> i_word(18 + w.num() / 2, rv, rs, imm)
+    LoadIdx(w, rd, rs, rt) -> r_word(17, rd, rs, rt, w.num())
+    LoadAuto(w, mode, rd, rs) -> r_word(17, rd, rs, R0, mode.num() << 3 | w.num())
+    StoreAuto(w, mode, rv, rs) -> r_word(21, rv, rs, R0, mode.num() << 3 | w.num())
+    Movem(load, wb, rs, mask) -> 3 | 22 << 2 | bit(wb) << 7 | rs.num() << 11 | u32(mask) << 15 | bit(load) << 31
+    Bcc(c, off) -> b_word(23, c.num(), u32.wrap(off))
+    Dbnz(rd, off) -> b_word(24, rd.num(), u32.wrap(off))
+    Jal(rd, off) -> b_word(25, rd.num(), u32.wrap(off))
+    Jalr(rd, rs, imm) -> i_word(26, rd, rs, imm)
+    Syscall -> sys_word(0, R0, R0, R0)
+    Break -> sys_word(1, R0, R0, R0)
+    Eret -> sys_word(2, R0, R0, R0)
+    Wait -> sys_word(3, R0, R0, R0)
+    Mfsr(rd, sr) -> sys_word(4, rd, R0, reg(sr.num()))
+    Mtsr(sr, rs) -> sys_word(5, R0, rs, reg(sr.num()))
+    Xsr(rd, sr) -> sys_word(6, rd, R0, reg(sr.num()))
+    Tlbp -> sys_word(7, R0, R0, R0)
+    Tlbwi -> sys_word(8, R0, R0, R0)
+    Tlbwr -> sys_word(9, R0, R0, R0)
+    Swap(rd, rs) -> sys_word(16, rd, rs, R0)
+    Cas(rd, rt, rs) -> sys_word(17, rd, rs, rt)
+    Unlk(rd) -> sys_word(18, rd, R0, R0)
+    Cop(bits) -> 3 | 28 << 2 | u32(bits) << 7
+end encode
+
+// A 16-bit halfword from its fields: quadrant `q`, `op5`, `d` (10:7), `s` (14:11) and `x` (15).
+private half(q: u32, op5: u32, d: u32, s: u32, x: u32) -> u16 = u16(x << 15 | s << 11 | d << 7 | op5 << 2 | q)
+
+// A quadrant-1 form whose 6-bit immediate `b` is `{op5[0], x, s}` over op5 base `op5`.
+private imm6(op5: u32, rd: Reg, b: u32) -> u16 = half(1, op5 | b >> 5, rd.num(), b & 15, b >> 4 & 1)
+
+private pre(mode: Auto) -> u32 = if mode == PreDec then 1 else 0
+
+// The halfword of `f`.
+encode(f: Form) -> u16 = f match
+    LwOff(rd, rs, uimm) -> half(0, u32(uimm), rd.num(), rs.num(), 0)
+    SwOff(rd, rs, uimm) -> half(0, u32(uimm), rd.num(), rs.num(), 1)
+    RegReg(op, rd, rs) -> half(1, op.num() >> 1, rd.num(), rs.num(), op.num() & 1)
+    OneReg(op, rd) -> half(1, 6, rd.num(), op.num(), 0)
+    AddiShort(rd, imm) -> imm6(8, rd, u32.wrap(imm) & 63)
+    Li(rd, imm) -> imm6(10, rd, u32.wrap(imm) & 63)
+    CmpiShort(rd, imm) -> imm6(12, rd, u32.wrap(imm) & 63)
+    ShiftImm(kind, rd, shamt) -> half(1, 14 + kind.num(), rd.num(), u32(shamt) & 15, u32(shamt) >> 4)
+    LwSp(rd, uimm) -> imm6(18, rd, u32(uimm))
+    SwSp(rd, uimm) -> imm6(20, rd, u32(uimm))
+    DbnzBack(rd, uimm) -> imm6(22, rd, u32(uimm))
+    LwAuto(mode, rd, rs) -> half(1, 24, rd.num(), rs.num(), pre(mode))
+    SwAuto(mode, rd, rs) -> half(1, 25, rd.num(), rs.num(), pre(mode))
+    LbuAuto(mode, rd, rs) -> half(1, 26, rd.num(), rs.num(), pre(mode))
+    SbAuto(mode, rd, rs) -> half(1, 27, rd.num(), rs.num(), pre(mode))
+    BccShort(c, off) ->
+        val b = u32.wrap(off) & 0xFF
+        half(2, b >> 5, c.num(), b & 15, b >> 4 & 1)
+    JShort(off) ->
+        val b = u32.wrap(off) & 0xFFF
+        half(2, 8 | b >> 9, b >> 5 & 15, b & 15, b >> 4 & 1)
+    LbuOff(rd, rs, uimm) -> half(2, 16 | u32(uimm) >> 1, rd.num(), rs.num(), u32(uimm) & 1)
+    SbOff(rd, rs, uimm) -> half(2, 20 | u32(uimm) >> 1, rd.num(), rs.num(), u32(uimm) & 1)
+end encode
+
+// The halfwords of a decoded instruction, in fetch order.
+encode(d: Decoded) -> Encoded = d match
+    Long(i) ->
+        val w = encode(i)
+        Encoded(4, u16(w & 0xFFFF), u16(w >> 16))
+    Narrow(f) -> Encoded(2, encode(f), 0)

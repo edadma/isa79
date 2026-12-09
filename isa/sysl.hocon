@@ -1,0 +1,15 @@
+// The 48K instruction set as data: registers, conditions, system registers, the 32-bit instruction
+// and 16-bit form value types, and decode / encode / expand / compress / format / length over them
+// (`docs/isa.md`). Module `sh.sysl.isa79.isa`.
+
+package {
+  name    = "isa"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+// **`heap`** for `format`, which builds the assembly text as a string. Decoding, encoding,
+// expanding and compressing allocate nothing.
+requires {
+  heap = true
+}

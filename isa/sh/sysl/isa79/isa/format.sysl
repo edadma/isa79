@@ -1,0 +1,226 @@
+module sh.sysl.isa79.isa
+
+// Instructions to assembly text, in exactly the syntax `docs/asm-syntax.md` defines and the
+// assembler parses:
+//
+// - a mnemonic in capitals, one space, then the operands separated by `, ` — `ADD r1, r2, r3`;
+// - registers `r0`–`r15`, and a base of r0 written `pc` — `LW r1, [pc + 8]`;
+// - an immediate in signed decimal — `ADDI r1, r2, -5` — except LUI's 21 bits and COP's 25, which are
+//   hexadecimal (`LUI r1, 0x1FFFFF`);
+// - a memory operand `[rs]`, `[rs + 8]`, `[rs - 8]`, `[rs + rt]` (byte), `[rs + rt*2]`,
+//   `[rs + rt*4]`, `[rs]+` or `-[rs]`;
+// - a branch or jump target as a byte offset from the instruction's own address, `.+12`, `.-4`, `.+0`;
+// - a MOVEM list in braces, ascending, runs of two or more as a range, `pc` last — `{r1, r9-r13, pc}`
+//   — with the destination first: a load is `MOVEM {list}, [rs]` and a store `MOVEM [rs], {list}`.
+
+private r(x: Reg) -> string = s"r${x.num()}"
+
+// A register in a base field: r0 is `pc`.
+private base(x: Reg) -> string = if x == R0 then "pc" else r(x)
+
+// `[rs + imm]`, `[rs - imm]`, or `[rs]` for 0.
+private mem(rs: Reg, imm: int) -> string =
+    if imm == 0 then s"[${base(rs)}]"
+    elif imm > 0 then s"[${base(rs)} + $imm]"
+    else s"[${base(rs)} - ${-imm}]"
+
+// A target `off` halfwords from the instruction: `.+12`, `.-4`.
+private rel(off: int) -> string = if off < 0 then s".-${-2 * off}" else s".+${2 * off}"
+
+private auto_mem(mode: Auto, rs: Reg) -> string = if mode == PostInc then s"[${base(rs)}]+" else s"-[${base(rs)}]"
+
+private alu_name(op: AluOp) -> string = op match
+    Add -> "ADD"
+    Addc -> "ADDC"
+    Sub -> "SUB"
+    Subc -> "SUBC"
+    And -> "AND"
+    Or -> "OR"
+    Xor -> "XOR"
+    Sll -> "SLL"
+    Srl -> "SRL"
+    Sra -> "SRA"
+    Slt -> "SLT"
+    Sltu -> "SLTU"
+    Mul -> "MUL"
+    Mulh -> "MULH"
+    Mulhu -> "MULHU"
+    Div -> "DIV"
+    Divu -> "DIVU"
+    Rem -> "REM"
+    Remu -> "REMU"
+end alu_name
+
+private unary_name(op: UnaryOp) -> string = op match
+    Clz -> "CLZ"
+    Sextb -> "SEXTB"
+    Sexth -> "SEXTH"
+    Zextb -> "ZEXTB"
+    Zexth -> "ZEXTH"
+
+private imm_name(op: ImmOp) -> string = op match
+    Addi -> "ADDI"
+    Slti -> "SLTI"
+    Sltiu -> "SLTIU"
+    Andi -> "ANDI"
+    Ori -> "ORI"
+    Xori -> "XORI"
+
+private shift_name(k: Shift) -> string = k match
+    Slli -> "SLLI"
+    Srli -> "SRLI"
+    Srai -> "SRAI"
+
+private load_name(w: LoadWidth) -> string = w match
+    Lb -> "LB"
+    Lbu -> "LBU"
+    Lh -> "LH"
+    Lhu -> "LHU"
+    Lw -> "LW"
+
+private store_name(w: StoreWidth) -> string = w match
+    Sb -> "SB"
+    Sh -> "SH"
+    Sw -> "SW"
+
+// The mnemonic of the branch on `c`: `BRA`, `BEQ`, ….
+cond_name(c: Cond) -> string = c match
+    Bra -> "BRA"
+    Brn -> "BRN"
+    Bhi -> "BHI"
+    Bls -> "BLS"
+    Bhs -> "BHS"
+    Blo -> "BLO"
+    Bne -> "BNE"
+    Beq -> "BEQ"
+    Bvc -> "BVC"
+    Bvs -> "BVS"
+    Bpl -> "BPL"
+    Bmi -> "BMI"
+    Bge -> "BGE"
+    Blt -> "BLT"
+    Bgt -> "BGT"
+    Ble -> "BLE"
+end cond_name
+
+// The name of system register `sr`, as `docs/isa.md` writes it: `STATUS`, `BADVADDR`, ….
+sys_reg_name(sr: SysReg) -> string = sr match
+    Status -> "STATUS"
+    Epc -> "EPC"
+    Cause -> "CAUSE"
+    BadVAddr -> "BADVADDR"
+    Scratch -> "SCRATCH"
+    EntryHi -> "ENTRYHI"
+    EntryLo -> "ENTRYLO"
+    Index -> "INDEX"
+    Random -> "RANDOM"
+    Sid -> "SID"
+end sys_reg_name
+
+// The index operand of LDX mode 0, scaled by the access size: `[rs + rt]`, `[rs + rt*2]`, `[rs + rt*4]`.
+private indexed(w: LoadWidth, rs: Reg, rt: Reg) -> string =
+    if w.size() == 1 then s"[${base(rs)} + ${r(rt)}]" else s"[${base(rs)} + ${r(rt)}*${w.size()}]"
+
+// A MOVEM register list: `{r1, r9-r13, pc}`; `{}` when empty.
+reg_list(mask: u16) -> string
+    val m = u32(mask)
+    var text = "{"
+    var first = true
+    var i = 1
+    while i < 16
+        if m >> i & 1 == 0 then
+            i += 1
+            continue
+        var j = i
+        while j + 1 < 16 && m >> (j + 1) & 1 == 1
+            j += 1
+        if !first then text = text + ", "
+        first = false
+        text = text + (if j > i then s"r$i-r$j" else s"r$i")
+        i = j + 1
+    if m & 1 == 1 then text = text + (if first then "pc" else ", pc")
+    text + "}"
+end reg_list
+
+// `i` as assembly text.
+format(i: Inst) -> string = i match
+    Op(op, rd, rs, rt) -> s"${alu_name(op)} ${r(rd)}, ${r(rs)}, ${r(rt)}"
+    Unary(op, rd, rs) -> s"${unary_name(op)} ${r(rd)}, ${r(rs)}"
+    AluImm(op, rd, rs, imm) -> s"${imm_name(op)} ${r(rd)}, ${r(rs)}, $imm"
+    Cmpi(rs, imm) -> s"CMPI ${r(rs)}, $imm"
+    Shi(kind, rd, rs, shamt) -> s"${shift_name(kind)} ${r(rd)}, ${r(rs)}, $shamt"
+    Lui(rd, imm) -> s"LUI ${r(rd)}, " + f"0x${u32(imm)}%X"
+    Addpc(rd, imm) -> s"ADDPC ${r(rd)}, $imm"
+    Link(rd, imm) -> s"LINK ${r(rd)}, $imm"
+    Load(w, rd, rs, imm) -> s"${load_name(w)} ${r(rd)}, ${mem(rs, int(imm))}"
+    Store(w, rv, rs, imm) -> s"${store_name(w)} ${r(rv)}, ${mem(rs, int(imm))}"
+    LoadIdx(w, rd, rs, rt) -> s"${load_name(w)} ${r(rd)}, ${indexed(w, rs, rt)}"
+    LoadAuto(w, mode, rd, rs) -> s"${load_name(w)} ${r(rd)}, ${auto_mem(mode, rs)}"
+    StoreAuto(w, mode, rv, rs) -> s"${store_name(w)} ${r(rv)}, ${auto_mem(mode, rs)}"
+    Movem(load, wb, rs, mask) ->
+        val at =
+            if !wb then s"[${base(rs)}]"
+            elif load then s"[${base(rs)}]+"
+            else s"-[${base(rs)}]"
+        if load then s"MOVEM ${reg_list(mask)}, $at" else s"MOVEM $at, ${reg_list(mask)}"
+    Bcc(c, off) -> s"${cond_name(c)} ${rel(int(off))}"
+    Dbnz(rd, off) -> s"DBNZ ${r(rd)}, ${rel(int(off))}"
+    Jal(rd, off) -> s"JAL ${r(rd)}, ${rel(int(off))}"
+    Jalr(rd, rs, imm) -> s"JALR ${r(rd)}, ${mem(rs, int(imm))}"
+    Syscall -> "SYSCALL"
+    Break -> "BREAK"
+    Eret -> "ERET"
+    Wait -> "WAIT"
+    Mfsr(rd, sr) -> s"MFSR ${r(rd)}, ${sys_reg_name(sr)}"
+    Mtsr(sr, rs) -> s"MTSR ${sys_reg_name(sr)}, ${r(rs)}"
+    Xsr(rd, sr) -> s"XSR ${r(rd)}, ${sys_reg_name(sr)}"
+    Tlbp -> "TLBP"
+    Tlbwi -> "TLBWI"
+    Tlbwr -> "TLBWR"
+    Swap(rd, rs) -> s"SWAP ${r(rd)}, [${base(rs)}]"
+    Cas(rd, rt, rs) -> s"CAS ${r(rd)}, ${r(rt)}, [${base(rs)}]"
+    Unlk(rd) -> s"UNLK ${r(rd)}"
+    Cop(bits) -> "COP " + f"0x${u32(bits)}%X"
+end format
+
+private pair_name(op: PairOp) -> string = op match
+    Mv -> "MV"
+    Add -> "ADD"
+    Sub -> "SUB"
+    Cmp -> "CMP"
+    And -> "AND"
+    Or -> "OR"
+    Xor -> "XOR"
+    Addc -> "ADDC"
+    Subc -> "SUBC"
+    Sll -> "SLL"
+    Srl -> "SRL"
+    Sra -> "SRA"
+end pair_name
+
+private one_name(op: OneOp) -> string = op match
+    Jr -> "JR"
+    Jalr -> "JALR"
+    Unlk -> "UNLK"
+    Sextb -> "SEXTB"
+    Sexth -> "SEXTH"
+    Zextb -> "ZEXTB"
+    Zexth -> "ZEXTH"
+
+// `f` as assembly text: the 16-bit form's own syntax from `docs/isa.md`'s tables, which the assembler
+// reads as an alias of its expansion. A form with memory or a target writes it as its expansion
+// does (`LW r1, [r15 + 8]`, `BEQ .-4`).
+format(f: Form) -> string = f match
+    RegReg(op, rd, rs) -> s"${pair_name(op)} ${r(rd)}, ${r(rs)}"
+    OneReg(op, rd) -> s"${one_name(op)} ${r(rd)}"
+    AddiShort(rd, imm) -> s"ADDI ${r(rd)}, $imm"
+    Li(rd, imm) -> s"LI ${r(rd)}, $imm"
+    ShiftImm(kind, rd, shamt) -> s"${shift_name(kind)} ${r(rd)}, $shamt"
+    JShort(off) -> s"J ${rel(int(off))}"
+    _ -> format(expand(f))
+end format
+
+// A decoded instruction as assembly text.
+format(d: Decoded) -> string = d match
+    Long(i) -> format(i)
+    Narrow(f) -> format(f)

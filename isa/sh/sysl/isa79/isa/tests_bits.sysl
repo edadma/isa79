@@ -1,0 +1,139 @@
+module sh.sysl.isa79.isa
+@tests
+
+// Encodings against bit patterns computed by hand from `docs/isa.md`'s layouts, so a mistake that
+// round-trips consistently through `encode` and `decode` is still caught. Each is checked both
+// ways: `encode` gives the word, and the word decodes to the instruction.
+
+private long(i: Inst, w: u32)
+    assert_eq(encode(i), w)
+    assert_eq(decode_inst(w), Some(i))
+
+private short(f: Form, h: u16)
+    assert_eq(encode(f), h)
+    assert_eq(decode_form(h), Some(f))
+
+@test
+r_format()
+    // ADD r1, r2, r3: rt 3 << 15, rs 2 << 11, rd 1 << 7, major 0, 11.
+    long(Op(Add, R1, R2, R3), 0x0001_9083)
+    // DIV r15, r14, r13: func 20 << 19.
+    long(Op(Div, R15, R14, R13), 0x00A6_F783)
+    // SEXTH r4, r9: func 25, rt 0.
+    long(Unary(Sexth, R4, R9), 0x00C8_4A03)
+
+@test
+i_format()
+    // ADDI r1, r2, -1: simm17 0x1FFFF << 15, major 1.
+    long(AluImm(Addi, R1, R2, -1), 0xFFFF_9087)
+    // LW r5, [r15 + 8]: major 16.
+    long(Load(Lw, R5, R15, 8), 0x0004_7AC3)
+    // CMPI r3, 100: major 7, rd 0.
+    long(Cmpi(R3, 100), 0x0032_181F)
+    // LINK r13, -24: major 11, rs 0.
+    long(Link(R13, -24), 0xFFF4_06AF)
+    // JALR r0, [r14 + 0], which is RET: major 26.
+    long(Jalr(R0, R14, 0), 0x0000_706B)
+
+@test
+shi_fields()
+    // SRAI r1, r2, 31: kind 2 << 20, shamt 31 << 15, major 8.
+    long(Shi(Srai, R1, R2, 31), 0x002F_90A3)
+
+@test
+s_format()
+    // SW r4, [r1 - 4]: rv 4 in 10:7, major 20.
+    long(Store(Sw, R4, R1, -4), 0xFFFE_0A53)
+    // SB r0, [pc + 65535]: major 18, simm17 max.
+    long(Store(Sb, R0, R0, 65535), 0x7FFF_804B)
+
+@test
+ldx_and_stx_fields()
+    // LW r1, [r2 + r3*4]: major 17, mode 0, width 4 → func 4 << 19.
+    long(LoadIdx(Lw, R1, R2, R3), 0x0021_90C7)
+    // LBU r1, -[r2]: mode 2, width 1 → func 17.
+    long(LoadAuto(Lbu, PreDec, R1, R2), 0x0088_10C7)
+    // SW r5, -[r15]: major 21, mode 2, width 4 → func 20.
+    long(StoreAuto(Sw, PreDec, R5, R15), 0x00A0_7AD7)
+
+@test
+m_format()
+    // MOVEM {r9-r13, pc}, [r15]+: L 1, mask 0x3E01 << 15, rs 15, W 1, major 22.
+    long(Movem(true, true, R15, 0x3E01), 0x9F00_F8DB)
+    // MOVEM -[r15], {r14}: L 0, mask 0x4000, W 1.
+    long(Movem(false, true, R15, 0x4000), 0x2000_78DB)
+
+@test
+b_format()
+    // BNE back 4 halfwords: c 6, off21 0x1FFFFC << 11, major 23.
+    long(Bcc(Bne, -4), 0xFFFF_E35F)
+    // DBNZ r3, -1: major 24.
+    long(Dbnz(R3, -1), 0xFFFF_F9E3)
+
+@test
+u_format()
+    // LUI r7, 0x12345: major 9.
+    long(Lui(R7, 0x12345), 0x091A_2BA7)
+    // ADDPC r2, -1: major 10.
+    long(Addpc(R2, -1), 0xFFFF_F92B)
+
+@test
+j_format()
+    // JAL r14, +0x100 halfwords: major 25.
+    long(Jal(R14, 0x100), 0x0008_0767)
+
+@test
+sys_fields()
+    long(Syscall, 0x0000_006F)
+    long(Break, 0x0008_006F)
+    long(Wait, 0x0018_006F)
+    // MFSR r1, CAUSE: func 4, rt = sr 2.
+    long(Mfsr(R1, Cause), 0x0021_00EF)
+    // MTSR STATUS, r3: func 5, rs 3.
+    long(Mtsr(Status, R3), 0x0028_186F)
+    // CAS r1, r2, [r3]: func 17, rt 2, rs 3.
+    long(Cas(R1, R2, R3), 0x0089_18EF)
+    // UNLK r13: func 18.
+    long(Unlk(R13), 0x0090_06EF)
+
+@test
+cop_bits()
+    long(Cop(1), 0x0000_00F3)
+    long(Cop(0x1FF_FFFF), 0xFFFF_FFF3)
+
+@test
+quadrant_0()
+    // LW r1, [r2 + 12]: x 0, s 2, d 1, uimm5 3, 00.
+    short(LwOff(R1, R2, 3), 0x108C)
+    // SW r3, [r15 + 124]: x 1.
+    short(SwOff(R3, R15, 31), 0xF9FC)
+
+@test
+quadrant_1()
+    // NOP, `MV r0, r0`, as the reference gives it.
+    short(RegReg(Mv, R0, R0), 0x0001)
+    // ADD r1, r2: op5 0, x 1.
+    short(RegReg(PairOp.Add, R1, R2), 0x9081)
+    // LI r5, -1: op5 11 (imm bit 5), x 1, s 15.
+    short(Li(R5, -1), 0xFAAD)
+    // JR r14: op5 6, s = sub-op 0, d 14.
+    short(OneReg(Jr, R14), 0x0719)
+    // DBNZ r3 back one halfword: op5 22, uimm6 0.
+    short(DbnzBack(R3, 0), 0x01D9)
+    // SRAI r4, 17: op5 16, x 1, s 1.
+    short(ShiftImm(Srai, R4, 17), 0x8A41)
+    // LW r2, -[r15]: op5 24, x 1.
+    short(LwAuto(PreDec, R2, R15), 0xF961)
+    // LW r1, [r15 + 252]: op5 19, x 1, s 15.
+    short(LwSp(R1, 63), 0xF8CD)
+
+@test
+quadrant_2()
+    // BEQ back one halfword: simm8 0xFF → op5 7, x 1, s 15; d = condition 7.
+    short(BccShort(Beq, -1), 0xFB9E)
+    // J +2047 halfwords: simm12 0x7FF → op5 11, d 15, x 1, s 15.
+    short(JShort(2047), 0xFFAE)
+    // LBU r1, [r2 + 5]: uimm3 0b101 → op5 18, x 1.
+    short(LbuOff(R1, R2, 5), 0x90CA)
+    // SB r1, [r2]: op5 20.
+    short(SbOff(R1, R2, 0), 0x10D2)

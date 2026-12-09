@@ -13,3 +13,13 @@ Headline: 16 × 32-bit registers, 16/32-bit instructions with every common opera
 precise exceptions, a software-refilled 32-entry TLB for demand-paged Unix, and a loop mode that
 runs short loops 1.6–2× as fast as the 68000 on the same memory, in an estimated 41–59k transistor
 sites.
+
+## Building
+
+The toolchain is written in [sysl](https://sysl.sh) (0.18.1 or later) as a workspace; `isa/` is its
+first member, the instruction set as data (`decode`, `encode`, `expand`, `compress`, `format`). The
+assembly syntax is in [docs/asm-syntax.md](docs/asm-syntax.md).
+
+```
+sysl test .
+```

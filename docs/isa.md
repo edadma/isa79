@@ -318,7 +318,9 @@ answer the same encodings. Bits 31:7 are free for that coprocessor to define.
 ## 16-bit forms
 
 Every 16-bit instruction expands to exactly one 32-bit instruction, given in the last column, and
-behaves as that instruction does in every respect, flags included. `len` is 2.
+behaves as that instruction does in every respect, flags included. `len` is 2. So a form whose
+expansion is illegal is illegal itself: `DBNZ r0`, the auto-modify forms with base r0, and `UNLK`
+with r0 or r15.
 
 ```
           15 14  11 10   7 6     2 1 0
@@ -396,6 +398,19 @@ JR r0 and JALR r0 (which would jump to themselves) are illegal.
 | 16–19 | LBU rd, [rs + uimm3] | d, s, uimm3 {op5[1:0], x} | LBU rd, [rs + uimm3] |
 | 20–23 | SB rd, [rs + uimm3] | d, s, uimm3 | SB rd, [rs + uimm3] |
 | 24–31 | reserved | | |
+
+### Forms with the same expansion
+
+Four groups of forms expand to the same 32-bit instruction as another form. Both encodings are
+legal and behave identically; an assembler emits the first named, and a disassembler may show
+either.
+
+| Canonical form | Same expansion | Expansion |
+| --- | --- | --- |
+| `MV rd, rd` (op5 0, x = 0) | `ADD rd, r0` (op5 0, x = 1) | `ADD rd, rd, r0` |
+| `SUB r0, rs` (op5 1, x = 0) | `CMP r0, rs` (op5 1, x = 1) | `SUB r0, r0, rs` |
+| `ADDI r0, simm6` (op5 8–9) | `LI r0, simm6` (op5 10–11) | `ADDI r0, r0, simm6` |
+| quadrant 0 `LW`/`SW rd, [r15 + 0–124]` | quadrant 1 `LW`/`SW rd, [r15 + 0–124]` (op5 18–21, uimm6 < 32) | `LW`/`SW rd, [r15 + uimm×4]` |
 
 ### Space used
 

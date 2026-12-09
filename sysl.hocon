@@ -1,0 +1,11 @@
+// The 48K toolchain, written in sysl. This repository is a workspace: the root compiles nothing of
+// its own and carries no `package` block, so it takes no dependencies either — each member names
+// what its own files import. The members are:
+//
+// - **`isa/`**, the library `isa` (module `sh.sysl.isa79.isa`): the instruction set as data — the
+//   registers, the conditions, the system registers, one value type for every 32-bit instruction
+//   and one for every 16-bit form, and `decode`, `encode`, `expand`, `compress`, `format` and
+//   `length` over them. It is the one source of truth the assembler, the disassembler and the
+//   emulator all read, so the encodings in `docs/isa.md` are written down exactly once.
+
+workspace = ["isa"]

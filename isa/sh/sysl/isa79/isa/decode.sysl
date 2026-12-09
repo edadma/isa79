@@ -1,0 +1,287 @@
+module sh.sysl.isa79.isa
+
+// Bits to instructions (`docs/isa.md` § 32-bit formats, § 16-bit forms).
+//
+// **`None` is *illegal instruction*, and nothing else is**: an unassigned major, function, mode,
+// width or sub-op; a nonzero bit in a field marked 0; the halfword 0x0000 and every word whose major
+// is 29–31 (0xFFFF among them); and each per-instruction case the reference names — auto-modify with
+// base r0, `DBNZ r0`, `LINK`/`UNLK` with r0 or r15, `CAS` with rd = r0, an unassigned system
+// register, `MOVEM` with PC in a store list, a load with writeback whose list holds the base, or
+// base r0 with writeback, SHI kind 3, and the 16-bit `JR r0` and `JALR r0`. A 16-bit form behaves
+// as its expansion in every respect, so one whose expansion is illegal is illegal too.
+
+// The length in bytes, 2 or 4, of the instruction whose first halfword is `h`: bits 1:0 = 11 make
+// it 32 bits.
+length(h: u16) -> u32 = if h & 3 == 3 then 4 else 2
+
+// The instruction starting with halfword `first`; `second` is read only when `first` says the
+// instruction is 32 bits long.
+decode(first: u16, second: u16) -> Option[Decoded]
+    if length(first) == 2 then
+        return decode_form(first) match
+            Some(f) -> Some(Narrow(f))
+            None -> None
+    decode_inst(u32(first) | u32(second) << 16) match
+        Some(i) -> Some(Long(i))
+        None -> None
+end decode
+
+// Whether `i` is a legal 32-bit instruction: its encoding decodes back to it.
+legal(i: Inst) -> bool = decode_inst(encode(i)) == Some(i)
+
+// Whether `f` is a legal 16-bit form.
+legal(f: Form) -> bool = decode_form(encode(f)) == Some(f)
+
+// The three-register and two-register OP functions by function code.
+private alu_op(func: u32) -> Option[AluOp] = func match
+    0 -> Some(Add)
+    1 -> Some(Addc)
+    2 -> Some(Sub)
+    3 -> Some(Subc)
+    4 -> Some(And)
+    5 -> Some(Or)
+    6 -> Some(Xor)
+    7 -> Some(Sll)
+    8 -> Some(Srl)
+    9 -> Some(Sra)
+    10 -> Some(Slt)
+    11 -> Some(Sltu)
+    16 -> Some(Mul)
+    17 -> Some(Mulh)
+    18 -> Some(Mulhu)
+    20 -> Some(Div)
+    21 -> Some(Divu)
+    22 -> Some(Rem)
+    23 -> Some(Remu)
+    _ -> None
+end alu_op
+
+private unary_op(func: u32) -> Option[UnaryOp] = func match
+    12 -> Some(Clz)
+    24 -> Some(Sextb)
+    25 -> Some(Sexth)
+    26 -> Some(Zextb)
+    27 -> Some(Zexth)
+    _ -> None
+
+private imm_op(major: u32) -> ImmOp = major match
+    1 -> Addi
+    2 -> Slti
+    3 -> Sltiu
+    4 -> Andi
+    5 -> Ori
+    _ -> Xori
+
+private load_width(n: u32) -> Option[LoadWidth] = n match
+    0 -> Some(Lb)
+    1 -> Some(Lbu)
+    2 -> Some(Lh)
+    3 -> Some(Lhu)
+    4 -> Some(Lw)
+    _ -> None
+
+private store_width(n: u32) -> Option[StoreWidth] = n match
+    0 -> Some(Sb)
+    2 -> Some(Sh)
+    4 -> Some(Sw)
+    _ -> None
+
+private auto_mode(n: u32) -> Option[Auto] = n match
+    1 -> Some(PostInc)
+    2 -> Some(PreDec)
+    _ -> None
+
+private shift_kind(n: u32) -> Option[Shift] = n match
+    0 -> Some(Slli)
+    1 -> Some(Srli)
+    2 -> Some(Srai)
+    _ -> None
+
+// Major 0. `func` is bits 23:19 and `t` the rt field; bits 31:24 are already known to be 0.
+private op_inst(func: u32, rd: Reg, rs: Reg, t: u32) -> Option[Inst]
+    alu_op(func) match
+        Some(op) -> Some(Op(op, rd, rs, reg(t)))
+        None ->
+            unary_op(func) match
+                Some(op) if t == 0 -> Some(Unary(op, rd, rs))
+                _ -> None
+
+// Major 17, LDX: `func` is bits 23:19 (mode in 4:3, width in 2:0).
+private ldx_inst(func: u32, rd: Reg, s: u32, t: u32) -> Option[Inst]
+    val w = load_width(func & 7)
+    if w is None then return None
+    val width = w.unwrap()
+    val mode = func >> 3
+    if mode == 0 then return Some(LoadIdx(width, rd, reg(s), reg(t)))
+    if t != 0 || s == 0 then return None
+    auto_mode(mode) match
+        Some(m) -> Some(LoadAuto(width, m, rd, reg(s)))
+        None -> None
+end ldx_inst
+
+// Major 21, STX: as LDX, but widths 0, 2 and 4 and modes 1 and 2 only.
+private stx_inst(func: u32, rv: Reg, s: u32, t: u32) -> Option[Inst]
+    if t != 0 || s == 0 then return None
+    val w = store_width(func & 7)
+    val m = auto_mode(func >> 3)
+    if w is None || m is None then return None
+    Some(StoreAuto(w.unwrap(), m.unwrap(), rv, reg(s)))
+
+// Major 22, MOVEM.
+private movem_inst(w: u32) -> Option[Inst]
+    if w >> 8 & 7 != 0 then return None
+    val load = w >> 31 == 1
+    val wb = w >> 7 & 1 == 1
+    val s = w >> 11 & 15
+    val mask = u16(w >> 15 & 0xFFFF)
+    if !load && mask & 1 != 0 then return None
+    if wb && s == 0 then return None
+    if load && wb && u32(mask) >> s & 1 != 0 then return None
+    Some(Movem(load, wb, reg(s), mask))
+end movem_inst
+
+// Major 27, SYS: `func` is bits 23:19; `d`, `s`, `t` are the register fields.
+private sys_inst(func: u32, d: u32, s: u32, t: u32) -> Option[Inst]
+    // Each function's fields; every one it does not use must be 0.
+    val rd = reg(d)
+    val rs = reg(s)
+    val none = d == 0 && s == 0 && t == 0
+    func match
+        0 -> if none then Some(Syscall) else None
+        1 -> if none then Some(Break) else None
+        2 -> if none then Some(Eret) else None
+        3 -> if none then Some(Wait) else None
+        4 ->
+            if s != 0 then return None
+            sys_reg(t) match
+                Some(sr) -> Some(Mfsr(rd, sr))
+                None -> None
+        5 ->
+            if d != 0 then return None
+            sys_reg(t) match
+                Some(sr) -> Some(Mtsr(sr, rs))
+                None -> None
+        6 ->
+            if s != 0 then return None
+            sys_reg(t) match
+                Some(sr) -> Some(Xsr(rd, sr))
+                None -> None
+        7 -> if none then Some(Tlbp) else None
+        8 -> if none then Some(Tlbwi) else None
+        9 -> if none then Some(Tlbwr) else None
+        16 -> if t == 0 then Some(Swap(rd, rs)) else None
+        17 -> if d != 0 then Some(Cas(rd, reg(t), rs)) else None
+        18 -> if s == 0 && t == 0 && d != 0 && d != 15 then Some(Unlk(rd)) else None
+        _ -> None
+end sys_inst
+
+// The 32-bit instruction whose word is `w` (bits 15:0 the first halfword), or `None` when it is
+// illegal or `w` is not a 32-bit encoding at all (bits 1:0 ≠ 11).
+decode_inst(w: u32) -> Option[Inst]
+    if w & 3 != 3 then return None
+
+    val major = w >> 2 & 31
+    val d = w >> 7 & 15
+    val s = w >> 11 & 15
+    val t = w >> 15 & 15
+    val rd = reg(d)
+    val rs = reg(s)
+    // The I and S formats' simm17, and the B, U and J formats' 21-bit field.
+    val imm = i17.wrap(w >> 15)
+    val off = i21.wrap(w >> 11)
+    // The R format's operation, bits 23:19; bits 31:24 must be 0 in every R-format major.
+    val func = w >> 19 & 31
+    val r_ok = w >> 24 == 0
+
+    major match
+        0 -> if r_ok then op_inst(func, rd, rs, t) else None
+        1..6 -> Some(AluImm(imm_op(major), rd, rs, imm))
+        7 -> if d == 0 then Some(Cmpi(rs, imm)) else None
+        8 ->
+            if w >> 22 != 0 then return None
+            shift_kind(w >> 20 & 3) match
+                Some(k) -> Some(Shi(k, rd, rs, u5.wrap(w >> 15)))
+                None -> None
+        9 -> Some(Lui(rd, u21.wrap(w >> 11)))
+        10 -> Some(Addpc(rd, off))
+        11 -> if s == 0 && d != 0 && d != 15 then Some(Link(rd, imm)) else None
+        12..16 -> Some(Load(load_width(major - 12).unwrap(), rd, rs, imm))
+        17 -> if r_ok then ldx_inst(func, rd, s, t) else None
+        18..20 -> Some(Store(store_width((major - 18) * 2).unwrap(), rd, rs, imm))
+        21 -> if r_ok then stx_inst(func, rd, s, t) else None
+        22 -> movem_inst(w)
+        23 -> Some(Bcc(cond(d), off))
+        24 -> if d != 0 then Some(Dbnz(rd, off)) else None
+        25 -> Some(Jal(rd, off))
+        26 -> Some(Jalr(rd, rs, imm))
+        27 -> if r_ok then sys_inst(func, d, s, t) else None
+        28 -> Some(Cop(u25.wrap(w >> 7)))
+        _ -> None
+end decode_inst
+
+// The 16-bit form whose halfword is `h`, or `None` when it is illegal or `h` is the first halfword
+// of a 32-bit instruction (bits 1:0 = 11).
+decode_form(h16: u16) -> Option[Form]
+    val h = u32(h16)
+    val q = h & 3
+    val op5 = h >> 2 & 31
+    val d = h >> 7 & 15
+    val s = h >> 11 & 15
+    val x = h >> 15
+    val rd = reg(d)
+    val rs = reg(s)
+    // `{op5[0], x, s}`, the 6-bit immediate of quadrant 1.
+    val b6 = (op5 & 1) << 5 | x << 4 | s
+    val mode = if x == 0 then PostInc else PreDec
+
+    if q == 0 then
+        if h == 0 then return None
+        val uimm = u5.wrap(op5)
+        return if x == 0 then Some(LwOff(rd, rs, uimm)) else Some(SwOff(rd, rs, uimm))
+
+    if q == 1 then
+        return op5 match
+            0..5 -> Some(RegReg(pair_op(op5 * 2 + x), rd, rs))
+            6 -> if x == 0 then one_reg(s, d) else None
+            8 | 9 -> Some(AddiShort(rd, i6.wrap(b6)))
+            10 | 11 -> Some(Li(rd, i6.wrap(b6)))
+            12 | 13 -> Some(CmpiShort(rd, i6.wrap(b6)))
+            14..16 -> Some(ShiftImm(shift_kind(op5 - 14).unwrap(), rd, u5.wrap(x << 4 | s)))
+            18 | 19 -> Some(LwSp(rd, u6.wrap(b6)))
+            20 | 21 -> Some(SwSp(rd, u6.wrap(b6)))
+            22 | 23 -> if d != 0 then Some(DbnzBack(rd, u6.wrap(b6))) else None
+            24 -> if s != 0 then Some(LwAuto(mode, rd, rs)) else None
+            25 -> if s != 0 then Some(SwAuto(mode, rd, rs)) else None
+            26 -> if s != 0 then Some(LbuAuto(mode, rd, rs)) else None
+            27 -> if s != 0 then Some(SbAuto(mode, rd, rs)) else None
+            _ -> None
+
+    if q == 2 then
+        return op5 match
+            0..7 -> Some(BccShort(cond(d), i8.wrap(op5 << 5 | x << 4 | s)))
+            8..15 -> Some(JShort(i12.wrap((op5 & 7) << 9 | d << 5 | x << 4 | s)))
+            16..19 -> Some(LbuOff(rd, rs, u3.wrap((op5 & 3) << 1 | x)))
+            20..23 -> Some(SbOff(rd, rs, u3.wrap((op5 & 3) << 1 | x)))
+            _ -> None
+
+    None
+end decode_form
+
+private val PAIR_OPS: [12]PairOp = [Mv, Add, Sub, Cmp, And, Or, Xor, Addc, Subc, Sll, Srl, Sra]
+
+private pair_op(code: u32) -> PairOp = PAIR_OPS[code]
+
+// The one-register group: sub-op `s`, register `d`. `JR r0` and `JALR r0` would jump to themselves,
+// and `UNLK` with r0 or r15 is illegal as its 32-bit expansion is.
+private one_reg(s: u32, d: u32) -> Option[Form]
+    val rd = reg(d)
+    s match
+        0 -> if d != 0 then Some(OneReg(Jr, rd)) else None
+        1 -> if d != 0 then Some(OneReg(Jalr, rd)) else None
+        2 -> if d != 0 && d != 15 then Some(OneReg(Unlk, rd)) else None
+        3 -> Some(OneReg(Sextb, rd))
+        4 -> Some(OneReg(Sexth, rd))
+        5 -> Some(OneReg(Zextb, rd))
+        6 -> Some(OneReg(Zexth, rd))
+        _ -> None
+end one_reg

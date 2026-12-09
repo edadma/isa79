@@ -1,0 +1,140 @@
+module sh.sysl.isa79.isa
+@tests
+
+// Assembly text for every kind of instruction and form, in the syntax of `docs/asm-syntax.md`.
+
+@test
+register_and_immediate_alu()
+    assert_eq(format(Op(Add, R1, R2, R3)), "ADD r1, r2, r3")
+    assert_eq(format(Op(Remu, R15, R0, R14)), "REMU r15, r0, r14")
+    assert_eq(format(Op(Mulhu, R1, R2, R3)), "MULHU r1, r2, r3")
+    assert_eq(format(Unary(Clz, R1, R2)), "CLZ r1, r2")
+    assert_eq(format(Unary(Zextb, R1, R1)), "ZEXTB r1, r1")
+    assert_eq(format(AluImm(Andi, R1, R2, -4)), "ANDI r1, r2, -4")
+    assert_eq(format(AluImm(Ori, R1, R1, 65535)), "ORI r1, r1, 65535")
+    assert_eq(format(AluImm(Sltiu, R1, R0, 0)), "SLTIU r1, r0, 0")
+    assert_eq(format(Cmpi(R3, -65536)), "CMPI r3, -65536")
+    assert_eq(format(Shi(Slli, R1, R2, 31)), "SLLI r1, r2, 31")
+    assert_eq(format(Shi(Srai, R1, R2, 0)), "SRAI r1, r2, 0")
+
+@test
+constants_and_frames()
+    assert_eq(format(Lui(R7, 0x12345)), "LUI r7, 0x12345")
+    assert_eq(format(Lui(R1, 0)), "LUI r1, 0x0")
+    assert_eq(format(Lui(R1, 0x1F_FFFF)), "LUI r1, 0x1FFFFF")
+    assert_eq(format(Addpc(R2, -1)), "ADDPC r2, -1")
+    assert_eq(format(Addpc(R2, 1048575)), "ADDPC r2, 1048575")
+    assert_eq(format(Link(R13, -24)), "LINK r13, -24")
+    assert_eq(format(Unlk(R13)), "UNLK r13")
+
+@test
+offset_loads_and_stores()
+    assert_eq(format(Load(Lw, R1, R2, 8)), "LW r1, [r2 + 8]")
+    assert_eq(format(Load(Lb, R1, R2, -8)), "LB r1, [r2 - 8]")
+    assert_eq(format(Load(Lhu, R1, R0, 0)), "LHU r1, [pc]")
+    assert_eq(format(Load(Lh, R1, R0, 6)), "LH r1, [pc + 6]")
+    assert_eq(format(Load(Lbu, R1, R2, -65536)), "LBU r1, [r2 - 65536]")
+    assert_eq(format(Store(Sw, R4, R1, -4)), "SW r4, [r1 - 4]")
+    assert_eq(format(Store(Sh, R4, R1, 65535)), "SH r4, [r1 + 65535]")
+    assert_eq(format(Store(Sb, R0, R0, 0)), "SB r0, [pc]")
+
+@test
+indexed_and_auto_modify()
+    assert_eq(format(LoadIdx(Lw, R1, R2, R3)), "LW r1, [r2 + r3*4]")
+    assert_eq(format(LoadIdx(Lhu, R1, R2, R3)), "LHU r1, [r2 + r3*2]")
+    assert_eq(format(LoadIdx(Lbu, R1, R2, R3)), "LBU r1, [r2 + r3]")
+    assert_eq(format(LoadIdx(Lh, R1, R0, R3)), "LH r1, [pc + r3*2]")
+    assert_eq(format(LoadAuto(Lw, PostInc, R5, R5)), "LW r5, [r5]+")
+    assert_eq(format(LoadAuto(Lb, PreDec, R1, R2)), "LB r1, -[r2]")
+    assert_eq(format(StoreAuto(Sw, PreDec, R5, R15)), "SW r5, -[r15]")
+    assert_eq(format(StoreAuto(Sh, PostInc, R1, R2)), "SH r1, [r2]+")
+
+@test
+movem()
+    assert_eq(format(Movem(true, true, R15, 0x3E01)), "MOVEM {r9-r13, pc}, [r15]+")
+    assert_eq(format(Movem(false, true, R15, 0x6002)), "MOVEM -[r15], {r1, r13-r14}")
+    assert_eq(format(Movem(true, false, R0, 0)), "MOVEM {}, [pc]")
+    assert_eq(format(Movem(false, false, R2, 0xAAAA)), "MOVEM [r2], {r1, r3, r5, r7, r9, r11, r13, r15}")
+    assert_eq(format(Movem(true, false, R1, 0xFFFF)), "MOVEM {r1-r15, pc}, [r1]")
+    assert_eq(format(Movem(true, false, R1, 1)), "MOVEM {pc}, [r1]")
+    assert_eq(format(Movem(true, false, R1, 0xC000)), "MOVEM {r14-r15}, [r1]")
+
+@test
+branches_and_jumps()
+    assert_eq(format(Bcc(Bne, -4)), "BNE .-8")
+    assert_eq(format(Bcc(Bra, 0)), "BRA .+0")
+    assert_eq(format(Bcc(Bhs, -1048576)), "BHS .-2097152")
+    assert_eq(format(Bcc(Ble, 1048575)), "BLE .+2097150")
+    assert_eq(format(Dbnz(R3, -1)), "DBNZ r3, .-2")
+    assert_eq(format(Jal(R14, 0x100)), "JAL r14, .+512")
+    assert_eq(format(Jalr(R0, R14, 0)), "JALR r0, [r14]")
+    assert_eq(format(Jalr(R1, R0, -4)), "JALR r1, [pc - 4]")
+
+// The mnemonic of each of the sixteen conditions.
+@test
+every_condition()
+    val names = ["BRA", "BRN", "BHI", "BLS", "BHS", "BLO", "BNE", "BEQ", "BVC", "BVS", "BPL", "BMI", "BGE", "BLT", "BGT", "BLE"]
+    for c in 0..<16
+        assert_eq(format(Bcc(cond(u32(c)), 1)), s"${names[c]} .+2")
+
+@test
+sys_and_cop()
+    assert_eq(format(Syscall), "SYSCALL")
+    assert_eq(format(Break), "BREAK")
+    assert_eq(format(Eret), "ERET")
+    assert_eq(format(Wait), "WAIT")
+    assert_eq(format(Tlbp), "TLBP")
+    assert_eq(format(Tlbwi), "TLBWI")
+    assert_eq(format(Tlbwr), "TLBWR")
+    assert_eq(format(Mfsr(R1, BadVAddr)), "MFSR r1, BADVADDR")
+    assert_eq(format(Mtsr(Status, R3)), "MTSR STATUS, r3")
+    assert_eq(format(Xsr(R15, Scratch)), "XSR r15, SCRATCH")
+    assert_eq(format(Mfsr(R1, Sid)), "MFSR r1, SID")
+    assert_eq(format(Swap(R1, R0)), "SWAP r1, [pc]")
+    assert_eq(format(Cas(R1, R2, R3)), "CAS r1, r2, [r3]")
+    assert_eq(format(Cop(0x1FF_FFFF)), "COP 0x1FFFFFF")
+    assert_eq(format(Cop(0)), "COP 0x0")
+
+// The name of each of the ten system registers.
+@test
+every_system_register()
+    val names = ["STATUS", "EPC", "CAUSE", "BADVADDR", "SCRATCH", "ENTRYHI", "ENTRYLO", "INDEX", "RANDOM", "SID"]
+    for n in 0..<10
+        assert_eq(format(Mfsr(R2, sys_reg(u32(n)).unwrap())), s"MFSR r2, ${names[n]}")
+
+@test
+sixteen_bit_forms()
+    assert_eq(format(LwOff(R1, R2, 3)), "LW r1, [r2 + 12]")
+    assert_eq(format(LwOff(R1, R0, 0)), "LW r1, [pc]")
+    assert_eq(format(SwOff(R3, R15, 31)), "SW r3, [r15 + 124]")
+    assert_eq(format(RegReg(Mv, R1, R2)), "MV r1, r2")
+    assert_eq(format(RegReg(Cmp, R1, R2)), "CMP r1, r2")
+    assert_eq(format(RegReg(PairOp.Subc, R1, R2)), "SUBC r1, r2")
+    assert_eq(format(OneReg(Jr, R14)), "JR r14")
+    assert_eq(format(OneReg(OneOp.Jalr, R3)), "JALR r3")
+    assert_eq(format(OneReg(OneOp.Unlk, R13)), "UNLK r13")
+    assert_eq(format(OneReg(OneOp.Sexth, R1)), "SEXTH r1")
+    assert_eq(format(AddiShort(R1, -32)), "ADDI r1, -32")
+    assert_eq(format(Li(R5, -1)), "LI r5, -1")
+    assert_eq(format(CmpiShort(R3, 31)), "CMPI r3, 31")
+    assert_eq(format(ShiftImm(Srai, R4, 17)), "SRAI r4, 17")
+    assert_eq(format(LwSp(R1, 63)), "LW r1, [r15 + 252]")
+    assert_eq(format(SwSp(R2, 0)), "SW r2, [r15]")
+    assert_eq(format(DbnzBack(R3, 0)), "DBNZ r3, .-2")
+    assert_eq(format(DbnzBack(R3, 63)), "DBNZ r3, .-128")
+    assert_eq(format(LwAuto(PreDec, R2, R15)), "LW r2, -[r15]")
+    assert_eq(format(SwAuto(PostInc, R1, R2)), "SW r1, [r2]+")
+    assert_eq(format(LbuAuto(PostInc, R1, R2)), "LBU r1, [r2]+")
+    assert_eq(format(SbAuto(PreDec, R1, R2)), "SB r1, -[r2]")
+    assert_eq(format(BccShort(Beq, -1)), "BEQ .-2")
+    assert_eq(format(BccShort(Bgt, 127)), "BGT .+254")
+    assert_eq(format(JShort(2047)), "J .+4094")
+    assert_eq(format(JShort(-2048)), "J .-4096")
+    assert_eq(format(LbuOff(R1, R2, 5)), "LBU r1, [r2 + 5]")
+    assert_eq(format(SbOff(R1, R2, 0)), "SB r1, [r2]")
+end sixteen_bit_forms
+
+@test
+decoded_instructions()
+    assert_eq(format(Narrow(RegReg(Mv, R0, R0))), "MV r0, r0")
+    assert_eq(format(Long(Op(Add, R0, R0, R0))), "ADD r0, r0, r0")

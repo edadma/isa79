@@ -1,0 +1,197 @@
+module sh.sysl.isa79.isa
+@tests
+
+// The 16-bit forms: all 65,536 halfwords, `expand` against `compress`, and each 16-bit illegal case.
+
+// The forms that expand to the same instruction as another, lower form (`docs/isa.md` § Forms with
+// the same expansion), each with the form `compress` answers instead.
+private canonical_of(f: Form) -> Option[Form] = f match
+    RegReg(PairOp.Add, rd, R0) -> Some(RegReg(Mv, rd, rd))
+    RegReg(Cmp, R0, rs) -> Some(RegReg(PairOp.Sub, R0, rs))
+    Li(R0, imm) -> Some(AddiShort(R0, imm))
+    LwSp(rd, u) if u < 32 -> Some(LwOff(rd, R15, u5(u)))
+    SwSp(rd, u) if u < 32 -> Some(SwOff(rd, R15, u5(u)))
+    _ -> None
+
+// Every halfword either decodes to a form that encodes back to it, or is illegal; every legal form
+// expands to a legal instruction that compresses back to the same form, or to its canonical twin.
+@test
+every_halfword()
+    var legal_forms = 0
+    var twins = 0
+    for k in 0..<65536
+        val h = u16(k)
+        val d = decode_form(h)
+        if h & 3 == 3 then
+            assert_eq(d, None)
+            continue
+        assert_eq(decode(h, 0xFFFF), if d is Some(_) then Some(Narrow(d.unwrap())) else None)
+        if d is None then continue
+
+        val f = d.unwrap()
+        legal_forms += 1
+        assert_eq(encode(f), h)
+        assert_eq(legal(f), true)
+        val i = expand(f)
+        assert_eq(legal(i), true)
+        val back = compress(i)
+        canonical_of(f) match
+            Some(c) ->
+                twins += 1
+                assert_eq(back, Some(c))
+                assert_eq(expand(c), i)
+            None -> assert_eq(back, Some(f))
+    // Counted from the tables: quadrant 0 is all 16,384 but 0x0000; quadrant 1 has op5 0–5 whole
+    // (3,072), the one-register group's 108 (15 + 15 + 14 + 4 × 16), op5 8–16 whole (4,608), 18–21
+    // whole (2,048), DBNZ without d = 0 (960) and the four auto-modify slots without s = 0 (4 × 480);
+    // quadrant 2 has op5 0–23 whole (12,288).
+    assert_eq(legal_forms, 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920) + 12288)
+    // 16 `ADD rd, r0`, 16 `CMP r0, rs`, 64 `LI r0`, and 2 × 16 × 32 `LW`/`SW rd, [r15 + 0–124]`.
+    assert_eq(twins, 16 + 16 + 64 + 1024)
+end every_halfword
+
+@test
+halfword_0000_is_illegal()
+    assert_eq(decode_form(0x0000), None)
+    // Its neighbours in quadrant 0 are ordinary loads and stores.
+    assert_eq(decode_form(0x0004), Some(LwOff(R0, R0, 1)))
+    assert_eq(decode_form(0x8000), Some(SwOff(R0, R0, 0)))
+
+@test
+reserved_slots_are_illegal()
+    for rest in 0..<512
+        val d = u32(rest) & 15
+        val s = u32(rest) >> 4 & 15
+        val x = u32(rest) >> 8
+        val fields = x << 15 | s << 11 | d << 7
+        for op5 in [7, 17, 28, 29, 30, 31]
+            assert_eq(decode_form(u16(fields | u32(op5) << 2 | 1)), None)
+        for op5 in 24..31
+            assert_eq(decode_form(u16(fields | u32(op5) << 2 | 2)), None)
+        // op5 6 with x = 1.
+        assert_eq(decode_form(u16(0x8000 | s << 11 | d << 7 | 6 << 2 | 1)), None)
+
+@test
+one_register_sub_ops_7_to_15_are_illegal()
+    for s in 7..15
+        for d in 0..15
+            assert_eq(decode_form(u16(s << 11 | d << 7 | 6 << 2 | 1)), None)
+
+@test
+jr_r0_is_illegal()
+    assert_eq(decode_form(u16(0 << 11 | 0 << 7 | 6 << 2 | 1)), None)
+    assert_eq(compress(Jalr(R0, R0, 0)), None)
+
+@test
+jalr_r0_is_illegal()
+    assert_eq(decode_form(u16(1 << 11 | 0 << 7 | 6 << 2 | 1)), None)
+    assert_eq(compress(Jalr(R14, R0, 0)), None)
+
+@test
+unlk_r0_and_r15_are_illegal_in_16_bits()
+    assert_eq(decode_form(u16(2 << 11 | 0 << 7 | 6 << 2 | 1)), None)
+    assert_eq(decode_form(u16(2 << 11 | 15 << 7 | 6 << 2 | 1)), None)
+    assert_eq(decode_form(u16(2 << 11 | 14 << 7 | 6 << 2 | 1)), Some(OneReg(OneOp.Unlk, R14)))
+
+@test
+dbnz_r0_is_illegal_in_16_bits()
+    for op5 in 22..23
+        for xs in 0..<32
+            assert_eq(decode_form(u16(xs << 11 | op5 << 2 | 1)), None)
+
+@test
+auto_modify_with_base_r0_is_illegal_in_16_bits()
+    for op5 in 24..27
+        for x in 0..1
+            for d in 0..15
+                assert_eq(decode_form(u16(x << 15 | d << 7 | op5 << 2 | 1)), None)
+
+// A legal 32-bit instruction with no 16-bit form answers `None`.
+@test
+compress_refuses_what_has_no_form()
+    assert_eq(compress(Op(Add, R1, R2, R3)), None)
+    assert_eq(compress(Op(Mul, R1, R1, R2)), None)
+    assert_eq(compress(Op(Slt, R1, R1, R2)), None)
+    assert_eq(compress(Unary(Clz, R1, R1)), None)
+    assert_eq(compress(Unary(Sextb, R1, R2)), None)
+    assert_eq(compress(AluImm(Addi, R1, R2, 1)), None)
+    assert_eq(compress(AluImm(Addi, R1, R1, 32)), None)
+    assert_eq(compress(AluImm(Addi, R1, R1, -33)), None)
+    assert_eq(compress(AluImm(Andi, R1, R1, 1)), None)
+    assert_eq(compress(Cmpi(R1, 32)), None)
+    assert_eq(compress(Shi(Slli, R1, R2, 1)), None)
+    assert_eq(compress(Load(Lw, R1, R2, 128)), None)
+    assert_eq(compress(Load(Lw, R1, R2, 2)), None)
+    assert_eq(compress(Load(Lw, R1, R2, -4)), None)
+    assert_eq(compress(Load(Lw, R1, R15, 256)), None)
+    assert_eq(compress(Load(Lh, R1, R2, 0)), None)
+    assert_eq(compress(Load(Lbu, R1, R2, 8)), None)
+    assert_eq(compress(Store(Sb, R1, R2, -1)), None)
+    assert_eq(compress(Store(Sh, R1, R2, 0)), None)
+    assert_eq(compress(LoadAuto(Lh, PostInc, R1, R2)), None)
+    assert_eq(compress(StoreAuto(Sh, PostInc, R1, R2)), None)
+    assert_eq(compress(LoadIdx(Lw, R1, R2, R3)), None)
+    assert_eq(compress(Dbnz(R1, 0)), None)
+    assert_eq(compress(Dbnz(R1, -65)), None)
+    assert_eq(compress(Bcc(Beq, 128)), None)
+    assert_eq(compress(Bcc(Beq, -129)), None)
+    assert_eq(compress(Jal(R14, 0)), None)
+    assert_eq(compress(Jal(R0, 2048)), None)
+    assert_eq(compress(Jalr(R0, R1, 4)), None)
+    assert_eq(compress(Jalr(R1, R2, 0)), None)
+    assert_eq(compress(Movem(true, true, R15, 0x3E01)), None)
+    assert_eq(compress(Syscall), None)
+    // 0x0000 is LW r0, [pc + 0], whose 16-bit form is illegal.
+    assert_eq(compress(Load(Lw, R0, R0, 0)), None)
+end compress_refuses_what_has_no_form
+
+// The edges of every range `compress` tests.
+@test
+compress_takes_the_edges_of_each_range()
+    assert_eq(compress(AluImm(Addi, R1, R1, 31)), Some(AddiShort(R1, 31)))
+    assert_eq(compress(AluImm(Addi, R1, R1, -32)), Some(AddiShort(R1, -32)))
+    assert_eq(compress(AluImm(Addi, R1, R0, -32)), Some(Li(R1, -32)))
+    assert_eq(compress(Cmpi(R1, -32)), Some(CmpiShort(R1, -32)))
+    assert_eq(compress(Load(Lw, R1, R2, 124)), Some(LwOff(R1, R2, 31)))
+    assert_eq(compress(Load(Lw, R1, R15, 128)), Some(LwSp(R1, 32)))
+    assert_eq(compress(Load(Lw, R1, R15, 252)), Some(LwSp(R1, 63)))
+    assert_eq(compress(Store(Sw, R1, R15, 124)), Some(SwOff(R1, R15, 31)))
+    assert_eq(compress(Store(Sw, R1, R15, 128)), Some(SwSp(R1, 32)))
+    assert_eq(compress(Load(Lw, R1, R0, 4)), Some(LwOff(R1, R0, 1)))
+    assert_eq(compress(Load(Lbu, R1, R2, 7)), Some(LbuOff(R1, R2, 7)))
+    assert_eq(compress(Store(Sb, R1, R2, 0)), Some(SbOff(R1, R2, 0)))
+    assert_eq(compress(Dbnz(R1, -1)), Some(DbnzBack(R1, 0)))
+    assert_eq(compress(Dbnz(R1, -64)), Some(DbnzBack(R1, 63)))
+    assert_eq(compress(Bcc(Bra, 127)), Some(BccShort(Bra, 127)))
+    assert_eq(compress(Bcc(Ble, -128)), Some(BccShort(Ble, -128)))
+    assert_eq(compress(Jal(R0, -2048)), Some(JShort(-2048)))
+    assert_eq(compress(Op(Add, R0, R0, R0)), Some(RegReg(Mv, R0, R0)))
+    assert_eq(compress(Op(Sub, R0, R3, R4)), Some(RegReg(Cmp, R3, R4)))
+    assert_eq(compress(Shi(Slli, R2, R2, 31)), Some(ShiftImm(Slli, R2, 31)))
+end compress_takes_the_edges_of_each_range
+
+// What `expand` gives for each kind of form, from the reference's last column.
+@test
+expand_follows_the_tables()
+    assert_eq(expand(RegReg(Mv, R1, R2)), Op(Add, R1, R2, R0))
+    assert_eq(expand(RegReg(PairOp.Add, R1, R2)), Op(Add, R1, R1, R2))
+    assert_eq(expand(RegReg(Cmp, R1, R2)), Op(Sub, R0, R1, R2))
+    assert_eq(expand(RegReg(PairOp.Sra, R1, R2)), Op(Sra, R1, R1, R2))
+    assert_eq(expand(OneReg(Jr, R5)), Jalr(R0, R5, 0))
+    assert_eq(expand(OneReg(OneOp.Jalr, R5)), Jalr(R14, R5, 0))
+    assert_eq(expand(OneReg(OneOp.Zexth, R5)), Unary(Zexth, R5, R5))
+    assert_eq(expand(Li(R3, -32)), AluImm(Addi, R3, R0, -32))
+    assert_eq(expand(AddiShort(R3, 31)), AluImm(Addi, R3, R3, 31))
+    assert_eq(expand(CmpiShort(R3, -1)), Cmpi(R3, -1))
+    assert_eq(expand(ShiftImm(Srli, R3, 0)), Shi(Srli, R3, R3, 0))
+    assert_eq(expand(LwOff(R1, R2, 31)), Load(Lw, R1, R2, 124))
+    assert_eq(expand(SwSp(R1, 63)), Store(Sw, R1, R15, 252))
+    assert_eq(expand(DbnzBack(R1, 0)), Dbnz(R1, -1))
+    assert_eq(expand(DbnzBack(R1, 63)), Dbnz(R1, -64))
+    assert_eq(expand(SbAuto(PreDec, R1, R2)), StoreAuto(Sb, PreDec, R1, R2))
+    assert_eq(expand(LbuAuto(PostInc, R1, R2)), LoadAuto(Lbu, PostInc, R1, R2))
+    assert_eq(expand(BccShort(Bne, -128)), Bcc(Bne, -128))
+    assert_eq(expand(JShort(-2048)), Jal(R0, -2048))
+    assert_eq(expand(LbuOff(R1, R2, 7)), Load(Lbu, R1, R2, 7))
+    assert_eq(expand(SbOff(R1, R2, 3)), Store(Sb, R1, R2, 3))
+end expand_follows_the_tables

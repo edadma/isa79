@@ -1,0 +1,339 @@
+module sh.sysl.isa79.isa
+
+// The 48K instruction set as data (`docs/isa.md`).
+//
+// **Every 32-bit instruction is one variant of `Inst` and every 16-bit form one variant of
+// `Form`**, operands included, each field at the width the encoding gives it: a `simm17` is an
+// `i17`, a shift amount a `u5`, a register list a `u16`. So `encode` is total over both types, and
+// a value whose encoding `docs/isa.md` makes illegal (`DBNZ r0`, `LINK r15`) still encodes to its
+// bits, which `decode` then refuses; `legal` asks exactly that.
+//
+// The functions over them are `decode` (halfwords → instruction and length, `decode.sysl`),
+// `encode` (instruction → one or two halfwords, `encode.sysl`), `expand` and `compress` (16-bit form
+// ↔ the 32-bit instruction it stands for, `short.sysl`), `format` (instruction → assembly text in
+// the syntax of `docs/asm-syntax.md`, `format.sysl`) and `length` (an instruction's length from its
+// first halfword, `decode.sysl`).
+
+// A general register, r0–r15, numbered as its 4-bit field. As a base, r0 names the address of the
+// instruction itself (`pc`).
+enum Reg: u8 derives Display
+    R0 = 0
+    R1
+    R2
+    R3
+    R4
+    R5
+    R6
+    R7
+    R8
+    R9
+    R10
+    R11
+    R12
+    R13
+    R14
+    R15
+
+    // The register's number, its 4-bit field.
+    num(self) -> u32 = u32(u8(self))
+end Reg
+
+private val REGS: [16]Reg = [R0, R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15]
+
+// The register a 4-bit field names; only bits 3:0 of `n` are read.
+reg(n: u32) -> Reg = REGS[n & 15]
+
+// A branch condition, numbered as the 68000 numbers it (`docs/isa.md` § Conditions). Each variant is
+// the mnemonic of the branch that tests it.
+enum Cond: u8 derives Display
+    Bra = 0
+    Brn
+    Bhi
+    Bls
+    Bhs
+    Blo
+    Bne
+    Beq
+    Bvc
+    Bvs
+    Bpl
+    Bmi
+    Bge
+    Blt
+    Bgt
+    Ble
+
+    num(self) -> u32 = u32(u8(self))
+end Cond
+
+private val CONDS: [16]Cond = [Bra, Brn, Bhi, Bls, Bhs, Blo, Bne, Beq, Bvc, Bvs, Bpl, Bmi, Bge, Blt, Bgt, Ble]
+
+// The condition a 4-bit field names; only bits 3:0 of `n` are read.
+cond(n: u32) -> Cond = CONDS[n & 15]
+
+// A system register (`docs/isa.md` § System registers). Numbers 10–15 are unassigned, so an `MFSR`,
+// `MTSR` or `XSR` naming one is illegal and has no value of this type.
+enum SysReg: u8 derives Display
+    Status = 0
+    Epc
+    Cause
+    BadVAddr
+    Scratch
+    EntryHi
+    EntryLo
+    Index
+    Random
+    Sid
+
+    num(self) -> u32 = u32(u8(self))
+end SysReg
+
+private val SYS_REGS: [10]SysReg = [Status, Epc, Cause, BadVAddr, Scratch, EntryHi, EntryLo, Index, Random, Sid]
+
+// The system register number `n` names, or `None` for 10 and above.
+sys_reg(n: u32) -> Option[SysReg] = if n < 10 then Some(SYS_REGS[n]) else None
+
+// A three-register OP function (major 0), valued as its function code.
+enum AluOp: u8 derives Display
+    Add = 0
+    Addc = 1
+    Sub = 2
+    Subc = 3
+    And = 4
+    Or = 5
+    Xor = 6
+    Sll = 7
+    Srl = 8
+    Sra = 9
+    Slt = 10
+    Sltu = 11
+    Mul = 16
+    Mulh = 17
+    Mulhu = 18
+    Div = 20
+    Divu = 21
+    Rem = 22
+    Remu = 23
+
+    num(self) -> u32 = u32(u8(self))
+end AluOp
+
+// A two-register OP function (major 0, rt = 0), valued as its function code.
+enum UnaryOp: u8 derives Display
+    Clz = 12
+    Sextb = 24
+    Sexth = 25
+    Zextb = 26
+    Zexth = 27
+
+    num(self) -> u32 = u32(u8(self))
+end UnaryOp
+
+// An immediate ALU operation with a destination (majors 1–6), valued as its major opcode. CMPI
+// (major 7) has none and is `Inst.Cmpi`.
+enum ImmOp: u8 derives Display
+    Addi = 1
+    Slti = 2
+    Sltiu = 3
+    Andi = 4
+    Ori = 5
+    Xori = 6
+
+    num(self) -> u32 = u32(u8(self))
+end ImmOp
+
+// A shift by an immediate amount: SHI's kind field, 0–2 (3 is illegal).
+enum Shift: u8 derives Display
+    Slli = 0
+    Srli = 1
+    Srai = 2
+
+    num(self) -> u32 = u32(u8(self))
+
+// A load's width and extension, valued as LDX's width field; the offset form's major is 12 more.
+enum LoadWidth: u8 derives Display
+    Lb = 0
+    Lbu = 1
+    Lh = 2
+    Lhu = 3
+    Lw = 4
+
+    num(self) -> u32 = u32(u8(self))
+
+    // The bytes it reads: 1, 2 or 4.
+    size(self) -> u32 = self match
+        Lb | Lbu -> 1
+        Lh | Lhu -> 2
+        Lw -> 4
+end LoadWidth
+
+// A store's width, valued as STX's width field. The offset forms are majors 18–20.
+enum StoreWidth: u8 derives Display
+    Sb = 0
+    Sh = 2
+    Sw = 4
+
+    num(self) -> u32 = u32(u8(self))
+
+    // The bytes it writes: 1, 2 or 4.
+    size(self) -> u32 = self match
+        Sb -> 1
+        Sh -> 2
+        Sw -> 4
+end StoreWidth
+
+// The two auto-modify modes of LDX and STX, valued as the mode field: post-increment `[rs]+` and
+// pre-decrement `-[rs]`.
+enum Auto: u8 derives Display
+    PostInc = 1
+    PreDec = 2
+
+    num(self) -> u32 = u32(u8(self))
+
+// One 32-bit instruction with its operands — every encoding of `docs/isa.md` § 32-bit formats.
+//
+// Immediates are as encoded: `imm` is the sign-extended field, and a branch or jump offset `off`
+// counts halfwords from the instruction's own address. A base register R0 means `pc`.
+enum Inst derives Eq, Display
+    // `ADD … REMU rd, rs, rt` — major 0.
+    Op(op: AluOp, rd: Reg, rs: Reg, rt: Reg)
+    // `CLZ SEXTB SEXTH ZEXTB ZEXTH rd, rs` — major 0, rt = 0.
+    Unary(op: UnaryOp, rd: Reg, rs: Reg)
+    // `ADDI SLTI SLTIU ANDI ORI XORI rd, rs, simm17` — majors 1–6.
+    AluImm(op: ImmOp, rd: Reg, rs: Reg, imm: i17)
+    // `CMPI rs, simm17` — major 7, rd = 0.
+    Cmpi(rs: Reg, imm: i17)
+    // `SLLI SRLI SRAI rd, rs, shamt` — major 8.
+    Shi(kind: Shift, rd: Reg, rs: Reg, shamt: u5)
+    // `LUI rd, imm21` — major 9: rd ← imm << 11.
+    Lui(rd: Reg, imm: u21)
+    // `ADDPC rd, imm21` — major 10: rd ← addr + (imm << 11).
+    Addpc(rd: Reg, imm: i21)
+    // `LINK rd, simm17` — major 11, rs = 0.
+    Link(rd: Reg, imm: i17)
+    // `LB LBU LH LHU LW rd, [rs + simm17]` — majors 12–16.
+    Load(w: LoadWidth, rd: Reg, rs: Reg, imm: i17)
+    // `SB SH SW rv, [rs + simm17]` — majors 18–20.
+    Store(w: StoreWidth, rv: Reg, rs: Reg, imm: i17)
+    // `LB … LW rd, [rs + rt*size]` — major 17, mode 0.
+    LoadIdx(w: LoadWidth, rd: Reg, rs: Reg, rt: Reg)
+    // `LB … LW rd, [rs]+` / `-[rs]` — major 17, modes 1 and 2, rt = 0.
+    LoadAuto(w: LoadWidth, mode: Auto, rd: Reg, rs: Reg)
+    // `SB SH SW rv, [rs]+` / `-[rs]` — major 21, rt = 0.
+    StoreAuto(w: StoreWidth, mode: Auto, rv: Reg, rs: Reg)
+    // `MOVEM` — major 22. Mask bit i selects ri, bit 0 selects PC.
+    Movem(load: bool, wb: bool, rs: Reg, mask: u16)
+    // `Bcc off21` — major 23.
+    Bcc(c: Cond, off: i21)
+    // `DBNZ rd, off21` — major 24.
+    Dbnz(rd: Reg, off: i21)
+    // `JAL rd, off21` — major 25.
+    Jal(rd: Reg, off: i21)
+    // `JALR rd, [rs + simm17]` — major 26.
+    Jalr(rd: Reg, rs: Reg, imm: i17)
+    // SYS functions (major 27), each with only the fields it uses.
+    Syscall
+    Break
+    Eret
+    Wait
+    Mfsr(rd: Reg, sr: SysReg)
+    Mtsr(sr: SysReg, rs: Reg)
+    Xsr(rd: Reg, sr: SysReg)
+    Tlbp
+    Tlbwi
+    Tlbwr
+    Swap(rd: Reg, rs: Reg)
+    Cas(rd: Reg, rt: Reg, rs: Reg)
+    Unlk(rd: Reg)
+    // `COP` — major 28; `bits` is instruction bits 31:7, the coprocessor's own.
+    Cop(bits: u25)
+end Inst
+
+// The two-register operations of quadrant 1, op5 0–5, valued as op5 × 2 + x.
+enum PairOp: u8 derives Display
+    Mv = 0
+    Add
+    Sub
+    Cmp
+    And
+    Or
+    Xor
+    Addc
+    Subc
+    Sll
+    Srl
+    Sra
+
+    num(self) -> u32 = u32(u8(self))
+end PairOp
+
+// The one-register group of quadrant 1 (op5 = 6, x = 0), valued as its sub-op in `s`.
+enum OneOp: u8 derives Display
+    Jr = 0
+    Jalr
+    Unlk
+    Sextb
+    Sexth
+    Zextb
+    Zexth
+
+    num(self) -> u32 = u32(u8(self))
+end OneOp
+
+// One 16-bit form with its operands — every form of `docs/isa.md` § 16-bit forms.
+//
+// Unsigned offsets are as encoded, unscaled: `LwOff(rd, rs, 3)` is `LW rd, [rs + 12]`.
+// A branch or jump offset counts halfwords from the form's own address.
+enum Form derives Eq, Display
+    // Quadrant 0: `LW rd, [rs + uimm5×4]` (L = 0).
+    LwOff(rd: Reg, rs: Reg, uimm: u5)
+    // Quadrant 0: `SW rd, [rs + uimm5×4]` (L = 1).
+    SwOff(rd: Reg, rs: Reg, uimm: u5)
+    // Quadrant 1, op5 0–5: `MV ADD SUB CMP AND OR XOR ADDC SUBC SLL SRL SRA rd, rs`.
+    RegReg(op: PairOp, rd: Reg, rs: Reg)
+    // Quadrant 1, op5 6, x = 0: `JR JALR UNLK SEXTB SEXTH ZEXTB ZEXTH rd`.
+    OneReg(op: OneOp, rd: Reg)
+    // Quadrant 1, op5 8–9: `ADDI rd, simm6`.
+    AddiShort(rd: Reg, imm: i6)
+    // Quadrant 1, op5 10–11: `LI rd, simm6`.
+    Li(rd: Reg, imm: i6)
+    // Quadrant 1, op5 12–13: `CMPI rd, simm6`.
+    CmpiShort(rd: Reg, imm: i6)
+    // Quadrant 1, op5 14–16: `SLLI SRLI SRAI rd, uimm5`.
+    ShiftImm(kind: Shift, rd: Reg, shamt: u5)
+    // Quadrant 1, op5 18–19: `LW rd, [r15 + uimm6×4]`.
+    LwSp(rd: Reg, uimm: u6)
+    // Quadrant 1, op5 20–21: `SW rd, [r15 + uimm6×4]`.
+    SwSp(rd: Reg, uimm: u6)
+    // Quadrant 1, op5 22–23: `DBNZ rd` back by uimm6 + 1 halfwords.
+    DbnzBack(rd: Reg, uimm: u6)
+    // Quadrant 1, op5 24–27: `LW SW LBU SB rd, [rs]+` (x = 0) / `-[rs]` (x = 1).
+    LwAuto(mode: Auto, rd: Reg, rs: Reg)
+    SwAuto(mode: Auto, rd: Reg, rs: Reg)
+    LbuAuto(mode: Auto, rd: Reg, rs: Reg)
+    SbAuto(mode: Auto, rd: Reg, rs: Reg)
+    // Quadrant 2, op5 0–7: `Bcc simm8`.
+    BccShort(c: Cond, off: i8)
+    // Quadrant 2, op5 8–15: `J simm12`.
+    JShort(off: i12)
+    // Quadrant 2, op5 16–19: `LBU rd, [rs + uimm3]`.
+    LbuOff(rd: Reg, rs: Reg, uimm: u3)
+    // Quadrant 2, op5 20–23: `SB rd, [rs + uimm3]`.
+    SbOff(rd: Reg, rs: Reg, uimm: u3)
+end Form
+
+// What `decode` answers: a 32-bit instruction or a 16-bit form.
+enum Decoded derives Eq, Display
+    Long(inst: Inst)
+    Narrow(form: Form)
+
+    // The length in bytes, 4 or 2.
+    len(self) -> u32 = self match
+        Long(_) -> 4
+        Narrow(_) -> 2
+
+    // The 32-bit instruction it is or stands for.
+    inst(self) -> Inst = self match
+        Long(i) -> i
+        Narrow(s) -> expand(s)
+end Decoded
