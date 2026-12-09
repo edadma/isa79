@@ -1,1 +1,16 @@
-// To be written: TLBWI
+\instruction{TLBWI}{Write TLB Entry Indexed}{
+  \operation{TLB[INDEX] \larrow{} ENTRYHI, ENTRYLO}{tlb[INDEX[4:0]] \larrow{} (ENTRYHI, ENTRYLO)}
+  \syntax{\form{TLBWI}{32-bit form}}
+  \attributes{\longonly{} Privileged.}
+  \description{Writes the contents of ENTRYHI and ENTRYLO into the slot of the translation lookaside
+   buffer that bits 4:0 of INDEX name. ENTRYHI supplies the virtual page number and the address
+   space identifier of the entry, and ENTRYLO supplies the physical frame number and the bits V, W
+   and G. The condition codes are not affected.\par\smallskip
+   Bits 11:3 and 31:24 of ENTRYLO must be 0. If one is set, the processor takes the \italic{illegal
+   instruction} exception and the buffer is not written. Software must not write an entry that
+   matches the same address as another, since the translation is then unpredictable.\par\smallskip
+   In the user state TLBWI raises the \italic{privileged instruction} exception.}
+  \ccnone
+  \formats{\fmttlbwilong}{}
+  \fields{All bits other than the opcode and the function code are 0.\par}
+  \examples{\extlbwilong}}

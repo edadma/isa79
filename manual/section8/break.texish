@@ -1,1 +1,13 @@
-// To be written: BREAK
+\instruction{BREAK}{Breakpoint}{
+  \operation{Raise the breakpoint exception}{raise exception 10}
+  \syntax{\form{BREAK}{32-bit form}}
+  \attributes{\longonly}
+  \description{Raises the \italic{breakpoint} exception, code 10. The instruction is not privileged.
+   BADVADDR is not written. The condition codes are not affected.\par\smallskip
+   EPC names the BREAK itself. BREAK has no 16-bit form, so the L bit of CAUSE is always set, and a
+   handler continues after the instruction by adding 4 to EPC before executing ERET. The handler is
+   entered at the general vector, 0x80000080.}
+  \ccnone
+  \formats{\fmtbreaklong}{}
+  \fields{All bits other than the opcode and the function code are 0.\par}
+  \examples{\exbreaklong}}

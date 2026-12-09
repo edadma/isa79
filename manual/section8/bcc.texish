@@ -1,1 +1,33 @@
-// To be written: Bcc
+\instruction{Bcc}{Branch on Condition}{
+  \operation{If Condition then PC \larrow{} PC + (Offset × 2)}{if cc: pc \larrow{} pc + (off << 1)}
+  \syntax{\form{Bcc target}{32-bit form}\form{Bcc target}{16-bit form}}
+  \attributes{\withshort{a form}}
+  \description{Tests the condition named by cc against the condition codes. If the condition is true,
+   the program counter is replaced by the address of the Bcc instruction itself plus twice the
+   signed offset; otherwise the next instruction runs. The assembler writes the target as a
+   distance in bytes from the Bcc, such as \tt{.+12}; it is always even. The reach of the 32-bit
+   form is \textendash{}2,097,152 to +2,097,150 bytes, and of the 16-bit form \textendash{}256 to
+   +254 bytes. A branch is not delayed. The condition codes are not affected.\par\smallskip
+   The sixteen conditions are listed below. The assembler writes cc as the last letters of the
+   mnemonic: BEQ is Bcc with the condition EQ. A taken branch to a lower address that is still held
+   in the instruction queue restarts from the queue without a fetch; every other taken branch
+   discards the queue.\par\smallskip
+   \sameas{}}
+  \ccnone
+  \entry{Conditions:}\vtop{\font noto 8 regular\halign{#\hfil\hskip 4pt&#\hfil\hskip 4pt&#\hfil\hskip 1.5em&#\hfil\hskip 4pt&#\hfil\hskip 4pt&#\hfil\cr
+   {\sansbold{7}C}&{\sansbold{7}MNEMONIC}&{\sansbold{7}TAKEN WHEN}&{\sansbold{7}C}&{\sansbold{7}MNEMONIC}&{\sansbold{7}TAKEN WHEN}\cr
+   0&BRA&Always&8&BVC&V = 0\cr
+   1&BRN&Never&9&BVS&V = 1\cr
+   2&BHI&Unsigned >: C = 0 and Z = 0&10&BPL&N = 0\cr
+   3&BLS&Unsigned ≤: C = 1 or Z = 1&11&BMI&N = 1\cr
+   4&BHS&Unsigned ≥: C = 0&12&BGE&Signed ≥: N = V\cr
+   5&BLO&Unsigned <: C = 1&13&BLT&Signed <: N ≠ V\cr
+   6&BNE&Z = 0&14&BGT&Signed >: Z = 0 and N = V\cr
+   7&BEQ&Z = 1&15&BLE&Signed ≤: Z = 1 or N ≠ V\cr}}\par
+  \formats{\fmtbcclong}{\shortforms{FORM}{\shortform{\fmtbccshort}{Bcc target}}}
+  \fields{\field{cond}{Specifies the condition, 0 to 15, numbered as in the table above.}
+   \field{off}{Specifies a signed 21-bit halfword count.}
+   \fieldsplit{off[7:5], off[4:0]}{In the 16-bit form, a signed 8-bit halfword count, \textendash{}128
+   to 127, held in two pieces: bits 7\textendash{}5 beside the opcode, bits 4\textendash{}0 at the
+   top of the halfword.}}
+  \examples{\exbcclong\exbccshort}}

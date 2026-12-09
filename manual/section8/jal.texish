@@ -1,1 +1,24 @@
-// To be written: JAL
+\instruction{JAL}{Jump and Link}{
+  \operation{Destination \larrow{} Address of next instruction; PC \larrow{} PC + (Offset × 2)}{rd \larrow{} pc + len; pc \larrow{} pc + (off << 1)}
+  \syntax{\form{JAL rd, target}{32-bit form}\form{J target}{16-bit form: \tt{JAL r0, target}}\form{CALL target}{alias: \tt{JAL r14, target}}}
+  \attributes{\withshort{a form}}
+  \description{Stores the address of the instruction that follows the JAL in the destination
+   register, then replaces the program counter by the address of the JAL itself plus twice the
+   signed offset. The length len is 4 for the 32-bit form and 2 for the 16-bit form. The assembler
+   writes the target as a distance in bytes from the JAL, such as \tt{.+512}; it is always even, so
+   a JAL target cannot be odd. The reach of the 32-bit form is \textendash{}2,097,152 to +2,097,150
+   bytes. The condition codes are not affected, and the jump is not delayed. A JAL discards the
+   instruction queue.\par\smallskip
+   With rd = r0 the address is discarded and the instruction is a plain jump, written J target.
+   CALL target is JAL r14, target, which leaves the return address in r14; RET, which is JALR r0,
+   [r14], returns from it.\par\smallskip
+   The 16-bit form, J target, always has r0 as its destination, and reaches \textendash{}4,096 to
+   +4,094 bytes. \sameas{}}
+  \ccnone
+  \formats{\fmtjallong}{\shortforms{FORM}{\shortform{\fmtjshort}{J target}}}
+  \fields{\fieldrd
+   \field{off}{Specifies a signed 21-bit halfword count.}
+   \fieldsplit{off[11:9], off[8:5], off[4:0]}{In the 16-bit form, a signed 12-bit halfword count,
+   \textendash{}2,048 to 2,047, held in three pieces: bits 11\textendash{}9 beside the opcode, bits
+   8\textendash{}5 in bits 10:7 of the halfword, bits 4\textendash{}0 at the top of the halfword.}}
+  \examples{\exjallong\exjshort}}

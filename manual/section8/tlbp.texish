@@ -1,1 +1,17 @@
-// To be written: TLBP
+\instruction{TLBP}{Probe TLB}{
+  \operation{Search the TLB for the entry that matches ENTRYHI; set INDEX}{INDEX \larrow{} slot of the match, P \larrow{} 0; or P \larrow{} 1 if none}
+  \syntax{\form{TLBP}{32-bit form}}
+  \attributes{\longonly{} Privileged.}
+  \description{Searches the 32 entries of the translation lookaside buffer for the one that matches
+   the virtual page number and address space identifier in ENTRYHI; an entry whose G bit is set
+   matches every address space identifier. If an entry matches, INDEX receives its slot number
+   in bits 4:0, and its P bit, bit 31, is cleared. If none matches, the P bit of INDEX is set and
+   the slot field is left as it was. The buffer is not changed, and the condition codes are not
+   affected.\par\smallskip
+   Two entries that match the same address give an unpredictable translation. Software must not
+   write a duplicate, and TLBP before TLBWR is the usual guard.\par\smallskip
+   In the user state TLBP raises the \italic{privileged instruction} exception.}
+  \ccnone
+  \formats{\fmttlbplong}{}
+  \fields{All bits other than the opcode and the function code are 0.\par}
+  \examples{\extlbplong}}
