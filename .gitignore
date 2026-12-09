@@ -4,3 +4,5 @@ isa/isa
 obj/obj
 asm/asm
 asm/k48as
+emu/emu
+emu/k48emu

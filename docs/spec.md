@@ -129,22 +129,22 @@ Same measure as round 1: bus cycles.
 | strcmp (per char) | 7 | 12 | 7 | 6 |
 | puts through the putc macro (per char) | 19 | 28 | 19 | 19 |
 | utoa, unsigned to decimal (per digit, before divide time) | 9 | 11 | 8 | ≈16 |
-| Kernel wakeup: proc-table scan (per proc) | 10 | 14 | 8 | 9 |
-| Kernel buffer-cache hash lookup (per node) | 10 | 14 | 9 | 11 |
+| Kernel wakeup: proc-table scan (per proc) | 9 | 14 | 8 | 9 |
+| Kernel buffer-cache hash lookup (per node) | 9 | 14 | 9 | 11 |
 | K&R malloc free-list walk (per block) | 12 | 20 | 12 | 12 |
 | qsort partition with comparator call (per element) | 20 | 32 | 23 | 36 |
 | float add, same signs, truncating (per call) | 40 | 66 | 37 | ≈88 |
 | switch, 64 dense cases (per dispatch) | 12 | 18 | 11 | 9 |
 | Global counter++ (per increment) | 9 | 10 | 9 | 7 |
-| **Total** | **148** | **225** | **143** | **≈213** |
+| **Total** | **146** | **225** | **143** | **≈213** |
 
 Two 68000 figures are estimates. utoa compiles a 32-bit by 16-bit division to two `DIVU.W`s plus shuffling. Float add includes shift time: the 68000 has no barrel shifter, and a 23-bit shift takes 54 clocks. Divide time is extra on both machines. The 48K's iterative divide takes about 34 clocks, about 8.5 bus cycles. The 68000's `DIVU.W` takes up to 140.
 
 #### What the numbers say
 
-- **16-bit-first: confirmed.** With every instruction 32 bits, the corpus takes 52% more bus cycles, from 11% more on the counter to 65% more on float add. Every hot loop runs on 16-bit instructions. Keep the current scheme.
-- **8 registers in 16-bit forms: no.** They win 3% overall, and all of it comes from the wider fields, not from naming fewer registers:
-  - struct offsets past 28 bytes (the proc and buffer scans);
+- **16-bit-first: confirmed.** With every instruction 32 bits, the corpus takes 54% more bus cycles, from 11% more on the counter to 65% more on float add. Every hot loop runs on 16-bit instructions. Keep the current scheme.
+- **8 registers in 16-bit forms: no.** They win 2% overall, and all of it comes from the wider fields, not from naming fewer registers:
+  - struct offsets past 28 bytes (the proc scan's stride; word offsets up to 124 are now 16-bit in the current scheme too);
   - constants from 32 to 127 (`'0'`, a 64-byte stride, a switch bound);
   - 3-operand shifts in float code.
 
@@ -178,12 +178,12 @@ utoa (per digit; r5 = 10)
   68000: two DIVU.W with SWAP/MOVE.W shuffles ; ADDI.B #'0' ; MOVE.B -(A0) ; TST ; BNE
                                                                                    ~15 w + 1, + 2 divides
 wakeup scan (per proc; sizeof(proc) = 64, p_wchan at 36)
-  48K:   L: LW r4,[r2+36] (32) ; CMP r4,r1 ; BEQ found ; ADDI r2,64 (32) ; CMP r2,r3 ; BLO L
-                                                                                    8 hw + 2
+  48K:   L: LW r4,[r2+36] ; CMP r4,r1 ; BEQ found ; ADDI r2,64 (32) ; CMP r2,r3 ; BLO L
+                                                                                    7 hw + 2
   8-reg: the LW and the ADDI are 16-bit                                             6 hw + 2
   68000: L: CMP.L 36(A0),D0 (2) ; BEQ.S ; LEA 64(A0),A0 (2) ; CMPA.L A1,A0 ; BCS.S L   7 w + 2
 buffer hash lookup (per node, block number differs; b_blkno at 32, chain at 4)
-  48K:   L: LW r4,[r1+32] (32) ; CMP r4,r2 ; BNE next ; ... next: LW r1,[r1+4] ; BNE L   6 hw + 4
+  48K:   L: LW r4,[r1+32] ; CMP r4,r2 ; BNE next ; ... next: LW r1,[r1+4] ; BNE L   5 hw + 4
   68000: L: CMP.L 32(A0),D0 (2) ; BNE.S ; ... MOVE.L 4(A0),D1 (2) ; MOVEA.L D1,A0 ; BNE.S L
                                                                                     7 w + 4
 malloc free-list walk (per block)
@@ -235,10 +235,10 @@ The loops are compiled as before, except that a loop closes with a Bcc (always) 
 | Sum an int array | 3 | 5 | 3 | 5 |
 | Linked-list search | 5 | 9 | 5.5 | 10 |
 | strcmp | 5 | 7 | 3.5 | 6 |
-| Kernel wakeup scan | 8 | 10 | 4.5 | 9 |
+| Kernel wakeup scan | 7 | 9 | 4.5 | 9 |
 | malloc free-list walk | 8 | 12 | 7 | 12 |
 | puts through putc | 9 | 19 | 11.5 | 19 |
-| Kernel buffer-cache hash lookup | 10 | 10 | 5.5 | 11 |
+| Kernel buffer-cache hash lookup | 9 | 9 | 5.5 | 11 |
 
 With loop mode, these loops run 1.6 to 2 times as fast as on the 68000. Loops that call functions or are longer than 12 halfwords gain nothing.
 

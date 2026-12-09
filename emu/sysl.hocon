@@ -1,0 +1,24 @@
+// The 48K emulator as a library: a machine (sixteen registers, the system registers, the 32-entry
+// TLB, 16 MB of physical memory, the instruction queue, the interrupt lines) that executes `isa`'s
+// instructions one step at a time with precise exceptions (`docs/isa.md`), and counts what the
+// design is measured by — bus cycles, halfwords replayed in loop mode, instructions and an
+// estimated clock count (`docs/timing.md`). In hosted mode the ABI's system calls and user TLB
+// misses are served by the emulator itself, files only beneath a root directory (`docs/abi.md`).
+// Module `sh.sysl.isa79.emu`. The command `k48emu` is `bin/k48emu.sysl`.
+
+package {
+  name    = "emu"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+optimization = "2"
+
+// **`heap`** for the memory image, the trace text and the command line's file read.
+requires {
+  heap = true
+}
+
+dependencies {
+  isa { workspace = true }
+}

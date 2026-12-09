@@ -1,0 +1,466 @@
+module sh.sysl.isa79.emu
+
+// What each 32-bit instruction does (`docs/isa.md` § 32-bit formats), flags exactly as the
+// reference's tables and rules give them. A 16-bit form arrives here as its expansion.
+//
+// **An instruction that faults changes nothing**: every check and every translation comes before
+// the first register, flag or memory write, so `execute` either completes or answers the fault
+// with the machine as it was (EPC and the rest are written by the caller).
+
+import isa.sh.sysl.isa79.isa.{Inst, Reg, Cond, SysReg, AluOp, UnaryOp, ImmOp, Shift, LoadWidth, StoreWidth, Auto}
+
+// An immediate sign-extended to 32 bits.
+private sx17(imm: i17) -> u32 = u32.wrap(i32(imm))
+
+private sx21(imm: i21) -> u32 = u32.wrap(i32(imm))
+
+// The value a load of width `w` gives `v`, extended.
+extend(w: LoadWidth, v: u32) -> u32 = w match
+    Lb -> u32.wrap(i32(i8.wrap(v)))
+    Lbu -> v & 0xFF
+    Lh -> u32.wrap(i32(i16.wrap(v)))
+    Lhu -> v & 0xFFFF
+    Lw -> v
+
+// Whether condition `c` holds for the flag bits `f` (a STATUS level).
+holds(c: Cond, f: u32) -> bool
+    val cf = f & ST_C != 0
+    val vf = f & ST_V != 0
+    val zf = f & ST_Z != 0
+    val nf = f & ST_N != 0
+
+    c match
+        Bra -> true
+        Brn -> false
+        Bhi -> !cf && !zf
+        Bls -> cf || zf
+        Bhs -> !cf
+        Blo -> cf
+        Bne -> !zf
+        Beq -> zf
+        Bvc -> !vf
+        Bvs -> vf
+        Bpl -> !nf
+        Bmi -> nf
+        Bge -> nf == vf
+        Blt -> nf != vf
+        Bgt -> !zf && nf == vf
+        Ble -> zf || nf != vf
+end holds
+
+// The registers a MOVEM mask moves, in ascending order with PC (bit 0) last: their numbers, PC
+// as 0.
+private movem_order(mask: u16) -> [17]u32
+    var order: [17]u32 = [0; 17]
+    var n = 0
+
+    for i in 1..<16
+        if u32(mask) >> u32(i) & 1 != 0
+            order[n] = u32(i)
+            n += 1
+
+    order
+end movem_order
+
+impl Machine
+    // `rs` as a base: r0 names the instruction's own address.
+    private base(self, rs: Reg, at: u32) -> u32 = if rs == Reg.R0 then at else self.get(rs.num())
+
+    private privileged(self) -> Result[unit, Fault] = if self.supervisor() then Ok(()) else Err(fault(EXC_PRIVILEGED))
+
+    // rd ← a + b + carry-in, N Z C V; with `sticky`, Z is only cleared (ADDC).
+    private add(*self, rd: Reg, a: u32, b: u32, cin: u32, sticky: bool)
+        val s = u64(a) + u64(b) + u64(cin)
+        val r = u32.wrap(s)
+
+        self.set(rd.num(), r)
+        self.arith_flags(r, s >> 32 != 0, ((a ^ r) & (b ^ r)) >> 31 == 1, sticky)
+
+    // rd ← a − b − borrow-in, N Z C V with C the borrow; with `sticky`, Z is only cleared (SUBC).
+    private sub(*self, rd: Reg, a: u32, b: u32, bin: u32, sticky: bool)
+        val r = a -% b -% bin
+
+        self.set(rd.num(), r)
+        self.arith_flags(r, u64(a) < u64(b) + u64(bin), ((a ^ b) & (a ^ r)) >> 31 == 1, sticky)
+
+    private arith_flags(*self, r: u32, c: bool, ov: bool, sticky: bool)
+        val z = self.flag(ST_Z)
+
+        self.set_nzcv(r, c, ov)
+
+        if sticky then self.set_flag(ST_Z, z && r == 0)
+
+    // A shift of `a` by `n` (0–31) of kind 0 SLL, 1 SRL, 2 SRA: N Z from the result, C the last bit
+    // shifted out (0 for a shift of 0), V cleared.
+    private shift(*self, rd: Reg, kind: u32, a: u32, n: u32)
+        var r = a
+        var c = false
+
+        if n > 0
+            if kind == 0
+                r = a << n
+                c = a >> (32 - n) & 1 != 0
+            else
+                r = if kind == 1 then a >> n else u32.wrap(i32.wrap(a) >> n)
+                c = a >> (n - 1) & 1 != 0
+
+        self.set(rd.num(), r)
+        self.set_nzcv(r, c, false)
+    end shift
+
+    // rd ← v with N and Z set from it.
+    private result(*self, rd: Reg, v: u32)
+        self.set(rd.num(), v)
+        self.set_nz(v)
+
+    // The three-register OP functions.
+    private op(*self, op: AluOp, rd: Reg, rs: Reg, rt: Reg) -> Result[unit, Fault]
+        val a = self.get(rs.num())
+        val b = self.get(rt.num())
+
+        op match
+            AluOp.Add -> self.add(rd, a, b, 0, false)
+            Addc -> self.add(rd, a, b, if self.flag(ST_C) then 1 else 0, true)
+            AluOp.Sub -> self.sub(rd, a, b, 0, false)
+            Subc -> self.sub(rd, a, b, if self.flag(ST_C) then 1 else 0, true)
+            And -> self.result(rd, a & b)
+            Or -> self.result(rd, a | b)
+            Xor -> self.result(rd, a ^ b)
+            Sll -> self.shift(rd, 0, a, b & 31)
+            Srl -> self.shift(rd, 1, a, b & 31)
+            Sra -> self.shift(rd, 2, a, b & 31)
+            Slt -> self.result(rd, if i32.wrap(a) < i32.wrap(b) then 1 else 0)
+            Sltu -> self.result(rd, if a < b then 1 else 0)
+            Mul | Mulh | Mulhu ->
+                val paired = op != Mul && self.pair_prev == 3 && self.pair_prev_rs == rs.num() && self.pair_prev_rt == rt.num()
+
+                self.exec_clocks = if paired then 2 else MUL_CLOCKS
+                self.result(rd, op match
+                    Mul -> u32.wrap(u64(a) *% u64(b))
+                    Mulh -> u32.wrap((i64(i32.wrap(a)) * i64(i32.wrap(b))) >> 32)
+                    _ -> u32.wrap((u64(a) * u64(b)) >> 32))
+
+                if op == Mul then self.pair_with(3, rd, rs, rt)
+            _ -> return self.divide(op, rd, rs, rt, a, b)
+
+        Ok(())
+    end op
+
+    // Records a completed DIV, DIVU or MUL for the paired-result check, unless it wrote one of its
+    // own sources.
+    private pair_with(*self, kind: u32, rd: Reg, rs: Reg, rt: Reg)
+        if rd != rs && rd != rt
+            self.pair = kind
+            self.pair_rs = rs.num()
+            self.pair_rt = rt.num()
+
+    // DIV, DIVU, REM, REMU: divide by zero before anything is written; 0x8000_0000 ÷ −1 sets V in
+    // DIV and gives 0 in REM.
+    private divide(*self, op: AluOp, rd: Reg, rs: Reg, rt: Reg, a: u32, b: u32) -> Result[unit, Fault]
+        if b == 0 then return Err(fault(EXC_DIVIDE))
+
+        val signed = op == Div || op == Rem
+        val kind: u32 = if signed then 1 else 2
+        val same = self.pair_prev == kind && self.pair_prev_rs == rs.num() && self.pair_prev_rt == rt.num()
+        val paired = (op == Rem || op == Remu) && same
+        val overflow = signed && a == 0x8000_0000 && b == 0xFFFF_FFFF
+
+        self.exec_clocks = if paired then 2 else DIV_CLOCKS
+
+        op match
+            Div ->
+                self.result(rd, if overflow then a else u32.wrap(i32.wrap(a) / i32.wrap(b)))
+                self.set_flag(ST_V, overflow)
+                self.pair_with(1, rd, rs, rt)
+            Divu ->
+                self.result(rd, a / b)
+                self.pair_with(2, rd, rs, rt)
+            Rem -> self.result(rd, if overflow then 0 else u32.wrap(i32.wrap(a) % i32.wrap(b)))
+            _ -> self.result(rd, a % b)
+
+        Ok(())
+    end divide
+
+    private unary(*self, op: UnaryOp, rd: Reg, rs: Reg)
+        val a = self.get(rs.num())
+
+        self.result(rd, op match
+            Clz -> a.leading_zeros()
+            UnaryOp.Sextb -> u32.wrap(i32(i8.wrap(a)))
+            UnaryOp.Sexth -> u32.wrap(i32(i16.wrap(a)))
+            UnaryOp.Zextb -> a & 0xFF
+            UnaryOp.Zexth -> a & 0xFFFF)
+
+    private alu_imm(*self, op: ImmOp, rd: Reg, rs: Reg, imm: i17)
+        val a = self.get(rs.num())
+        val b = sx17(imm)
+
+        op match
+            Addi -> self.add(rd, a, b, 0, false)
+            Slti -> self.result(rd, if i32.wrap(a) < i32(imm) then 1 else 0)
+            Sltiu -> self.result(rd, if a < b then 1 else 0)
+            Andi -> self.result(rd, a & b)
+            Ori -> self.result(rd, a | b)
+            Xori -> self.result(rd, a ^ b)
+
+    // ---- memory instructions ----
+
+    private load_to(*self, w: LoadWidth, rd: Reg, va: u32) -> Result[unit, Fault]
+        val v = extend(w, self.load(va, w.size())?)
+
+        self.result(rd, v)
+        Ok(())
+
+    // LDX auto-modify: the base is written only once the access completes, and a load into its
+    // own base keeps the loaded value.
+    private load_auto(*self, w: LoadWidth, mode: Auto, rd: Reg, rs: Reg) -> Result[unit, Fault]
+        val size = w.size()
+        val b = self.get(rs.num())
+        val va = if mode == PostInc then b else b -% size
+        val v = extend(w, self.load(va, size)?)
+
+        self.set(rs.num(), if mode == PostInc then b +% size else va)
+        self.result(rd, v)
+        Ok(())
+
+    // STX auto-modify: the value stored is rv as it was before the instruction.
+    private store_auto(*self, w: StoreWidth, mode: Auto, rv: Reg, rs: Reg) -> Result[unit, Fault]
+        val size = w.size()
+        val b = self.get(rs.num())
+        val va = if mode == PostInc then b else b -% size
+
+        self.store(va, size, self.get(rv.num()))?
+        self.set(rs.num(), if mode == PostInc then b +% size else va)
+        Ok(())
+
+    // MOVEM (`docs/isa.md` § Register lists). Every word is translated, in the order the bus would
+    // move them, before any register or memory changes, so a fault — the first word to fault —
+    // changes nothing and the instruction restarts from the beginning.
+    private movem(*self, load: bool, wb: bool, rs: Reg, mask: u16, at: u32, next: u32) -> Result[unit, Fault]
+        val order = movem_order(mask)
+        val n = u32(mask.count_ones())
+
+        if n == 0
+            self.pc = next
+            return Ok(())
+
+        val b = self.base(rs, at)
+        // The address of the lowest register's word.
+        val low = if !load && wb then b -% 4 * n else b
+        var phys: [17]u32 = [0; 17]
+
+        for k in 0..<n
+            // A store with writeback moves the highest register first.
+            val i = if !load && wb then n - 1 - k else k
+            val va = low +% 4 * i
+
+            if va & 3 != 0 then return Err(mem_fault(EXC_MISALIGNED, va, !load, false))
+
+            phys[usize(i)] = self.translate(va, !load, false) match
+                Ok(p) -> p
+                Err(f) ->
+                    self.stats.data += 2 * u64(k)
+                    return Err(f)
+
+        self.stats.data += 2 * u64(n)
+        self.pc = next
+
+        if load
+            var values: [17]u32 = [0; 17]
+
+            for i in 0..<n do values[usize(i)] = self.read32(phys[usize(i)])
+
+            if mask & 1 != 0 && values[usize(n - 1)] & 1 != 0
+                return Err(mem_fault(EXC_MISALIGNED, values[usize(n - 1)], false, false))
+
+            for i in 0..<n
+                val r = order[usize(i)]
+
+                if r == 0 then self.jump(values[usize(i)]) else self.set(r, values[usize(i)])
+
+            if wb then self.set(rs.num(), b +% 4 * n)
+        else
+            var values: [17]u32 = [0; 17]
+
+            for i in 0..<n do values[usize(i)] = self.get(order[usize(i)])
+            for i in 0..<n do self.write32(phys[usize(i)], values[usize(i)])
+
+            if wb then self.set(rs.num(), low)
+
+        Ok(())
+    end movem
+
+    // A word access for SWAP and CAS, translated as a write since the locked sequence writes.
+    private locked(*self, rs: Reg, at: u32) -> Result[u32, Fault]
+        val va = self.base(rs, at)
+
+        if va & 3 != 0 then return Err(mem_fault(EXC_MISALIGNED, va, true, false))
+
+        self.translate(va, true, false)
+
+    // ---- system ----
+
+    // ERET: pop the STATUS stack and resume at EPC.
+    private eret(*self)
+        val prev = self.status >> 7 & LEVEL
+        val old = self.status >> 14 & LEVEL
+
+        self.status = self.status & ~u32(0x1F_FFFF) | old << 14 | old << 7 | prev
+        self.jump(self.epc)
+
+    // A TLB write of ENTRYHI and ENTRYLO into `slot`; ENTRYLO's must-be-zero bits refuse it.
+    private tlb_write(*self, slot: u32) -> Result[unit, Fault]
+        if self.entrylo & LO_ZERO != 0 then return Err(fault(EXC_ILLEGAL))
+
+        self.tlb_hi[usize(slot & 31)] = self.entryhi
+        self.tlb_lo[usize(slot & 31)] = self.entrylo
+        Ok(())
+
+    // TLBP: INDEX ← the slot matching ENTRYHI with P = 0, or P = 1 and the slot unchanged.
+    private tlbp(*self)
+        self.lookup(self.entryhi >> 12) match
+            Some(i) -> self.index = u32(i)
+            None -> self.index |= INDEX_P
+
+    // ---- the instruction ----
+
+    // Executes `i`, `len` bytes long at `at`; PC moves past it unless it jumps or branches.
+    execute(*self, i: Inst, at: u32, len: u32) -> Result[unit, Fault]
+        val next = at +% len
+
+        i match
+            Op(o, rd, rs, rt) -> self.op(o, rd, rs, rt)?
+            Unary(o, rd, rs) -> self.unary(o, rd, rs)
+            AluImm(o, rd, rs, imm) -> self.alu_imm(o, rd, rs, imm)
+            Cmpi(rs, imm) -> self.sub(Reg.R0, self.get(rs.num()), sx17(imm), 0, false)
+            Shi(k, rd, rs, n) -> self.shift(rd, k.num(), self.get(rs.num()), u32(n))
+            Lui(rd, imm) -> self.set(rd.num(), u32(imm) *% 2048)
+            Addpc(rd, imm) -> self.set(rd.num(), at +% sx21(imm) *% 2048)
+            Link(rd, imm) ->
+                val sp = self.get(15) -% 4
+
+                self.exec_clocks = 0
+                self.store(sp, 4, self.get(rd.num()))?
+                self.set(rd.num(), sp)
+                self.set(15, sp +% sx17(imm))
+            Unlk(rd) ->
+                val fp = self.get(rd.num())
+
+                self.exec_clocks = 0
+
+                val v = self.load(fp, 4)?
+
+                self.set(15, fp +% 4)
+                self.set(rd.num(), v)
+            Load(w, rd, rs, imm) ->
+                self.exec_clocks = 0
+                self.load_to(w, rd, self.base(rs, at) +% sx17(imm))?
+            LoadIdx(w, rd, rs, rt) ->
+                self.exec_clocks = 0
+                self.load_to(w, rd, self.base(rs, at) +% self.get(rt.num()) *% w.size())?
+            LoadAuto(w, m, rd, rs) ->
+                self.exec_clocks = 0
+                self.load_auto(w, m, rd, rs)?
+            Store(w, rv, rs, imm) ->
+                self.exec_clocks = 0
+                self.store(self.base(rs, at) +% sx17(imm), w.size(), self.get(rv.num()))?
+            StoreAuto(w, m, rv, rs) ->
+                self.exec_clocks = 0
+                self.store_auto(w, m, rv, rs)?
+            Movem(load, wb, rs, mask) ->
+                self.exec_clocks = 0
+                self.movem(load, wb, rs, mask, at, next)?
+                return Ok(())
+            Bcc(c, off) ->
+                if holds(c, self.level())
+                    self.branch(at, at +% sx21(off) *% 2)
+                    return Ok(())
+            Dbnz(rd, off) ->
+                val v = self.get(rd.num()) -% 1
+
+                self.set(rd.num(), v)
+
+                if v != 0
+                    self.branch(at, at +% sx21(off) *% 2)
+                    return Ok(())
+            Jal(rd, off) ->
+                self.set(rd.num(), next)
+                self.jump(at +% sx21(off) *% 2)
+                return Ok(())
+            Jalr(rd, rs, imm) ->
+                val target = self.base(rs, at) +% sx17(imm)
+
+                if target & 1 != 0 then return Err(mem_fault(EXC_MISALIGNED, target, false, false))
+
+                self.set(rd.num(), next)
+                self.jump(target)
+                return Ok(())
+            Syscall -> return Err(fault(EXC_SYSCALL))
+            Break -> return Err(fault(EXC_BREAKPOINT))
+            Eret ->
+                self.privileged()?
+                self.eret()
+                return Ok(())
+            Wait ->
+                self.privileged()?
+                self.waiting = true
+            Mfsr(rd, sr) ->
+                self.privileged()?
+                self.set(rd.num(), self.read_sr(sr.num()))
+            Mtsr(sr, rs) ->
+                self.privileged()?
+                self.write_sr(sr.num(), self.get(rs.num()))
+                self.jump(next)
+                return Ok(())
+            Xsr(rd, sr) ->
+                self.privileged()?
+
+                val old = self.read_sr(sr.num())
+
+                self.write_sr(sr.num(), self.get(rd.num()))
+                self.set(rd.num(), old)
+                self.jump(next)
+                return Ok(())
+            Tlbp ->
+                self.privileged()?
+                self.tlbp()
+            Tlbwi ->
+                self.privileged()?
+                self.tlb_write(self.index)?
+            Tlbwr ->
+                self.privileged()?
+                self.tlb_write(self.random)?
+            Swap(rd, rs) ->
+                self.exec_clocks = 0
+
+                val p = self.locked(rs, at)?
+                val t = self.read32(p)
+
+                self.write32(p, self.get(rd.num()))
+                self.set(rd.num(), t)
+                self.stats.data += 4
+            Cas(rd, rt, rs) ->
+                self.exec_clocks = 0
+
+                val p = self.locked(rs, at)?
+                val t = self.read32(p)
+                val stored = t == self.get(rd.num())
+
+                self.stats.data += 2
+
+                if stored
+                    self.write32(p, self.get(rt.num()))
+                    self.stats.data += 2
+
+                self.set(rd.num(), t)
+                self.set_flag(ST_Z, stored)
+            Cop(_) -> return Err(fault(EXC_COPROCESSOR))
+
+        self.pc = next
+        Ok(())
+    end execute
+end Machine
+
+// Execute clocks of a full multiply and a full divide (`docs/timing.md`).
+val MUL_CLOCKS: u64 = 18
+val DIV_CLOCKS: u64 = 34

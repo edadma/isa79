@@ -1,0 +1,381 @@
+module sh.sysl.isa79.emu
+@tests
+
+// Every ALU instruction against an independent reference, exhaustively over a set of boundary
+// operands and every flag state the instruction reads: two's-complement overflow from 64-bit
+// arithmetic, shifts one bit at a time, multiply by shift-and-add, divide by restoring division.
+
+import isa.sh.sysl.isa79.isa.{Inst, Reg, Cond, AluOp, UnaryOp, ImmOp, Shift, cond}
+
+val VALUES: []u32 = [0, 1, 2, 3, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0x7FFF_FFFF, 0x8000_0000, 0x8000_0001,
+    0xFFFF_FFFE, 0xFFFF_FFFF, 0x1234_5678, 0xEDCB_A988, 31, 32, 33]
+
+val IMMS: []i17 = [0, 1, -1, 2, -2, 0x7FFF, -0x8000, 0xFFFF, -65536, 65535, 0x5555, -0x5556]
+
+// A result and the flag nibble after it.
+struct Out derives Eq, Display
+    r: u32
+    f: u32
+
+private bit(b: bool, v: u32) -> u32 = if b then v else 0
+
+private nz(r: u32) -> u32 = bit(r >> 31 == 1, ST_N) | bit(r == 0, ST_Z)
+
+// Whether `x` does not fit 32 signed bits.
+private wide(x: i64) -> bool = x < -2147483648 || x > 2147483647
+
+private signed(a: u32) -> i64 = if a >= 0x8000_0000 then i64(a) - 4294967296 else i64(a)
+
+// ADD, ADDC, ADDI: the 64-bit sum's carry and signed overflow; with `sticky`, Z only cleared.
+private ref_add(a: u32, b: u32, cin: u32, f: u32, sticky: bool) -> Out
+    val s = u64(a) + u64(b) + u64(cin)
+    val r = u32.wrap(s)
+    val z = if sticky then bit(f & ST_Z != 0 && r == 0, ST_Z) else bit(r == 0, ST_Z)
+
+    Out(r, bit(r >> 31 == 1, ST_N) | z | bit(s >= 0x1_0000_0000, ST_C) | bit(wide(signed(a) + signed(b) + i64(cin)), ST_V))
+
+// SUB, SUBC, CMP, CMPI: C is the borrow.
+private ref_sub(a: u32, b: u32, bin: u32, f: u32, sticky: bool) -> Out
+    val d = i64(a) - i64(b) - i64(bin)
+    val r = u32.wrap(d)
+    val z = if sticky then bit(f & ST_Z != 0 && r == 0, ST_Z) else bit(r == 0, ST_Z)
+
+    Out(r, bit(r >> 31 == 1, ST_N) | z | bit(d < 0, ST_C) | bit(wide(signed(a) - signed(b) - i64(bin)), ST_V))
+
+// A logical result: N Z, C V kept.
+private ref_nz(r: u32, f: u32) -> Out = Out(r, nz(r) | f & (ST_C | ST_V))
+
+// A shift one bit at a time: kind 0 left, 1 logical right, 2 arithmetic right.
+private ref_shift(kind: u32, a: u32, n: u32) -> Out
+    var r = a
+    var c: u32 = 0
+
+    for _ in 0..<n
+        if kind == 0
+            c = r >> 31
+            r = r *% 2
+        else
+            c = r & 1
+            r = r / 2 | (if kind == 2 then a & 0x8000_0000 else 0)
+
+    Out(r, nz(r) | bit(c == 1, ST_C))
+
+// The 64-bit unsigned product by shift-and-add.
+private ref_product(a: u32, b: u32) -> u64
+    var p: u64 = 0
+
+    for i in 0..<32
+        if b >> u32(i) & 1 == 1 then p = p +% (u64(a) << u64(i))
+
+    p
+
+// The signed high half from the unsigned one: subtract each negative operand's partner.
+private ref_mulh(a: u32, b: u32) -> u32
+    var h = u32.wrap(ref_product(a, b) >> 32)
+
+    if a >> 31 == 1 then h = h -% b
+    if b >> 31 == 1 then h = h -% a
+
+    h
+
+// Restoring division of `a` by `b` (≠ 0): quotient and remainder.
+private ref_divu(a: u32, b: u32) -> [2]u32
+    var q: u32 = 0
+    var rem: u64 = 0
+    var i = 31
+
+    while i >= 0
+        rem = rem * 2 | u64(a >> u32(i) & 1)
+        q = q *% 2
+
+        if rem >= u64(b)
+            rem -= u64(b)
+            q |= 1
+
+        i -= 1
+
+    [q, u32(rem)]
+
+private magnitude(a: u32) -> u32 = if a >> 31 == 1 then 0 -% a else a
+
+private negate_if(v: u32, neg: bool) -> u32 = if neg then 0 -% v else v
+
+// The reference for one three-register operation on `a`, `b` with flags `f` before.
+private ref_op(op: AluOp, a: u32, b: u32, f: u32) -> Out
+    val c = f & ST_C
+
+    op match
+        Add -> ref_add(a, b, 0, f, false)
+        Addc -> ref_add(a, b, c, f, true)
+        Sub -> ref_sub(a, b, 0, f, false)
+        Subc -> ref_sub(a, b, c, f, true)
+        And -> ref_nz(a & b, f)
+        Or -> ref_nz(a | b, f)
+        Xor -> ref_nz(a ^ b, f)
+        Sll -> ref_shift(0, a, b % 32)
+        Srl -> ref_shift(1, a, b % 32)
+        Sra -> ref_shift(2, a, b % 32)
+        Slt -> ref_nz(if signed(a) < signed(b) then 1 else 0, f)
+        Sltu -> ref_nz(if a < b then 1 else 0, f)
+        Mul -> ref_nz(u32.wrap(ref_product(a, b)), f)
+        Mulh -> ref_nz(ref_mulh(a, b), f)
+        Mulhu -> ref_nz(u32.wrap(ref_product(a, b) >> 32), f)
+        Divu -> ref_nz(ref_divu(a, b)[0], f)
+        Remu -> ref_nz(ref_divu(a, b)[1], f)
+        Div ->
+            val q = negate_if(ref_divu(magnitude(a), magnitude(b))[0], (a ^ b) >> 31 == 1)
+            val over = a == 0x8000_0000 && b == 0xFFFF_FFFF
+
+            Out(q, nz(q) | f & ST_C | bit(over, ST_V))
+        Rem -> ref_nz(negate_if(ref_divu(magnitude(a), magnitude(b))[1], a >> 31 == 1), f)
+end ref_op
+
+val OPS: []AluOp = [Add, Addc, Sub, Subc, And, Or, Xor, Sll, Srl, Sra, Slt, Sltu, Mul, Mulh, Mulhu, Div, Divu, Rem, Remu]
+
+@test
+every_register_op_matches_the_reference()
+    var t = blank()
+
+    bare(&t, code())
+
+    for op in OPS
+        for a in VALUES
+            for b in VALUES
+                if b == 0 && (op == Div || op == Divu || op == Rem || op == Remu) then continue
+
+                for f in 0..<16
+                    t.m.r[1] = a
+                    t.m.r[2] = b
+                    t.m.r[3] = 0xDEAD_BEEF
+                    set_flags(&t.m, u32(f))
+                    assert(t.m.execute(Op(op, Reg.R3, Reg.R1, Reg.R2), AT, 4) is Ok(_))
+
+                    val want = ref_op(op, a, b, u32(f))
+
+                    assert_eq(Out(t.m.r[3], flags(&t.m)), want)
+                    assert_eq(t.m.pc, AT + 4)
+end every_register_op_matches_the_reference
+
+@test
+shifts_use_the_low_five_bits_and_shift_of_zero_clears_c()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[1] = 0x8000_0001
+    t.m.r[2] = 32
+    set_flags(&t.m, ST_C | ST_V)
+    assert(t.m.execute(Op(Sll, Reg.R3, Reg.R1, Reg.R2), AT, 4) is Ok(_))
+    assert_eq(t.m.r[3], 0x8000_0001)
+    assert_eq(flags(&t.m), ST_N)
+    t.m.r[2] = 33
+    assert(t.m.execute(Op(Srl, Reg.R3, Reg.R1, Reg.R2), AT, 4) is Ok(_))
+    assert_eq(t.m.r[3], 0x4000_0000)
+    assert_eq(flags(&t.m), ST_C)
+
+@test
+addc_and_subc_chain_a_64_bit_zero_test()
+    var t = blank()
+
+    bare(&t, code())
+    // 0x1_0000_0000 − 0x1_0000_0000: the low word is zero with no borrow, the high word zero.
+    t.m.r[1] = 0
+    t.m.r[2] = 1
+    t.m.r[3] = 0
+    t.m.r[4] = 1
+    set_flags(&t.m, ST_Z)
+    assert(t.m.execute(Op(Sub, Reg.R5, Reg.R1, Reg.R3), AT, 4) is Ok(_))
+    assert(t.m.execute(Op(Subc, Reg.R6, Reg.R2, Reg.R4), AT, 4) is Ok(_))
+    assert_eq(flags(&t.m) & ST_Z, ST_Z)
+    // A nonzero low word leaves Z clear even though the high word is zero.
+    t.m.r[1] = 5
+    assert(t.m.execute(Op(Sub, Reg.R5, Reg.R1, Reg.R3), AT, 4) is Ok(_))
+    assert(t.m.execute(Op(Subc, Reg.R6, Reg.R2, Reg.R4), AT, 4) is Ok(_))
+    assert_eq(t.m.r[6], 0)
+    assert_eq(flags(&t.m) & ST_Z, 0)
+
+@test
+divide_by_zero_faults_before_anything_is_written()
+    var t = blank()
+
+    bare(&t, code())
+
+    for op in [AluOp.Div, Divu, Rem, Remu]
+        t.m.r[1] = 7
+        t.m.r[2] = 0
+        t.m.r[3] = 0x55
+        set_flags(&t.m, ST_N | ST_C)
+
+        val r = t.m.execute(Op(op, Reg.R3, Reg.R1, Reg.R2), AT, 4)
+
+        assert_eq(r, Err(fault(EXC_DIVIDE)))
+        assert_eq(t.m.r[3], 0x55)
+        assert_eq(flags(&t.m), ST_N | ST_C)
+
+@test
+div_overflow_sets_v_and_rem_gives_zero()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[1] = 0x8000_0000
+    t.m.r[2] = 0xFFFF_FFFF
+    set_flags(&t.m, 0)
+    assert(t.m.execute(Op(Div, Reg.R3, Reg.R1, Reg.R2), AT, 4) is Ok(_))
+    assert_eq(t.m.r[3], 0x8000_0000)
+    assert_eq(flags(&t.m), ST_N | ST_V)
+    assert(t.m.execute(Op(Rem, Reg.R3, Reg.R1, Reg.R2), AT, 4) is Ok(_))
+    assert_eq(t.m.r[3], 0)
+    assert_eq(flags(&t.m), ST_Z | ST_V)
+    // DIVU of the same operands is no overflow: V is not touched.
+    set_flags(&t.m, 0)
+    assert(t.m.execute(Op(Divu, Reg.R3, Reg.R1, Reg.R2), AT, 4) is Ok(_))
+    assert_eq(t.m.r[3], 0)
+    assert_eq(flags(&t.m), ST_Z)
+
+@test
+writes_to_r0_are_dropped_but_flags_are_set()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[1] = 3
+    t.m.r[2] = 5
+    // CMP r1, r2 is SUB r0, r1, r2.
+    assert(t.m.execute(Op(Sub, Reg.R0, Reg.R1, Reg.R2), AT, 4) is Ok(_))
+    assert_eq(t.m.r[0], 0)
+    assert_eq(flags(&t.m), ST_N | ST_C)
+
+private ref_unary(op: UnaryOp, a: u32, f: u32) -> Out
+    var r: u32 = 0
+
+    op match
+        Clz ->
+            r = 32
+
+            for i in 0..<32
+                if a >> u32(31 - i) & 1 == 1
+                    r = u32(i)
+                    break
+        Sextb -> r = a & 0xFF | (if a & 0x80 != 0 then 0xFFFF_FF00 else 0)
+        Sexth -> r = a & 0xFFFF | (if a & 0x8000 != 0 then 0xFFFF_0000 else 0)
+        Zextb -> r = a & 0xFF
+        Zexth -> r = a & 0xFFFF
+
+    ref_nz(r, f)
+
+@test
+every_unary_op_matches_the_reference()
+    var t = blank()
+
+    bare(&t, code())
+
+    for op in [UnaryOp.Clz, Sextb, Sexth, Zextb, Zexth]
+        for a in VALUES
+            for f in 0..<16
+                t.m.r[4] = a
+                set_flags(&t.m, u32(f))
+                assert(t.m.execute(Unary(op, Reg.R5, Reg.R4), AT, 4) is Ok(_))
+                assert_eq(Out(t.m.r[5], flags(&t.m)), ref_unary(op, a, u32(f)))
+
+@test
+every_immediate_op_matches_the_reference()
+    var t = blank()
+
+    bare(&t, code())
+
+    for a in VALUES
+        for imm in IMMS
+            val b = u32.wrap(i32(imm))
+
+            for f in 0..<16
+                val fl = u32(f)
+
+                for op in [ImmOp.Addi, Slti, Sltiu, Andi, Ori, Xori]
+                    t.m.r[1] = a
+                    set_flags(&t.m, fl)
+                    assert(t.m.execute(AluImm(op, Reg.R2, Reg.R1, imm), AT, 4) is Ok(_))
+
+                    val want = op match
+                        Addi -> ref_add(a, b, 0, fl, false)
+                        Slti -> ref_nz(if signed(a) < signed(b) then 1 else 0, fl)
+                        Sltiu -> ref_nz(if a < b then 1 else 0, fl)
+                        Andi -> ref_nz(a & b, fl)
+                        Ori -> ref_nz(a | b, fl)
+                        Xori -> ref_nz(a ^ b, fl)
+
+                    assert_eq(Out(t.m.r[2], flags(&t.m)), want)
+
+                t.m.r[1] = a
+                t.m.r[2] = 0x77
+                set_flags(&t.m, fl)
+                assert(t.m.execute(Cmpi(Reg.R1, imm), AT, 4) is Ok(_))
+                assert_eq(t.m.r[2], 0x77)
+                assert_eq(flags(&t.m), ref_sub(a, b, 0, fl, false).f)
+end every_immediate_op_matches_the_reference
+
+@test
+every_immediate_shift_matches_the_reference()
+    var t = blank()
+
+    bare(&t, code())
+
+    for a in VALUES
+        for n in 0..<32
+            for k in [Shift.Slli, Srli, Srai]
+                t.m.r[1] = a
+                set_flags(&t.m, ST_V | ST_C | ST_Z)
+                assert(t.m.execute(Shi(k, Reg.R2, Reg.R1, u5(n)), AT, 4) is Ok(_))
+                assert_eq(Out(t.m.r[2], flags(&t.m)), ref_shift(k.num(), a, u32(n)))
+
+@test
+lui_and_addpc_build_addresses_and_leave_flags()
+    var t = blank()
+
+    bare(&t, code())
+    set_flags(&t.m, ST_N | ST_V)
+    assert(t.m.execute(Lui(Reg.R1, 0x1F_FFFF), AT, 4) is Ok(_))
+    assert_eq(t.m.r[1], 0xFFFF_F800)
+    assert(t.m.execute(Lui(Reg.R1, 1), AT, 4) is Ok(_))
+    assert_eq(t.m.r[1], 0x800)
+    assert(t.m.execute(Addpc(Reg.R2, -1), AT, 4) is Ok(_))
+    assert_eq(t.m.r[2], AT - 0x800)
+    assert(t.m.execute(Addpc(Reg.R2, 3), AT, 4) is Ok(_))
+    assert_eq(t.m.r[2], AT + 0x1800)
+    assert_eq(flags(&t.m), ST_N | ST_V)
+
+// Whether Bcc `c` is taken after CMP a, b, by what each condition means.
+private meant(c: u32, a: u32, b: u32) -> bool
+    val diff = a -% b
+    val over = wide(signed(a) - signed(b))
+
+    c match
+        0 -> true
+        1 -> false
+        2 -> a > b
+        3 -> a <= b
+        4 -> a >= b
+        5 -> a < b
+        6 -> a != b
+        7 -> a == b
+        8 -> !over
+        9 -> over
+        10 -> diff >> 31 == 0
+        11 -> diff >> 31 == 1
+        12 -> signed(a) >= signed(b)
+        13 -> signed(a) < signed(b)
+        14 -> signed(a) > signed(b)
+        _ -> signed(a) <= signed(b)
+
+@test
+every_condition_means_its_comparison()
+    var t = blank()
+
+    bare(&t, code())
+
+    for a in VALUES
+        for b in VALUES
+            for c in 0..<16
+                t.m.r[1] = a
+                t.m.r[2] = b
+                assert(t.m.execute(Op(Sub, Reg.R0, Reg.R1, Reg.R2), AT, 4) is Ok(_))
+                t.m.q_len = 0
+                assert(t.m.execute(Bcc(cond(u32(c)), 8), AT, 4) is Ok(_))
+                assert_eq(t.m.pc, if meant(u32(c), a, b) then AT + 16 else AT + 4)

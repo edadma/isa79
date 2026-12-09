@@ -1,0 +1,260 @@
+module sh.sysl.isa79.emu
+
+// The `k48emu` command: options, the run loop, the trace and the counters (`docs/abi.md`
+// § The emulator).
+
+import isa.sh.sysl.isa79.isa.format
+import sysl.buf.{Buf, buf}
+import sysl.fs.read_bytes
+import sysl.io.Reader
+import sysl.text.parse_int_base
+
+val USAGE = "usage: k48emu prog.bin [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats]\n" +
+    "              [--no-loop] [--max-steps N]"
+
+// Exit statuses of the emulator itself, as opposed to the program's: a bad command line or image,
+// a run that did not end by `exit`, and a program that called `abort` (the host's status for
+// `SIGABRT`).
+val STATUS_USAGE = 2
+val STATUS_FAULT = 3
+val STATUS_ABORTED = 134
+
+// Where a hosted image is loaded unless `--base` says otherwise.
+val HOSTED_BASE: u32 = 0x1000
+
+// What the command line asked for.
+struct Options
+    file: string
+    base: Option[u32]
+    root: Option[string]
+    bare: bool
+    trace: bool
+    stats: bool
+    // Loop mode, on unless `--no-loop`.
+    loop_mode: bool
+    // The most steps to run; 0 for no limit.
+    max_steps: u64
+    // `--irq` requests, bare mode only.
+    irqs: Buf[Irq]
+
+// A number written in decimal or, after `0x`, in hex.
+private number(s: string) -> Option[int]
+    val parsed = if s.starts_with("0x") || s.starts_with("0X") then parse_int_base(s[2..], 16) else parse_int_base(s, 10)
+
+    parsed match
+        Ok(n) -> Some(n)
+        Err(_) -> None
+
+// `LEVEL@STEP`: a level 1–7 and a step from 1.
+private irq_arg(s: string) -> Option[Irq]
+    val b = s.bytes
+
+    for i in 0..<b.len
+        if b[i] == u8('@')
+            val level = number(s[0..<i])
+            val at = number(s[i + 1..])
+
+            if level is None || at is None then return None
+
+            val l = level.unwrap()
+            val n = at.unwrap()
+
+            if l < 1 || l > 7 || n < 1 then return None
+
+            return Some(Irq(u64(n), u32(l)))
+
+    None
+end irq_arg
+
+// The options `args` (program name first) give, or what is wrong with them.
+parse_args(args: []string) -> Result[Options, string]
+    var opts = Options("", None, None, false, false, false, true, 0, buf())
+    var have_file = false
+    var i = 1
+
+    while i < args.len
+        val a = args[i]
+
+        if a == "--trace"
+            opts.trace = true
+        elif a == "--stats"
+            opts.stats = true
+        elif a == "--bare"
+            opts.bare = true
+        elif a == "--no-loop"
+            opts.loop_mode = false
+        elif a == "--root"
+            if i + 1 >= args.len then return Err("--root needs a directory")
+
+            i += 1
+            opts.root = Some(args[i])
+        elif a == "--irq"
+            if i + 1 >= args.len then return Err("--irq needs LEVEL@STEP")
+
+            i += 1
+            opts.irqs.push(irq_arg(args[i]) match
+                Some(q) -> q
+                None -> return Err(s"--irq: '${args[i]}' is not LEVEL@STEP (level 1 to 7, step from 1)"))
+        elif a == "--base" || a == "--max-steps"
+            if i + 1 >= args.len then return Err(s"$a needs a value")
+
+            i += 1
+
+            val n = number(args[i]) match
+                Some(n) -> n
+                None -> return Err(s"$a: '${args[i]}' is not a number")
+
+            if a == "--base"
+                if n < 0 || n >= int(MEMORY_SIZE) || n % 2 != 0
+                    return Err(s"--base: '${args[i]}' is not an even address below 0x01000000")
+
+                opts.base = Some(u32(n))
+            else
+                if n < 1 then return Err(s"--max-steps: '${args[i]}' is not a positive count")
+
+                opts.max_steps = u64(n)
+        elif a.starts_with("-")
+            return Err(s"unknown option '$a'")
+        elif have_file
+            return Err(s"more than one image: '${opts.file}' and '$a'")
+        else
+            opts.file = a
+            have_file = true
+
+        i += 1
+
+    if !have_file then return Err("no image given")
+    if opts.irqs.len() > 0 && !opts.bare then return Err("--irq needs --bare")
+
+    Ok(opts)
+end parse_args
+
+// The name of exception `code`.
+exception_name(code: u32) -> string = code match
+    EXC_INTERRUPT -> "interrupt"
+    EXC_TLB_MISS -> "TLB miss"
+    EXC_TLB_INVALID -> "TLB invalid"
+    EXC_TLB_MODIFIED -> "TLB modified"
+    EXC_MISALIGNED -> "misaligned"
+    EXC_PROTECTION -> "protection"
+    EXC_BUS_ERROR -> "bus error"
+    EXC_ILLEGAL -> "illegal instruction"
+    EXC_PRIVILEGED -> "privileged instruction"
+    EXC_SYSCALL -> "system call"
+    EXC_BREAKPOINT -> "breakpoint"
+    EXC_DIVIDE -> "divide by zero"
+    EXC_TRACE -> "trace"
+    EXC_COPROCESSOR -> "coprocessor"
+    _ -> "reserved"
+
+// The line `--trace` prints for the instruction just issued: its address and its text.
+trace_line(m: *Machine) -> string = m.last match
+    Some(d) -> f"${m.last_at}%08X  ${format(d)}"
+    None -> ""
+
+// The counters `--stats` prints (`docs/timing.md`).
+stats_text(s: Stats) -> string
+    var t = s"instructions  ${s.instructions()} (16-bit ${s.short}, 32-bit ${s.long})\n"
+
+    t = t + s"bus cycles    ${s.bus()} (fetch ${s.fetched}, data ${s.data})\n"
+    t = t + s"replayed      ${s.replayed} halfwords from the queue (${s.restarts} loop restarts)\n"
+    t = t + s"clocks        ${s.clocks} (estimated; ${s.clocks / 4} bus-cycle times)\n"
+    t = t + s"exceptions    ${s.exceptions} (${s.interrupts} interrupts); ${s.waits} steps in WAIT\n"
+    t = t + s"hosted        ${s.calls} system calls, ${s.refills} TLB refills (not charged)\n"
+    t
+
+// Gives `m` the root, loads `image` and starts it as `opts` says; or says on `err` why it cannot
+// and answers false.
+prepare(m: *Machine, image: []const u8, opts: Options, err: *Writer) -> bool
+    opts.root match
+        Some(dir) ->
+            m.set_root(dir) match
+                Ok(_) -> ()
+                Err(msg) ->
+                    err.write(s"k48emu: --root: $msg\n".bytes)
+                    return false
+        None -> ()
+
+    val base = opts.base match
+        Some(b) -> b
+        None -> if opts.bare then 0 else HOSTED_BASE
+
+    if !opts.bare && base < HOSTED_LOW
+        err.write(f"k48emu: --base 0x${base}%X is below 0x${HOSTED_LOW}%X, which a hosted program cannot reach\n".bytes)
+        return false
+
+    if !m.load_image(image, base)
+        err.write(f"k48emu: ${opts.file} is ${image.len} bytes, which does not fit at 0x${base}%08X\n".bytes)
+        return false
+
+    if opts.bare
+        m.reset()
+        for q in opts.irqs do m.raise_at(q.at, q.level)
+    else
+        m.start(base)
+
+    m.loop_mode = opts.loop_mode
+    true
+end prepare
+
+// Runs `image` as `opts` says, the program's console being `out`, `err` and `input` (`ttys` saying
+// which of fds 0–2 are terminals, bit `fd`), the emulator's own complaints, the trace and the
+// counters going to `err`. Answers the program's exit status (the low byte of its status; in bare
+// mode r1's low byte when it halts), or `STATUS_USAGE`, `STATUS_FAULT` or `STATUS_ABORTED`.
+run_image(image: []const u8, opts: Options, out: *Writer, err: *Writer, input: *Reader, ttys: u8 = 0) -> int
+    var m = machine(out, err, input)
+
+    m.ttys = ttys
+
+    if !prepare(&m, image, opts, err) then return STATUS_USAGE
+
+    val code = run_machine(&m, opts, err)
+
+    if opts.stats then err.write(stats_text(m.stats).bytes)
+
+    code
+
+// The run loop of `run_image`.
+private run_machine(m: *Machine, opts: Options, err: *Writer) -> int
+    var n: u64 = 0
+
+    loop
+        if opts.max_steps > 0 && n >= opts.max_steps
+            err.write(f"k48emu: step limit ${opts.max_steps} reached at PC 0x${m.pc}%08X\n".bytes)
+            return STATUS_FAULT
+
+        val issued = m.stats.instructions()
+        val e = m.step()
+
+        if opts.trace && m.stats.instructions() != issued then err.write(s"${trace_line(m)}\n".bytes)
+
+        e match
+            Exited(status) -> return int(status & 0xFF)
+            Aborted(at) ->
+                err.write(f"k48emu: the program aborted (SYSCALL at 0x${at}%08X)\n".bytes)
+                return STATUS_ABORTED
+            Halted -> return int(m.get(1) & 0xFF)
+            Faulted(c, at, addr) ->
+                val where = if c >= EXC_TLB_MISS && c <= EXC_BUS_ERROR then f", address 0x${addr}%08X" else ""
+
+                err.write(f"k48emu: ${exception_name(c)} at 0x${at}%08X${where}\n".bytes)
+                return STATUS_FAULT
+            UnknownCall(k, at) ->
+                err.write(f"k48emu: SYSCALL at 0x${at}%08X names call ${k}, which is not a system call\n".bytes)
+                return STATUS_FAULT
+            _ -> n += 1
+end run_machine
+
+// The whole command line: `args` with the program name first. Answers the process's exit status.
+run_cli(args: []string, out: *Writer, err: *Writer, input: *Reader, ttys: u8 = 0) -> int
+    val opts = parse_args(args) match
+        Ok(o) -> o
+        Err(msg) ->
+            err.write(s"k48emu: $msg\n$USAGE\n".bytes)
+            return STATUS_USAGE
+
+    read_bytes(opts.file) match
+        Ok(image) -> run_image(image, opts, out, err, input, ttys)
+        Err(e) ->
+            err.write(s"k48emu: cannot read ${opts.file}: $e\n".bytes)
+            STATUS_USAGE

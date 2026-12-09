@@ -1,0 +1,701 @@
+module sh.sysl.isa79.emu
+@tests
+
+// The supervisor's machine (`docs/isa.md` § System registers, § Exceptions, § Instruction queue):
+// every exception code and what entry writes, the priority order, the three-level STATUS stack,
+// the system registers' bit layouts and read-only rules, the TLB, protection, interrupts with the
+// mask, IE, NMI and WAIT, trace, and the queue's discard and loop rules.
+
+import isa.sh.sysl.isa79.isa.{Inst, Form, Reg, SysReg, LoadWidth, StoreWidth, ImmOp, AluOp, PairOp, Cond, encode}
+
+// A user program's address: page 0x2000 maps to physical `CODE`.
+val UPC: u32 = 0x2000
+
+// Puts `va`'s page at physical `pa` in TLB slot `slot` for address space `asid`, with `bits`.
+map(m: *Machine, slot: usize, va: u32, pa: u32, asid: u32, bits: u32)
+    m.tlb_hi[slot] = va & ~u32(0xFFF) | asid
+    m.tlb_lo[slot] = pa & LO_PFN | bits
+
+// User mode at `UPC`, its code page mapped valid, writable and global in slot 30.
+to_user(m: *Machine)
+    map(m, 30, UPC, CODE, 0, LO_V | LO_W | LO_G)
+    m.status &= ~ST_S
+    m.pc = UPC
+
+// The raw halfwords of a 32-bit word.
+raw(c: *Code, w: u32)
+    c.h.push(u16.wrap(w))
+    c.h.push(u16.wrap(w >> 16))
+
+// A bare machine running `i` once at `AT`.
+private one(t: *Bench, i: Inst)
+    var c = code()
+
+    c.long(i)
+    bare(t, c)
+
+// A user machine running `i` once at `UPC`.
+private one_user(t: *Bench, i: Inst)
+    one(t, i)
+    to_user(&t.m)
+
+@test
+entry_pushes_status_writes_cause_and_goes_to_the_vector()
+    var t = blank()
+    var c = code()
+
+    // 0x0000 is illegal.
+    c.h.push(0)
+    bare(&t, c)
+    t.m.status = u32(3) << MASK_SHIFT | 0x11 << 14 | 0x22 << 7 | ST_S | ST_IE | ST_T | ST_N | ST_C
+    assert_eq(t.m.step(), Excepted(EXC_ILLEGAL))
+    assert_eq(t.m.epc, AT)
+    assert_eq(t.m.cause, EXC_ILLEGAL)
+    assert_eq(t.m.pc, GENERAL_VECTOR)
+    assert_eq(t.m.q_len, 0)
+    // old ← previous, previous ← current, current S = 1, IE = 0, T = 0, flags kept; mask kept.
+    assert_eq(t.m.status, u32(3) << MASK_SHIFT | 0x22 << 14 | (ST_S | ST_IE | ST_T | ST_N | ST_C) << 7 | ST_S | ST_N | ST_C)
+
+@test
+syscall_break_and_coprocessor_name_themselves()
+    var t = blank()
+
+    for k in 0..<3
+        val i = if k == 0 then Inst.Syscall elif k == 1 then Inst.Break else Inst.Cop(0x12345)
+        val want = if k == 0 then EXC_SYSCALL elif k == 1 then EXC_BREAKPOINT else EXC_COPROCESSOR
+
+        one_user(&t, i)
+        assert_eq(t.m.step(), Excepted(want))
+        assert_eq(t.m.epc, UPC)
+        assert_eq(t.m.cause, want)
+        assert(t.m.supervisor())
+
+@test
+divide_by_zero_is_raised_by_the_divide()
+    var t = blank()
+
+    one(&t, Op(AluOp.Divu, Reg.R3, Reg.R1, Reg.R2))
+    t.m.r[1] = 9
+    t.m.r[3] = 4
+    assert_eq(t.m.step(), Excepted(EXC_DIVIDE))
+    assert_eq(t.m.r[3], 4)
+    assert_eq(t.m.epc, AT)
+
+@test
+every_privileged_instruction_traps_in_user_mode()
+    var t = blank()
+    val ops: [8]Inst = [Inst.Eret, Wait, Mfsr(Reg.R1, SysReg.Status), Mtsr(SysReg.Status, Reg.R1), Xsr(Reg.R1, SysReg.Scratch),
+        Tlbp, Tlbwi, Tlbwr]
+
+    for i in ops
+        one_user(&t, i)
+        t.m.r[1] = 0x77
+        assert_eq(t.m.step(), Excepted(EXC_PRIVILEGED))
+        assert_eq(t.m.epc, UPC)
+        assert_eq(t.m.r[1], 0x77)
+
+    // SWAP, CAS and UNLK are not privileged; SYSCALL and BREAK raise their own codes.
+    one_user(&t, Swap(Reg.R1, Reg.R0))
+    assert_eq(t.m.step(), Ran)
+
+@test
+an_unassigned_system_register_is_illegal()
+    var t = blank()
+
+    for sr in 10..<16
+        var c = code()
+
+        // MFSR r1, sr: major 27, function 4, rt = sr.
+        raw(&c, 3 | 27 << 2 | 1 << 7 | u32(sr) << 15 | 4 << 19)
+        bare(&t, c)
+        assert_eq(t.m.step(), Excepted(EXC_ILLEGAL))
+
+@test
+an_illegal_encoding_in_user_mode_is_illegal_not_privileged()
+    var t = blank()
+    var c = code()
+
+    // ERET with a nonzero rd field.
+    raw(&c, encode(Inst.Eret) | 1 << 7)
+    bare(&t, c)
+    to_user(&t.m)
+    assert_eq(t.m.step(), Excepted(EXC_ILLEGAL))
+
+@test
+a_user_tlb_miss_goes_to_the_refill_vector_and_fills_entryhi()
+    var t = blank()
+
+    one_user(&t, Store(StoreWidth.Sw, Reg.R1, Reg.R2, 4))
+    t.m.entryhi = 0x5
+    t.m.r[2] = 0x0012_3000
+    assert_eq(t.m.step(), Excepted(EXC_TLB_MISS))
+    assert_eq(t.m.pc, REFILL_VECTOR)
+    assert_eq(t.m.badvaddr, 0x0012_3004)
+    assert_eq(t.m.entryhi, 0x0012_3005)
+    // W: the faulting access was a write.
+    assert_eq(t.m.cause, EXC_TLB_MISS | 0x100)
+    assert_eq(t.m.epc, UPC)
+
+@test
+a_supervisor_tlb_miss_goes_to_the_general_vector()
+    var t = blank()
+
+    one(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    t.m.r[2] = 0x0040_0000
+    assert_eq(t.m.step(), Excepted(EXC_TLB_MISS))
+    assert_eq(t.m.pc, GENERAL_VECTOR)
+    assert_eq(t.m.cause, EXC_TLB_MISS)
+
+@test
+an_invalid_entry_and_a_read_only_entry_fault_in_that_order()
+    var t = blank()
+
+    one_user(&t, Store(StoreWidth.Sw, Reg.R1, Reg.R2, 0))
+    // Neither valid nor writable: invalid wins.
+    map(&t.m, 3, 0x0005_0000, 0x5_0000, 0, 0)
+    t.m.r[2] = 0x0005_0010
+    assert_eq(t.m.step(), Excepted(EXC_TLB_INVALID))
+    assert_eq(t.m.cause, EXC_TLB_INVALID | 0x100)
+    assert_eq(t.m.entryhi & ~u32(0xFFF), 0x0005_0000)
+    // Valid, not writable: a store is modified; a load is fine.
+    one_user(&t, Store(StoreWidth.Sw, Reg.R1, Reg.R2, 0))
+    map(&t.m, 3, 0x0005_0000, 0x5_0000, 0, LO_V)
+    t.m.r[2] = 0x0005_0010
+    assert_eq(t.m.step(), Excepted(EXC_TLB_MODIFIED))
+    assert_eq(t.m.badvaddr, 0x0005_0010)
+    one_user(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    map(&t.m, 3, 0x0005_0000, 0x5_0000, 0, LO_V)
+    t.m.write32(0x5_0010, 0xBEEF)
+    t.m.r[2] = 0x0005_0010
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.r[1], 0xBEEF)
+end an_invalid_entry_and_a_read_only_entry_fault_in_that_order
+
+@test
+swap_and_cas_on_a_read_only_page_are_modified_even_when_cas_would_not_store()
+    var t = blank()
+
+    for k in 0..<2
+        val i = if k == 0 then Inst.Swap(Reg.R1, Reg.R2) else Inst.Cas(Reg.R1, Reg.R3, Reg.R2)
+
+        one_user(&t, i)
+        map(&t.m, 3, 0x0005_0000, 0x5_0000, 0, LO_V)
+        t.m.write32(0x5_0000, 1)
+        // CAS compares 2 with 1: it would not store, and still faults.
+        t.m.r[1] = 2
+        t.m.r[2] = 0x0005_0000
+        assert_eq(t.m.step(), Excepted(EXC_TLB_MODIFIED))
+        assert_eq(t.m.cause, EXC_TLB_MODIFIED | 0x100)
+        assert_eq(t.m.r[1], 2)
+
+@test
+translation_puts_the_page_at_its_frame()
+    var t = blank()
+
+    one_user(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    map(&t.m, 7, 0x0712_3000, 0x45_6000, 0, LO_V)
+    t.m.write32(0x45_6ABC, 0x600D)
+    t.m.r[2] = 0x0712_3ABC
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.r[1], 0x600D)
+
+@test
+asids_separate_address_spaces_and_g_shares_a_page()
+    var t = blank()
+
+    one_user(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    // The code page is ASID 0's; make it global so the program still runs in ASID 6.
+    t.m.tlb_lo[30] |= LO_G
+    map(&t.m, 4, 0x0010_0000, 0x10_0000, 5, LO_V)
+    t.m.entryhi = 6
+    t.m.r[2] = 0x0010_0000
+    assert_eq(t.m.step(), Excepted(EXC_TLB_MISS))
+    one_user(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    t.m.tlb_lo[30] |= LO_G
+    map(&t.m, 4, 0x0010_0000, 0x10_0000, 5, LO_V | LO_G)
+    t.m.entryhi = 6
+    t.m.r[2] = 0x0010_0000
+    assert_eq(t.m.step(), Ran)
+    one_user(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    t.m.tlb_lo[30] |= LO_G
+    map(&t.m, 4, 0x0010_0000, 0x10_0000, 5, LO_V)
+    t.m.entryhi = 5
+    t.m.r[2] = 0x0010_0000
+    assert_eq(t.m.step(), Ran)
+end asids_separate_address_spaces_and_g_shares_a_page
+
+@test
+user_access_to_the_window_is_protection()
+    var t = blank()
+
+    one_user(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    t.m.r[2] = WINDOW
+    assert_eq(t.m.step(), Excepted(EXC_PROTECTION))
+    assert_eq(t.m.badvaddr, WINDOW)
+    assert_eq(t.m.cause, EXC_PROTECTION)
+
+@test
+supervisor_access_above_the_window_is_protection()
+    var t = blank()
+
+    one(&t, Store(StoreWidth.Sb, Reg.R1, Reg.R2, 0))
+    t.m.r[2] = 0xFFFF_FFFF
+    assert_eq(t.m.step(), Excepted(EXC_PROTECTION))
+    assert_eq(t.m.badvaddr, 0xFFFF_FFFF)
+    assert_eq(t.m.cause, EXC_PROTECTION | 0x100)
+
+@test
+misaligned_is_checked_before_protection()
+    var t = blank()
+
+    one_user(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    t.m.r[2] = WINDOW + 2
+    assert_eq(t.m.step(), Excepted(EXC_MISALIGNED))
+
+@test
+the_bus_error_pin_faults_data_and_fetch()
+    var t = blank()
+
+    one(&t, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    t.m.berr_lo = 0x9000
+    t.m.berr_hi = 0xA000
+    t.m.r[2] = WINDOW + 0x9004
+    assert_eq(t.m.step(), Excepted(EXC_BUS_ERROR))
+    assert_eq(t.m.badvaddr, WINDOW + 0x9004)
+    assert_eq(t.m.cause, EXC_BUS_ERROR)
+    one(&t, Jalr(Reg.R0, Reg.R2, 0))
+    t.m.berr_lo = 0x9000
+    t.m.berr_hi = 0xA000
+    t.m.r[2] = WINDOW + 0x9000
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Excepted(EXC_BUS_ERROR))
+    assert_eq(t.m.cause, EXC_BUS_ERROR | 0x200)
+    assert_eq(t.m.epc, WINDOW + 0x9000)
+
+@test
+a_fetch_fault_beats_decoding_and_sets_f()
+    var t = blank()
+
+    // User mode at an unmapped page whose bytes are 0x0000 (illegal): the miss wins.
+    one_user(&t, Inst.Syscall)
+    t.m.pc = 0x0030_0000
+    assert_eq(t.m.step(), Excepted(EXC_TLB_MISS))
+    assert_eq(t.m.cause, EXC_TLB_MISS | 0x200)
+    assert_eq(t.m.epc, 0x0030_0000)
+    assert_eq(t.m.badvaddr, 0x0030_0000)
+    assert_eq(t.m.pc, REFILL_VECTOR)
+    // A user fetch from the window is protection.
+    one_user(&t, Inst.Syscall)
+    t.m.pc = WINDOW + CODE
+    assert_eq(t.m.step(), Excepted(EXC_PROTECTION))
+    assert_eq(t.m.cause, EXC_PROTECTION | 0x200)
+
+@test
+a_32_bit_instruction_across_a_page_faults_on_its_second_halfword()
+    var t = blank()
+    var c = code()
+
+    // At the last halfword of the code page; the next page is unmapped.
+    for _ in 0..<0x7FF do c.form(RegReg(PairOp.Mv, Reg.R0, Reg.R0))
+
+    c.long(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, 1))
+    bare(&t, c)
+    to_user(&t.m)
+    t.m.pc = UPC + 0xFFE
+    assert_eq(t.m.step(), Excepted(EXC_TLB_MISS))
+    assert_eq(t.m.epc, UPC + 0xFFE)
+    assert_eq(t.m.badvaddr, UPC + 0x1000)
+    assert_eq(t.m.r[1], 0)
+
+@test
+a_16_bit_instruction_at_the_end_of_a_page_never_faults_on_what_follows()
+    var t = blank()
+    var c = code()
+
+    for _ in 0..<0x7FF do c.form(RegReg(PairOp.Mv, Reg.R0, Reg.R0))
+
+    c.form(JShort(-0x7FF))
+    bare(&t, c)
+    to_user(&t.m)
+    t.m.pc = UPC + 0xFFE
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.pc, UPC + 0xFFE - 0xFFE)
+
+@test
+an_interrupt_beats_a_fetch_fault()
+    var t = blank()
+
+    one_user(&t, Inst.Syscall)
+    t.m.pc = 0x0030_0000
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | ST_IE
+    t.m.set_irq(4, true)
+    assert_eq(t.m.step(), Interrupted)
+    assert_eq(t.m.epc, 0x0030_0000)
+    assert_eq(t.m.cause, EXC_INTERRUPT | 4 << 5)
+
+@test
+the_status_stack_keeps_three_levels()
+    var t = blank()
+
+    bare(&t, code())
+
+    val a = ST_S | ST_IE | ST_C
+    val p = ST_Z
+    val o = ST_N
+
+    t.m.status = o << 14 | p << 7 | a
+    t.m.enter(EXC_BREAKPOINT, AT, fault(EXC_BREAKPOINT), 0)
+
+    val a1 = ST_S | ST_C
+
+    assert_eq(t.m.status, p << 14 | a << 7 | a1)
+    set_flags(&t.m, ST_V)
+    t.m.enter(EXC_TLB_MISS, AT, mem_fault(EXC_TLB_MISS, 0x1000, false, false), 0)
+
+    val a2 = ST_S | ST_V
+
+    assert_eq(t.m.status, a << 14 | a2 << 7 | a2)
+    // ERET: current ← previous, previous ← old, old unchanged.
+    t.m.epc = AT
+    ex(&t.m, Inst.Eret)
+    assert_eq(t.m.status, a << 14 | a << 7 | a2)
+    ex(&t.m, Inst.Eret)
+    assert_eq(t.m.status, a << 14 | a << 7 | a)
+    assert_eq(t.m.pc, AT)
+end the_status_stack_keeps_three_levels
+
+@test
+eret_resumes_at_epc_and_discards_the_queue()
+    var t = blank()
+
+    one(&t, Inst.Eret)
+    t.m.epc = UPC
+    map(&t.m, 30, UPC, CODE, 0, LO_V)
+    // Return to user mode, the flags of the previous level.
+    t.m.status = t.m.status & ~(LEVEL << 7) | ST_IE << 7 | ST_N << 7
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.pc, UPC)
+    assert(!t.m.supervisor())
+    assert_eq(flags(&t.m), ST_N)
+    assert_eq(t.m.q_len, 0)
+
+@test
+eret_to_an_address_the_mode_cannot_reach_faults_on_the_fetch()
+    var t = blank()
+
+    one(&t, Inst.Eret)
+    t.m.epc = WINDOW + 0x3000
+    t.m.status = t.m.status & ~(LEVEL << 7)
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Excepted(EXC_PROTECTION))
+    assert_eq(t.m.epc, WINDOW + 0x3000)
+    assert_eq(t.m.cause, EXC_PROTECTION | 0x200)
+
+@test
+system_registers_read_back_with_their_layouts()
+    var t = blank()
+
+    bare(&t, code())
+
+    val writes: [10]u32 = [0xFFFF_FFFF, 0x1235, 0x1, 0x2, 0xABCD, 0xFFFF_FFFF, 0x00AB_C007, 0xFFFF_FFFF, 0x3, 0x4]
+
+    t.m.cause = 0x11
+    t.m.badvaddr = 0x22
+    t.m.random = 17
+
+    for sr in 0..<10
+        t.m.r[1] = writes[sr]
+        t.m.write_sr(u32(sr), writes[sr])
+
+    // STATUS bits 31:24 read 0; EPC bit 0 reads 0; CAUSE, BADVADDR, RANDOM, SID keep their values;
+    // ENTRYHI bits 11:6 read 0; INDEX keeps P and the slot.
+    val want: [10]u32 = [0x00FF_FFFF, 0x1234, 0x11, 0x22, 0xABCD, 0xFFFF_F03F, 0x00AB_C007, 0x8000_001F, 17, 0x4801]
+
+    for sr in 0..<10 do assert_eq(t.m.read_sr(u32(sr)), want[sr])
+
+@test
+mfsr_mtsr_and_xsr_move_system_registers()
+    var t = blank()
+    var c = code()
+
+    c.long(Mtsr(SysReg.Scratch, Reg.R1))
+    c.long(Xsr(Reg.R15, SysReg.Scratch))
+    c.long(Mfsr(Reg.R2, SysReg.Sid))
+    c.long(Mtsr(SysReg.Sid, Reg.R1))
+    c.long(Mfsr(Reg.R3, SysReg.Sid))
+    bare(&t, c)
+    t.m.r[1] = 0x8000_7000
+    t.m.r[15] = 0x1000
+    steps(&t.m, 5)
+    assert_eq(t.m.r[15], 0x8000_7000)
+    assert_eq(t.m.scratch, 0x1000)
+    assert_eq(t.m.r[2], 0x4801)
+    assert_eq(t.m.r[3], 0x4801)
+
+@test
+mtsr_and_xsr_discard_the_queue()
+    var t = blank()
+
+    for k in 0..<2
+        val i = if k == 0 then Inst.Mtsr(SysReg.Scratch, Reg.R1) else Inst.Xsr(Reg.R1, SysReg.Scratch)
+        var c = code()
+
+        c.form(RegReg(PairOp.Mv, Reg.R0, Reg.R0))
+        c.long(i)
+        bare(&t, c)
+        steps(&t.m, 1)
+        assert_eq(t.m.q_len, 1)
+        steps(&t.m, 1)
+        assert_eq(t.m.q_len, 0)
+        assert_eq(t.m.pc, AT + 6)
+
+@test
+mtsr_status_changes_mode_from_the_next_instruction()
+    var t = blank()
+    var c = code()
+
+    c.long(Mtsr(SysReg.Status, Reg.R1))
+    c.long(Mfsr(Reg.R2, SysReg.Status))
+    bare(&t, c)
+    // User mode, but the code page is in the window: the next fetch faults.
+    t.m.r[1] = 0
+    steps(&t.m, 1)
+    assert(!t.m.supervisor())
+    assert_eq(t.m.step(), Excepted(EXC_PROTECTION))
+    assert_eq(t.m.epc, AT + 4)
+
+@test
+tlbwi_tlbwr_and_tlbp()
+    var t = blank()
+    var c = code()
+
+    c.long(Tlbwi)
+    c.long(Tlbp)
+    c.long(Tlbwr)
+    bare(&t, c)
+    t.m.entryhi = 0x0123_4000 | 9
+    t.m.entrylo = 0x00AB_C000 | LO_V | LO_W
+    t.m.index = 12
+    steps(&t.m, 1)
+    assert_eq(t.m.tlb_hi[12], 0x0123_4009)
+    assert_eq(t.m.tlb_lo[12], 0x00AB_C006)
+    t.m.index = 0
+    steps(&t.m, 1)
+    assert_eq(t.m.index, 12)
+    // RANDOM is 31 at reset and has counted down once per instruction: 29 now.
+    assert_eq(t.m.random, 29)
+    t.m.entryhi = 0x0055_5000
+    steps(&t.m, 1)
+    assert_eq(t.m.tlb_hi[29], 0x0055_5000)
+    assert_eq(t.m.random, 28)
+
+@test
+tlbp_misses_set_p_and_keep_the_slot()
+    var t = blank()
+
+    one(&t, Inst.Tlbp)
+    t.m.entryhi = 0x0077_7000
+    t.m.index = 5
+    steps(&t.m, 1)
+    assert_eq(t.m.index, INDEX_P | 5)
+
+@test
+a_tlb_write_refuses_nonzero_entrylo_reserved_bits()
+    var t = blank()
+
+    for bad in [u32(0x8), 0x800, 0x0100_0000, 0x8000_0000]
+        one(&t, Inst.Tlbwi)
+        t.m.entrylo = bad | LO_V
+        t.m.index = 3
+        assert_eq(t.m.step(), Excepted(EXC_ILLEGAL))
+        assert_eq(t.m.tlb_lo[3], 0)
+
+@test
+random_counts_down_and_wraps()
+    var t = blank()
+    var c = code()
+
+    for _ in 0..<40 do c.form(RegReg(PairOp.Mv, Reg.R0, Reg.R0))
+
+    bare(&t, c)
+    steps(&t.m, 31)
+    assert_eq(t.m.random, 0)
+    steps(&t.m, 1)
+    assert_eq(t.m.random, 31)
+    steps(&t.m, 2)
+    assert_eq(t.m.random, 29)
+
+// A machine in a loop of no-ops at `AT`, interrupts unmasked down to `mask`, IE `ie`.
+private idle(t: *Bench, mask: u32, ie: bool)
+    var c = code()
+
+    c.form(RegReg(PairOp.Mv, Reg.R0, Reg.R0))
+    c.form(BccShort(Cond.Bra, -1))
+    bare(t, c)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | mask << MASK_SHIFT | (if ie then ST_IE else 0)
+
+@test
+an_interrupt_above_the_mask_with_ie_is_taken_and_acknowledged()
+    var t = blank()
+
+    idle(&t, 2, true)
+    t.m.set_irq(3, true)
+    assert_eq(t.m.step(), Interrupted)
+    assert_eq(t.m.cause, EXC_INTERRUPT | 3 << 5)
+    assert_eq(t.m.epc, AT)
+    assert_eq(t.m.pc, GENERAL_VECTOR)
+    assert_eq(t.m.lines, 0)
+    assert(!t.m.flag(ST_IE))
+    assert_eq(t.m.stats.interrupts, 1)
+
+@test
+an_interrupt_at_or_below_the_mask_or_without_ie_waits()
+    var t = blank()
+
+    idle(&t, 3, true)
+    t.m.set_irq(3, true)
+    assert_eq(t.m.step(), Ran)
+    idle(&t, 2, false)
+    t.m.set_irq(3, true)
+    assert_eq(t.m.step(), Ran)
+    // The highest level pending is the one taken.
+    idle(&t, 0, true)
+    t.m.set_irq(2, true)
+    t.m.set_irq(5, true)
+    assert_eq(t.m.step(), Interrupted)
+    assert_eq(t.m.cause, EXC_INTERRUPT | 5 << 5)
+    assert_eq(t.m.lines, 1 << 2)
+
+@test
+level_7_is_an_edge_that_ignores_ie_and_the_mask()
+    var t = blank()
+
+    idle(&t, 7, false)
+    // A handler that idles too.
+    t.m.write16(0x80, u32(encode(Form.RegReg(PairOp.Mv, Reg.R0, Reg.R0))))
+    t.m.write16(0x82, u32(encode(Form.BccShort(Cond.Bra, -1))))
+    t.m.set_irq(7, true)
+    assert_eq(t.m.step(), Interrupted)
+    assert_eq(t.m.cause, EXC_INTERRUPT | 7 << 5)
+    // Held asserted (raised again without dropping): no new request.
+    t.m.lines |= 1 << 7
+    t.m.set_irq(7, true)
+    assert_eq(t.m.step(), Ran)
+    // Dropped and raised: a new one.
+    t.m.set_irq(7, false)
+    t.m.set_irq(7, true)
+    assert_eq(t.m.step(), Interrupted)
+
+@test
+wait_with_nothing_to_wake_it_halts()
+    var t = blank()
+
+    one(&t, Inst.Wait)
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Halted)
+
+@test
+wait_ends_at_a_scheduled_interrupt_and_takes_it_after_the_wait()
+    var t = blank()
+
+    one(&t, Inst.Wait)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | ST_IE
+    t.m.raise_at(5, 2)
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Waiting)
+    assert_eq(t.m.step(), Waiting)
+    assert_eq(t.m.step(), Waiting)
+    assert_eq(t.m.step(), Interrupted)
+    assert_eq(t.m.epc, AT + 4)
+    assert_eq(t.m.stats.waits, 3)
+
+@test
+wait_without_ie_continues_after_the_wait()
+    var t = blank()
+    var c = code()
+
+    c.long(Inst.Wait)
+    c.form(Li(Reg.R1, 9))
+    bare(&t, c)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT)
+    t.m.raise_at(3, 1)
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Waiting)
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.r[1], 9)
+
+@test
+a_masked_interrupt_does_not_end_wait()
+    var t = blank()
+
+    one(&t, Inst.Wait)
+    t.m.raise_at(2, 3)
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Halted)
+
+@test
+trace_follows_each_instruction_that_began_with_t()
+    var t = blank()
+    var c = code()
+
+    c.long(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, 5))
+    bare(&t, c)
+    t.m.status |= ST_T
+    assert_eq(t.m.step(), Excepted(EXC_TRACE))
+    assert_eq(t.m.r[1], 5)
+    assert_eq(t.m.epc, AT + 4)
+    assert_eq(t.m.cause, EXC_TRACE)
+    assert(!t.m.flag(ST_T))
+    assert_eq(t.m.status >> 7 & ST_T, ST_T)
+
+@test
+a_traced_branch_reports_its_target()
+    var t = blank()
+
+    one(&t, Jal(Reg.R0, 50))
+    t.m.status |= ST_T
+    assert_eq(t.m.step(), Excepted(EXC_TRACE))
+    assert_eq(t.m.epc, AT + 100)
+
+@test
+a_traced_instruction_that_faults_raises_its_fault_alone()
+    var t = blank()
+
+    one(&t, Inst.Break)
+    t.m.status |= ST_T
+    assert_eq(t.m.step(), Excepted(EXC_BREAKPOINT))
+    assert_eq(t.m.stats.exceptions, 1)
+
+@test
+trace_entry_holds_off_a_pending_interrupt()
+    var t = blank()
+
+    idle(&t, 0, true)
+    t.m.status |= ST_T
+    assert_eq(t.m.step(), Excepted(EXC_TRACE))
+    t.m.set_irq(1, true)
+    // The trace handler runs with IE clear.
+    t.m.write16(0x80, encode(Form.RegReg(PairOp.Mv, Reg.R0, Reg.R0)))
+    assert_eq(t.m.step(), Ran)
+
+@test
+a_store_into_a_running_loop_is_unseen_until_the_queue_is_discarded()
+    var t = blank()
+
+    for looping in [true, false]
+        var c = code()
+
+        c.form(Li(Reg.R1, 3))
+        val top = c.pos()
+        c.form(AddiShort(Reg.R2, 1))
+        c.long(Store(StoreWidth.Sh, Reg.R5, Reg.R6, 0))
+        c.form(DbnzBack(Reg.R1, u6(c.pos() - top - 1)))
+        c.form(BccShort(Cond.Bra, 0))
+        bare(&t, c)
+        t.m.loop_mode = looping
+        t.m.r[5] = u32(encode(Form.AddiShort(Reg.R2, 2)))
+        t.m.r[6] = AT + 2
+        steps(&t.m, 1 + 3 * 3)
+        // In loop mode the old ADDI replays; without it the new one is fetched.
+        assert_eq(t.m.r[2], if looping then 3 else 5)
+        assert_eq(t.m.r[1], 0)

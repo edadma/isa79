@@ -15,5 +15,12 @@
 //   (`docs/asm-syntax.md`) to a `.k48o`, building each instruction as an `isa` value, encoding it
 //   with `isa.encode` in its 16-bit form wherever `isa.compress` has one, and relaxing branches to a
 //   fixed point. Its command is `bin/k48as.sysl`: `k48as in.s [-o out.k48o]`.
+// - **`emu/`**, the library `emu` (module `sh.sysl.isa79.emu`): the machine — registers, system
+//   registers, the TLB, 16 MB of memory, the instruction queue and its loop mode, interrupts —
+//   executing `isa`'s instructions with precise exceptions, and counting bus cycles, replayed
+//   halfwords and estimated clocks (`docs/timing.md`). Hosted, it serves the ABI's system calls and
+//   user TLB misses itself (`docs/abi.md`). Its command is `bin/k48emu.sysl`: `k48emu prog.bin
+//   [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats] [--no-loop]
+//   [--max-steps N]`.
 
-workspace = ["isa", "obj", "asm"]
+workspace = ["isa", "obj", "asm", "emu"]

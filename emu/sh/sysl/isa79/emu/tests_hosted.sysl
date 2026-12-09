@@ -1,0 +1,428 @@
+module sh.sysl.isa79.emu
+@tests
+
+// Hosted mode (`docs/abi.md` § Hosted mode, § System calls, § The sandbox): the start state, every
+// system call and its errors, the identity refill and what it is not charged, the exceptions that
+// stop a hosted run, and the `k48emu` command line.
+
+import isa.sh.sysl.isa79.isa.{Inst, Form, Reg, LoadWidth, StoreWidth, ImmOp, SysReg, encode}
+import sysl.buf.{Buf, buf}
+import sysl.fs.{make_temp_dir, read_text, write_text, exists}
+import sysl.io.{bytes_reader, bytes_writer}
+import sysl.text.from_utf8_lossy
+
+// A program buffer, in hosted memory.
+val BUF: u32 = 0x8000
+
+private neg(e: u32) -> u32 = 0 -% e
+
+// One SYSCALL at `HOSTED_CODE` with r1–r4 given; it must just run. Answers r1.
+private call(t: *Bench, n: u32, a: u32, b: u32, c: u32) -> u32
+    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall))
+    t.m.pc = HOSTED_CODE
+    t.m.r[1] = n
+    t.m.r[2] = a
+    t.m.r[3] = b
+    t.m.r[4] = c
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.pc, HOSTED_CODE + 4)
+    t.m.r[1]
+
+private encode_word(i: Inst) -> u32 = encode(i)
+
+// A hosted bench reading `input`.
+private bench(t: *Bench, input: []const u8) = hosted(t, code(), input)
+
+// Writes `s` and a NUL at `at`.
+private put_str(m: *Machine, at: u32, s: string)
+    for i in 0..<s.bytes.len do m.write8(at + u32(i), u32(s.bytes[i]))
+
+    m.write8(at + u32(s.bytes.len), 0)
+
+// A hosted bench whose root is a fresh directory; answers the directory's real path.
+private rooted(t: *Bench) -> string
+    bench(t, [])
+
+    val dir = make_temp_dir("k48emu-svc").unwrap()
+
+    t.m.set_root(dir).unwrap()
+    t.m.root.unwrap()
+
+@test
+hosted_start_is_user_mode_with_the_stack_at_the_top()
+    var t = blank()
+
+    bench(&t, [])
+    assert(!t.m.supervisor())
+    assert_eq(t.m.pc, HOSTED_CODE)
+    assert_eq(t.m.r[15], 0x0100_0000)
+    assert(t.m.hosted)
+
+@test
+write_goes_to_the_console_and_preserves_the_rest()
+    var t = blank()
+
+    bench(&t, [])
+    put_str(&t.m, BUF, "hi there")
+    t.m.r[9] = 0x99
+    set_flags(&t.m, ST_N | ST_C)
+    assert_eq(call(&t, CALL_WRITE, 1, BUF, 8), 8)
+    assert_eq(call(&t, CALL_WRITE, 2, BUF, 2), 2)
+    assert_eq(output(&t), "hi there")
+    assert_eq(errors(&t), "hi")
+    assert_eq(t.m.r[9], 0x99)
+    assert_eq(t.m.r[2], 2)
+    assert_eq(flags(&t.m), ST_N | ST_C)
+    assert_eq(t.m.stats.calls, 2)
+
+@test
+write_refuses_bad_descriptors_and_buffers()
+    var t = blank()
+
+    bench(&t, [])
+    assert_eq(call(&t, CALL_WRITE, 0, BUF, 1), neg(EBADF))
+    assert_eq(call(&t, CALL_WRITE, 5, BUF, 1), neg(EBADF))
+    assert_eq(call(&t, CALL_WRITE, 99, BUF, 1), neg(EBADF))
+    assert_eq(call(&t, CALL_WRITE, 1, 0x10, 1), neg(EFAULT))
+    assert_eq(call(&t, CALL_WRITE, 1, 0x00FF_FFFF, 2), neg(EFAULT))
+    assert_eq(call(&t, CALL_WRITE, 1, 0x10, 0), 0)
+    assert_eq(output(&t), "")
+
+@test
+read_takes_the_consoles_input()
+    var t = blank()
+
+    bench(&t, "abc".bytes)
+    assert_eq(call(&t, CALL_READ, 0, BUF, 10), 3)
+    assert_eq(t.m.read8(BUF + 2), 0x63)
+    assert_eq(call(&t, CALL_READ, 0, BUF, 10), 0)
+    assert_eq(call(&t, CALL_READ, 1, BUF, 10), neg(EBADF))
+
+@test
+exit_abort_and_an_unknown_call_end_the_run()
+    var t = blank()
+
+    bench(&t, [])
+    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall))
+    t.m.r[1] = CALL_EXIT
+    t.m.r[2] = 0x1_0203
+    assert_eq(t.m.step(), Exited(0x1_0203))
+    bench(&t, [])
+    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall))
+    t.m.r[1] = CALL_ABORT
+    assert_eq(t.m.step(), Aborted(HOSTED_CODE))
+    bench(&t, [])
+    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall))
+    t.m.r[1] = 12
+    assert_eq(t.m.step(), UnknownCall(12, HOSTED_CODE))
+    assert_eq(t.m.pc, HOSTED_CODE)
+
+@test
+files_open_write_seek_read_and_close_beneath_the_root()
+    var t = blank()
+    val root = rooted(&t)
+
+    put_str(&t.m, BUF, "f.txt")
+    put_str(&t.m, BUF + 0x100, "hello, file")
+
+    val fd = call(&t, CALL_OPEN, BUF, O_RDWR | O_CREAT, 0o644)
+
+    assert_eq(fd, 3)
+    assert_eq(call(&t, CALL_WRITE, fd, BUF + 0x100, 11), 11)
+    assert_eq(call(&t, CALL_LSEEK, fd, 0xFFFF_FFFC, SEEK_END), 7)
+    assert_eq(call(&t, CALL_READ, fd, BUF + 0x200, 100), 4)
+    assert_eq(t.m.read32(BUF + 0x200), 0x656C_6966)
+    assert_eq(call(&t, CALL_LSEEK, fd, 0, 7), neg(EINVAL))
+    assert_eq(call(&t, CALL_LSEEK, fd, 0xFFFF_FFFF, SEEK_SET), neg(EINVAL))
+    assert_eq(call(&t, CALL_ISATTY, fd, 0, 0), neg(ENOTTY))
+    assert_eq(call(&t, CALL_CLOSE, fd, 0, 0), 0)
+    assert_eq(call(&t, CALL_CLOSE, fd, 0, 0), neg(EBADF))
+    assert_eq(read_text(root + "/f.txt").unwrap(), "hello, file")
+
+@test
+open_refuses_without_a_root_and_outside_it()
+    var t = blank()
+
+    bench(&t, [])
+    put_str(&t.m, BUF, "f.txt")
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), neg(EACCES))
+
+    val root = rooted(&t)
+
+    write_text(root + "/there", "x").unwrap()
+    put_str(&t.m, BUF, "../x")
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), neg(EACCES))
+    put_str(&t.m, BUF, "/etc/passwd")
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), neg(EACCES))
+    put_str(&t.m, BUF, "missing")
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), neg(ENOENT))
+    put_str(&t.m, BUF, "there")
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY | 0x40, 0), neg(EINVAL))
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY | O_TRUNC, 0), neg(EINVAL))
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDWR | O_CREAT | O_EXCL, 0o600), neg(EEXIST))
+    assert_eq(call(&t, CALL_OPEN, 0x20, O_RDONLY, 0), neg(EFAULT))
+    put_str(&t.m, BUF, ".")
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), neg(EISDIR))
+
+    for i in 0..<128 do t.m.write8(BUF + u32(i), 0x61)
+
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), neg(ENAMETOOLONG))
+end open_refuses_without_a_root_and_outside_it
+
+@test
+at_most_eight_descriptors_are_open()
+    var t = blank()
+    val root = rooted(&t)
+
+    write_text(root + "/a", "x").unwrap()
+    put_str(&t.m, BUF, "a")
+
+    for k in 3..<8 do assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), u32(k))
+
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), neg(EMFILE))
+    assert_eq(call(&t, CALL_CLOSE, 0, 0, 0), 0)
+    assert_eq(call(&t, CALL_OPEN, BUF, O_RDONLY, 0), 0)
+
+@test
+unlink_and_rename_act_on_names()
+    var t = blank()
+    val root = rooted(&t)
+
+    write_text(root + "/a", "x").unwrap()
+    put_str(&t.m, BUF, "a")
+    put_str(&t.m, BUF + 0x100, "b")
+    assert_eq(call(&t, CALL_RENAME, BUF, BUF + 0x100, 0), 0)
+    assert(exists(root + "/b"))
+    assert_eq(call(&t, CALL_UNLINK, BUF + 0x100, 0, 0), 0)
+    assert(!exists(root + "/b"))
+    assert_eq(call(&t, CALL_UNLINK, BUF + 0x100, 0, 0), neg(ENOENT))
+    put_str(&t.m, BUF, ".")
+    assert_eq(call(&t, CALL_UNLINK, BUF, 0, 0), neg(EACCES))
+
+@test
+isatty_answers_for_the_console_as_the_host_says()
+    var t = blank()
+
+    bench(&t, [])
+    t.m.ttys = 2
+    assert_eq(call(&t, CALL_ISATTY, 1, 0, 0), 1)
+    assert_eq(call(&t, CALL_ISATTY, 0, 0, 0), neg(ENOTTY))
+    assert_eq(call(&t, CALL_ISATTY, 6, 0, 0), neg(EBADF))
+
+@test
+time_and_clock_write_eight_bytes()
+    var t = blank()
+
+    bench(&t, [])
+    assert_eq(call(&t, CALL_TIME, BUF, 0, 0), 0)
+    assert(t.m.read32(BUF) > 1_700_000_000)
+    assert_eq(t.m.read32(BUF + 4), 0)
+    assert_eq(call(&t, CALL_CLOCK, BUF, 0, 0), 0)
+    // Two SYSCALLs of two halfwords each, the second's fetch counted before it is served.
+    assert_eq(t.m.read32(BUF), 16)
+    assert_eq(t.m.stats.clocks, 16)
+    assert_eq(call(&t, CALL_CLOCK, 4, 0, 0), neg(EFAULT))
+
+@test
+a_user_tlb_miss_is_refilled_with_the_identity_mapping_and_not_charged()
+    var t = blank()
+    var c = code()
+
+    c.op(Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    c.op(Store(StoreWidth.Sw, Reg.R1, Reg.R2, 4))
+    hosted(&t, c, [])
+    t.m.write32(0x0012_3450, 0xABCD)
+    t.m.r[2] = 0x0012_3450
+    steps(&t.m, 2)
+    assert_eq(t.m.read32(0x0012_3454), 0xABCD)
+    // The code page and the data page, each once; the program's cycles alone.
+    assert_eq(t.m.stats.refills, 2)
+    assert_eq(t.m.stats.bus(), 2 + 4)
+    assert_eq(t.m.stats.exceptions, 0)
+    // The refill went where RANDOM pointed, as TLBWR would: 31 for the first, then 30.
+    assert_eq(t.m.tlb_hi[31], HOSTED_CODE)
+    assert_eq(t.m.tlb_lo[31], HOSTED_CODE | LO_V | LO_W)
+    assert_eq(t.m.tlb_hi[30], 0x0012_3000)
+
+@test
+page_zero_and_addresses_past_memory_stop_the_run()
+    var t = blank()
+
+    for addr in [u32(0), 0x0100_0000, 0x7FFF_FFF0]
+        var c = code()
+
+        c.op(Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+        hosted(&t, c, [])
+        t.m.r[2] = addr
+        assert_eq(t.m.step(), Faulted(EXC_TLB_MISS, HOSTED_CODE, addr))
+        assert_eq(t.m.pc, HOSTED_CODE)
+
+@test
+other_exceptions_stop_a_hosted_run()
+    var t = blank()
+    var c = code()
+
+    c.long(Mfsr(Reg.R1, SysReg.Status))
+    hosted(&t, c, [])
+    assert_eq(t.m.step(), Faulted(EXC_PRIVILEGED, HOSTED_CODE, 0))
+    c = code()
+    c.op(Load(LoadWidth.Lw, Reg.R1, Reg.R2, 0))
+    hosted(&t, c, [])
+    t.m.r[2] = 0x8000_0000
+    assert_eq(t.m.step(), Faulted(EXC_PROTECTION, HOSTED_CODE, 0x8000_0000))
+
+// ---- the command line ----
+
+// The bytes of `c`, little-endian.
+private image(c: Code) -> Buf[u8]
+    var b: Buf[u8] = buf()
+
+    for h in c.h.view()
+        b.push(u8.wrap(h))
+        b.push(u8.wrap(h >> 8))
+
+    b
+
+// "hello\n" on stdout, then exit 7.
+private hello() -> Buf[u8]
+    var c = code()
+
+    c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, i17(CALL_WRITE)))
+    c.op(AluImm(ImmOp.Addi, Reg.R2, Reg.R0, 1))
+    c.op(AluImm(ImmOp.Addi, Reg.R3, Reg.R0, i17(HOSTED_CODE + 32)))
+    c.op(AluImm(ImmOp.Addi, Reg.R4, Reg.R0, 6))
+    c.long(Inst.Syscall)
+    c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, i17(CALL_EXIT)))
+    c.op(AluImm(ImmOp.Addi, Reg.R2, Reg.R0, 7))
+    c.long(Inst.Syscall)
+
+    while c.pos() < 16 do c.h.push(0)
+
+    c.h.push(0x6568)
+    c.h.push(0x6C6C)
+    c.h.push(0x0A6F)
+    image(c)
+
+private struct Outcome
+    status: int
+    out: string
+    err: string
+
+private run(img: []const u8, args: []string) -> Outcome
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    val opts = parse_args(args).unwrap()
+    val status = run_image(img, opts, &out, &err, &input)
+
+    Outcome(status, from_utf8_lossy(out.view()), from_utf8_lossy(err.view()))
+
+@test
+k48emu_runs_a_hosted_image_and_exits_with_its_status()
+    val o = run(hello().view(), ["k48emu", "hello.bin"])
+
+    assert_eq(o.status, 7)
+    assert_eq(o.out, "hello\n")
+    assert_eq(o.err, "")
+
+@test
+stats_print_the_counters()
+    val o = run(hello().view(), ["k48emu", "hello.bin", "--stats"])
+
+    assert(o.err.contains("instructions  8 (16-bit 5, 32-bit 3)"))
+    assert(o.err.contains("bus cycles    11 (fetch 11, data 0)"))
+    assert(o.err.contains("hosted        2 system calls, 1 TLB refills"))
+
+@test
+trace_prints_each_instruction()
+    val o = run(hello().view(), ["k48emu", "hello.bin", "--trace"])
+
+    assert(o.err.starts_with("00001000  LI r1, 3\n00001002  LI r2, 1\n"))
+    assert(o.err.contains("0000100A  SYSCALL\n"))
+    assert_eq(o.out, "hello\n")
+
+@test
+bare_runs_from_reset_and_a_halt_exits_with_r1()
+    var c = code()
+
+    c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, 42))
+    c.long(Inst.Wait)
+
+    val o = run(image(c).view(), ["k48emu", "--bare", "k.bin"])
+
+    assert_eq(o.status, 42)
+
+@test
+irq_wakes_a_bare_wait()
+    var c = code()
+
+    // Mask 0, IE on, then WAIT; the interrupt goes to 0x80, where r1 becomes 5 and the machine
+    // halts.
+    c.op(AluImm(ImmOp.Addi, Reg.R2, Reg.R0, 0x60))
+    c.long(Mtsr(SysReg.Status, Reg.R2))
+    c.long(Inst.Wait)
+
+    while c.pos() < 0x40 do c.h.push(0)
+
+    c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, 5))
+    c.long(Inst.Wait)
+
+    val o = run(image(c).view(), ["k48emu", "--bare", "--irq", "3@10", "k.bin", "--stats"])
+
+    assert_eq(o.status, 5)
+    assert(o.err.contains("(1 interrupts)"))
+
+@test
+a_hosted_fault_is_reported()
+    var c = code()
+
+    c.op(Load(LoadWidth.Lw, Reg.R1, Reg.R0, -0x1000))
+
+    val o = run(image(c).view(), ["k48emu", "f.bin"])
+
+    assert_eq(o.status, STATUS_FAULT)
+    assert_eq(o.err, "k48emu: TLB miss at 0x00001000, address 0x00000000\n")
+
+@test
+the_step_limit_stops_a_run()
+    var c = code()
+
+    c.form(JShort(0))
+
+    val o = run(image(c).view(), ["k48emu", "--max-steps", "5", "f.bin"])
+
+    assert_eq(o.status, STATUS_FAULT)
+    assert(o.err.contains("step limit 5"))
+
+@test
+parse_args_reads_every_option_and_refuses_bad_ones()
+    val o = parse_args(["k48emu", "p.bin", "--base", "0x2000", "--root", "/tmp", "--trace", "--stats", "--no-loop",
+        "--max-steps", "9"]).unwrap()
+
+    assert_eq(o.base, Some(0x2000))
+    assert_eq(o.root, Some("/tmp"))
+    assert(o.trace && o.stats && !o.loop_mode && !o.bare)
+    assert_eq(o.max_steps, 9)
+    assert(parse_args(["k48emu"]) is Err(_))
+    assert(parse_args(["k48emu", "a", "b"]) is Err(_))
+    assert(parse_args(["k48emu", "a", "--base", "3"]) is Err(_))
+    assert(parse_args(["k48emu", "a", "--base", "0x01000000"]) is Err(_))
+    assert(parse_args(["k48emu", "a", "--irq", "3@5"]) is Err(_))
+    assert(parse_args(["k48emu", "a", "--bare", "--irq", "8@5"]) is Err(_))
+    assert(parse_args(["k48emu", "a", "--bare", "--irq", "3"]) is Err(_))
+    assert(parse_args(["k48emu", "a", "--bogus"]) is Err(_))
+
+    val b = parse_args(["k48emu", "a", "--bare", "--irq", "7@12", "--irq", "2@3"]).unwrap()
+
+    assert_eq(b.irqs.len(), 2)
+    assert_eq(b.irqs[0], Irq(12, 7))
+end parse_args_reads_every_option_and_refuses_bad_ones
+
+@test
+a_hosted_base_below_page_one_is_refused()
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    val opts = parse_args(["k48emu", "p.bin", "--base", "0x10"]).unwrap()
+
+    assert_eq(run_image(hello().view(), opts, &out, &err, &input), STATUS_USAGE)
