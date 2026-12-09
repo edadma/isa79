@@ -89,7 +89,7 @@ and ADDPC pages of `section8.texish` for working calls.
 
 - A document macro call may put its arguments on separate lines, each line break followed by `{`.
   A bare word after a line break is text, not an argument.
-- `&`, `#`, `$`, `%` and `\` are special in text: write `\&`, `\#`, `\$`, `\%`, and `\textbackslash{}`
+- `&`, `#`, `$`, `%` and `\` are special in text: write `\&`, `\#`, `\$`, `\%`, and `\\`
   where a backslash is wanted. A `//` starts a comment.
 - A control-sequence name is letters only: `\fmtaddlong`, never `\fmt_add_long` or `\ex2`.
 - A command does not swallow the space after it. Write `\larrow{} Source`, and close a symbol command
