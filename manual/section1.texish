@@ -6,7 +6,193 @@
 
 \opener{1}{Introduction}
 
-// To be written.
-\vfill\eject
+\para{1.1}{General Description}
+The 48K is a 32-bit microprocessor for systems programmed in C and run under a multiuser operating
+system. Its programmer's model is a set of sixteen 32-bit general registers, a 32-bit program counter
+and a 32-bit status register. Its virtual address is 32 bits wide; its external bus carries a 16-bit
+data path and a 24-bit physical address, which reaches 16 megabytes of memory. A 64-pin package holds
+the whole of the processor, including the memory management unit.
 
+Memory management is on the chip. A 32-entry translation lookaside buffer maps 4-kilobyte pages of
+virtual memory to the physical memory, tags each entry with a 6-bit address space identifier, and
+checks every access against a validity bit and a write-permission bit. Software refills the buffer from
+an exception handler; no page table is fixed in the hardware, and the processor needs no separate
+memory management device. Together with two privilege states, the supervisor and the user, and
+exceptions that are precise, the buffer supports demand-paged virtual memory and protection between
+programs.
+
+An instruction is 16 or 32 bits long. The common operations have 16-bit forms, so that a program
+takes few halfword fetches from a memory that delivers one halfword in each bus cycle. The set is a
+load and store set: only loads, stores, MOVEM and the locked SWAP and CAS instructions reference
+memory, and every other instruction works on registers. The device is made in an N-channel
+depletion-load process, runs from a single +5 volt supply, and dissipates about 1.5 watts.
+
+\para{1.2}{Features}
+\smallskip
+\def item {\par\noindent\llap{\hbox to:0.25in{\textbullet\hfil}}\ignorespaces}
+\def bullets b {{\set leftskip {0.3in}\set parskip {0pt}\b\par}}
+\bullets{
+\item Sixteen 32-bit general registers; register r0 always reads zero, which gives a register move, a
+compare and a test without added instructions
+\item 32-bit program counter, 32-bit virtual address space, 24-bit physical address
+\item Instructions of 16 and 32 bits, aligned on halfword boundaries; 63 instructions in the 32-bit
+set, and 16-bit forms of the most frequent of them
+\item Load and store architecture with byte, halfword and word data, signed and unsigned; little-endian byte order
+\item Postincrement and predecrement addressing, register-list load and store (MOVEM), frame
+setup and teardown (LINK and UNLK), and decrement-and-branch (DBNZ)
+\item Hardware multiply and divide, signed and unsigned, with remainders
+\item Four condition codes, N, Z, V and C, set by arithmetic and logical operations and by loads
+\item Atomic exchange (SWAP) and compare-and-swap (CAS), run as one locked bus sequence
+\item On-chip memory management: 32-entry translation lookaside buffer, 4-kilobyte pages, 6-bit
+address space identifiers, software refill
+\item Two privilege states with privileged instructions that trap in the user state
+\item Precise exceptions; a three-level status stack keeps the state of the program through two
+nested exceptions with no memory traffic
+\item Seven interrupt levels with a programmable mask; level 7 cannot be masked
+\item 12-halfword instruction queue; short loops run from the queue
+\item Asynchronous bus with bus request, bus grant and bus grant acknowledge for direct memory
+access, and a LOCK signal for indivisible sequences
+\item Coprocessor instruction space with two reserved pins for a coprocessor interface
+\item 8 megahertz clock; 500 nanosecond bus cycle; single +5 volt supply; 64-pin package
+}
+\vfill\eject
 \def headline {\headrule}
+
+\para{1.3}{Design Rules}
+The 48K was designed to run programs written in C under a Unix-like operating system, and every part
+of it answers to that use. Four aims governed the design.
+
+\italic{The bus is the limit.} The processor fetches one halfword in each bus cycle and has no cache,
+so the number of halfwords fetched and the number of bus cycles a task takes, not the simplicity of
+the instructions, measure a choice. The 16-bit instruction forms are the base of the encoding and the
+32-bit forms are the escape from it: a program coded with 32-bit forms alone takes 52 percent more bus
+cycles on the manufacturer's benchmark kernels. Postincrement and predecrement addressing, MOVEM,
+LINK, UNLK and DBNZ each remove instructions from the loops, calls and exception paths in which
+programs spend their time. A short loop that remains in the instruction queue leaves the bus free for
+its data.
+
+\italic{The processor serves the compiler.} The registers are interchangeable except r0, and the
+load and store instructions give a register and a displacement, a postincrement or a predecrement as
+addresses. The condition codes make multiple-word arithmetic short; a 64-bit addition takes two
+instructions where it takes five without them, and a comparison with a constant takes two where it
+takes three. Because loads set N and Z, a loop over a string or a list needs no separate test.
+
+\italic{Every exception is precise.} When the processor takes an exception, every instruction before
+the one at fault has completed, and the faulting instruction and all that follow it have not begun.
+An instruction that faults changes no register and writes no memory. This is what a demand-paged
+operating system requires of the processor, which restarts the instruction after the handler has made
+the page present.
+
+\italic{The processor can be protected and virtualized.} Every instruction that reads or writes a
+system register, and ERET, WAIT and the translation buffer instructions, is privileged and traps in
+the user state. No instruction run in the user state reveals what state the processor is in. A virtual
+address that the chip does not implement always faults; it is never ignored.
+
+\para{1.4}{Signal Description}
+The signals of the 48K are shown grouped by function in Figure 1-1. The arrows show the direction of
+each signal group with respect to the processor. The signal names and the numbers of the pins that carry
+them are listed in Appendix C. An active-low signal is asserted at its low level; the signal R/W is
+high for a read. Every output marked three-state floats while another device holds the bus.
+
+\medskip
+\set cx {170}\set cr {283}
+\def ahR x y {\line{\calc{\x - 4} \calc{\y + 2.5} \x \y}\line{\calc{\x - 4} \calc{\y - 2.5} \x \y}}
+\def ahL x y {\line{\calc{\x + 4} \calc{\y + 2.5} \x \y}\line{\calc{\x + 4} \calc{\y - 2.5} \x \y}}
+\def lgroup y name sigs {\at anchor:east {105 \calc{\y + 13}}{{\sansbold{7.5}\name}}\at anchor:east {105 \calc{\y + 5}}{{\sansreg{6.5}\sigs}}}
+\def rgroup y name sigs {\at anchor:west {350 \calc{\y + 13}}{{\sansbold{7.5}\name}}\at anchor:west {350 \calc{\y + 5}}{{\sansreg{6.5}\sigs}}}
+\def lout y {\line{110 \y \cx \y}\ahL{110}{\y}}
+\def lin y {\line{110 \y \cx \y}\ahR{\cx}{\y}}
+\def lbi y {\line{110 \y \cx \y}\ahL{110}{\y}\ahR{\cx}{\y}}
+\def rout y {\line{\cr \y 343 \y}\ahR{343}{\y}}
+\def rin y {\line{\cr \y 343 \y}\ahL{\cr}{\y}}
+\centerline{\picture width:\hsize height:272 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \rect{\cx 4 \calc{cr - cx} 264}
+  \at anchor:center {\calc{(cx + cr) / 2} 160}{{\sansblack{30}48K}}
+  \at anchor:center {\calc{(cx + cr) / 2} 134}{{\sansbold{8}32-BIT}}
+  \at anchor:center {\calc{(cx + cr) / 2} 124}{{\sansbold{8}MICROPROCESSOR}}
+  \lgroup{240}{ADDRESS BUS}{A23\textendash{}A1 (23)}\lout{240}
+  \lgroup{198}{BYTE STROBES}{UDS, LDS (2)}\lout{198}
+  \lgroup{156}{DATA BUS}{D15\textendash{}D0 (16)}\lbi{156}
+  \lgroup{114}{PROCESSOR STATUS}{SUP, PRG (2)}\lout{114}
+  \lgroup{72}{LOCKED AND WORD ACCESS}{LOCK, WORD (2)}\lout{72}
+  \lgroup{30}{RESERVED}{TWO PINS, NOT CONNECTED}\dash{3 2}\line{110 30 \cx 30}\linetype{solid}
+  \rgroup{240}{ASYNCHRONOUS BUS CONTROL}{AS, R/W (OUT)  DTACK (IN)}\rout{244}\rin{236}
+  \rgroup{198}{BUS ARBITRATION}{BG (OUT)  BR, BGACK (IN)}\rout{202}\rin{194}
+  \rgroup{156}{INTERRUPT REQUEST}{IPL2\textendash{}IPL0 (3)}\rin{156}
+  \rgroup{114}{SYSTEM CONTROL}{RESET, HALT, BERR (3)}\rin{114}
+  \rgroup{72}{CLOCK}{CLK}\rin{72}
+  \rgroup{30}{POWER}{VCC (2), GND (2)}\line{\cr 30 343 30}
+}}
+\caption{Figure 1-1. Input and Output Signals}
+
+\para{1.4.1}{Address Bus}
+The address bus, A23 through A1, carries the physical address of a transfer on twenty-three three-state outputs. The
+bus moves a halfword at a time, so address bit 0 does not leave the chip: it selects between the
+byte strobes. Addresses on the pins are always physical; the translation of a virtual address is
+done on the chip and nothing outside it need know about it.
+
+\para{1.4.2}{Byte Strobes (UDS, LDS)}
+The upper data strobe and lower data strobe are three-state outputs that tell memory which half of the
+data bus carries data. A halfword or word access asserts both strobes. A byte access at an even
+address asserts LDS, and the byte travels on D7\textendash{}D0; a byte access at an odd address
+asserts UDS, and the byte travels on D15\textendash{}D8. A word is transferred as two halfword cycles,
+the lower address first. The strobes allow a memory board to decode its bank enables directly.
+
+\para{1.4.3}{Data Bus}
+The data bus, D15 through D0, is a 16-bit bidirectional path with three-state outputs. A byte write drives the byte on
+both halves of the bus, so that memory needs no steering; only the strobe tells which half is
+written. A byte read takes the byte from the strobed half.
+
+\para{1.4.4}{Asynchronous Bus Control (AS, R/W, DTACK)}
+The address strobe AS is an output that tells the system that the address and the status signals are
+valid. The read/write signal R/W is an output that gives the direction of the transfer: high for a
+read, low for a write. The data transfer acknowledge DTACK is an input with which the addressed
+device tells the processor that the transfer may end. The processor starts a cycle and waits for
+DTACK, so that a slow device lengthens the cycle by whole clock periods and a fast one costs nothing
+extra. A cycle is never shorter than four clock periods.
+
+\para{1.4.5}{Interrupt Request}
+The three interrupt level inputs, IPL2 through IPL0, carry an encoded level from 0, no request, to 7, the highest; the
+levels are inverted on the pins. The processor samples the inputs each clock period and accepts a
+level when two successive samples agree. A level above the interrupt mask in STATUS is taken between
+instructions if interrupts are enabled; a change to level 7 from a lower level is taken whatever the
+mask and the enable bit. There is no interrupt acknowledge cycle: the level is recorded in CAUSE and
+every interrupt enters at one vector. A device removes its request when its handler writes the
+device's status register. A system with several devices on one level encodes them with a priority
+encoder.
+
+\para{1.4.6}{Bus Arbitration (BR, BG, BGACK)}
+A device that is to become bus master, a direct memory access controller or a second processor,
+asserts the bus request BR. The processor answers with the bus grant BG as soon as any locked sequence
+has ended. The device waits for AS to be negated, asserts the bus grant acknowledge BGACK, and drives
+the bus. The processor floats every three-state pin until BGACK is negated. Three signals allow a
+chain of requesters to share one grant without a race.
+
+\para{1.4.7}{System Control (RESET, HALT, BERR)}
+RESET and HALT are inputs. Asserted together they reset the processor, as paragraph 5.4 describes; the
+system holds them for the power-up time given in the data sheet. HALT asserted alone stops the processor
+at the end of the current bus cycle, or at the end of a locked sequence, with the bus idle and still
+driven; a front panel may use it to step bus cycles. The bus error input BERR, asserted in place of
+DTACK, ends the cycle and raises the bus error exception, code 6.
+\para{1.4.8}{Processor Status (SUP, PRG)}
+SUP is high when the access is made in the supervisor state, and PRG is high when the access is an
+instruction fetch. Both are valid with the address. External logic can use SUP to keep user programs
+out of a region of the address space, and PRG to refuse an instruction fetch from a device.
+
+\para{1.4.9}{Locked and Word Access (LOCK, WORD)}
+LOCK is asserted from the address of the first transfer of a SWAP or CAS instruction to the end of the
+last; each transfer inside the sequence is an ordinary bus cycle. The processor does not grant the
+bus while LOCK is asserted, so no other master can enter the sequence. LOCK is valid with the first
+address, so a decoder can refuse the whole sequence with BERR before any transfer is made. WORD is
+asserted on both halfword cycles of a data word access (LW, SW, each word of MOVEM, SWAP and CAS);
+instruction fetches and halfword and byte accesses leave it negated. On the first cycle WORD and the
+address together name the pair of halfwords, so a decoder can refuse a word access before it has
+written either half.
+
+\para{1.4.10}{Clock, Power and Reserved Pins}
+CLK is a single TTL-level input at 8 megahertz, from which the processor makes its own internal
+phases. Two pins carry the +5 volt supply and two the ground. Two pins are reserved for the
+interface to a coprocessor that will answer the coprocessor instructions of paragraph 5.2; on this
+device they are not connected, and a board leaves them open.
+\vfill\eject
