@@ -23,7 +23,8 @@
    exception.\par\smallskip
    The base must be word-aligned. A fault partway through the transfer leaves the base unchanged, so the
    instruction restarts from the beginning, and registers already loaded are loaded again. MOVEM is not
-   interrupted: an interrupt that arrives during it is held off until it ends.}
+   interrupted: an interrupt that arrives during it is held off until it ends. At most 16 words move, so with the fetch of
+   the instruction itself an interrupt is held off for at most 34 bus cycles (17 µs at 8 MHz).}
   \exceptions{MOVEM can take these exceptions, in the order of their priority. The word that first
    takes a data-access exception is the one reported.\par\smallskip
    \exc{Misaligned}{The base is not word-aligned; BADVADDR names the first word the instruction would move, which for a pre-decrementing store is rs \textendash{} 4. Or the word loaded for the pc has bit 0 set; BADVADDR then holds the loaded value, as for a JALR to an odd target, and no register changes.}

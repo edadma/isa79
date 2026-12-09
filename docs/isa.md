@@ -234,8 +234,8 @@ returns in one instruction. Flags are unchanged.
   instruction restarts from the beginning; registers already loaded are loaded again.
 - A PC word with bit 0 set raises *misaligned* on the MOVEM, as a JALR to an odd target does:
   BADVADDR holds the loaded value and no register changes.
-- MOVEM is not interrupted. At most 17 words move, so it holds off an interrupt for at most 34 bus
-  cycles (17 µs at 8 MHz).
+- MOVEM is not interrupted. At most 16 words move (the 16 mask bits), so with the instruction's own
+  fetch it holds off an interrupt for at most 34 bus cycles (17 µs at 8 MHz).
 
 ### Frames: LINK and UNLK
 
