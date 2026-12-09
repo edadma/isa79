@@ -1,0 +1,9 @@
+\regop{SLT}{Set on Less Than}
+  {Destination \larrow{} 1 if Source1 < Source2, signed; otherwise 0}{(rs < rt, signed) ? 1 : 0}
+  {Compares the source operands as signed numbers and stores 1 in the destination register if the
+   first is less than the second, and 0 if it is not. N and Z are set according to the result,
+   so Z is set when the first source is not less than the second. V and C are not
+   affected.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtsltlong}{}{}{}
+  {\exsltlong}

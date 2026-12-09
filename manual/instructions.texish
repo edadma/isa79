@@ -103,6 +103,11 @@
 \def ccC {\cc{C}{Set if a carry is generated out of bit 31. Cleared otherwise.}}
 \def ccnot flag {\cc{\flag}{Not affected.}}
 \def ccnone {\entry{Condition Codes:}Not affected.\par}
+\def ccCborrow {\cc{C}{Set if a borrow is generated, that is, if the first operand is less than the second as unsigned numbers. Cleared otherwise.}}
+\def ccCborrowc {\cc{C}{Set if a borrow is generated, that is, if the first source is less than the second source plus C as unsigned numbers. Cleared otherwise.}}
+\def ccVclear {\cc{V}{Always cleared.}}
+\def ccCshift {\cc{C}{Set to the last bit shifted out. Cleared if the shift count is 0.}}
+\def ccVdiv {\cc{V}{Set if the quotient does not fit in 32 bits, which happens only for 0x80000000 divided by \textendash{}1. Cleared otherwise.}}
 
 // The attributes line of an instruction with no 16-bit form, and of one with `count` of them ("a
 // form", "two forms").
@@ -158,5 +163,45 @@
       \field{rs}{Specifies the source register, r0\textendash{}r15.}
       \fieldimm
       \shortfields}
+    \examples{\exrows}}
+}
+
+// unop{MN}{Name}{operation in words}{right-hand side}{description}
+//     {N}{Z}{V}{C}{flag lines}
+//     {32-bit diagram}{16-bit count}{16-bit syntax rows}{16-bit diagrams}{example rows}
+//
+// A register-to-register operation on one source, rd <- op rs (CLZ, SEXTB, ...). The 16-bit form,
+// where there is one, names a single register that is both source and destination.
+\def unop mn name words rhs desc nf zf vf cf notes long count shortrows shorts exrows {
+  \instruction{\mn}{\name}{
+    \operation{\words}{rd \larrow{} \rhs}
+    \syntax{\form{\mn{} rd, rs}{32-bit form}\shortrows}
+    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \description{\desc}
+    \ccodes{\nf}{\zf}{\vf}{\cf}{\notes}
+    \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
+    \fields{
+      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {\count}; in \mn{} rd, also the source\fi.}
+      \field{rs}{Specifies the source register.}}
+    \examples{\exrows}}
+}
+
+// shiftop{MN}{Name}{operation in words}{right-hand side}{description}
+//        {32-bit diagram}{16-bit count}{16-bit syntax rows}{16-bit diagrams}{example rows}
+//
+// A shift by a constant, rd <- rs shifted by amount. The flags are those of every shift: N and Z
+// from the result, V cleared, C the last bit shifted out.
+\def shiftop mn name words rhs desc long count shortrows shorts exrows {
+  \instruction{\mn}{\name}{
+    \operation{\words}{rd \larrow{} \rhs}
+    \syntax{\form{\mn{} rd, rs, amount}{32-bit form}\shortrows}
+    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \description{\desc}
+    \ccodes{*}{*}{0}{*}{\ccN\ccZ\ccVclear\ccCshift}
+    \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
+    \fields{
+      \fieldrd
+      \field{rs}{Specifies the source register, r0\textendash{}r15\if {\count}; in the 16-bit form, rd is also the source\fi.}
+      \field{shamt}{Specifies the shift amount, 0 to 31.}}
     \examples{\exrows}}
 }

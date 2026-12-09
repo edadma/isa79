@@ -1,0 +1,11 @@
+\regop{MULH}{Multiply High, Signed}
+  {Destination \larrow{} high 32 bits of Source1 × Source2, signed}{(rs × rt)[63:32], signed}
+  {Multiplies the source operands as signed numbers and stores the high 32 bits of the 64-bit
+   product in the destination register. N and Z are set according to the stored result. V and C are
+   not affected.\par\smallskip
+   Together with MUL, which gives the low 32 bits, MULH forms the full signed product. A MULH
+   directly after a MUL with the same source registers takes the high half in one cycle; the
+   result is identical either way and only the time differs.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtmulhlong}{}{}{}
+  {\exmulhlong}

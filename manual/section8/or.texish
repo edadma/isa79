@@ -1,0 +1,12 @@
+\regop{OR}{OR Logical}
+  {Destination \larrow{} Source1 OR Source2}{rs | rt}
+  {Performs a bitwise OR of the source operands and stores the result in the destination
+   register. N and Z are set according to the result. V and C are not affected.\par\smallskip
+   TST rs tests a register: it is an OR with r0 as the destination and as the second source, so it
+   sets N and Z from rs and changes nothing else.\par\smallskip
+   \sameas{} OR rd, rs ORs rs into rd.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtorlong}{a form}
+  {\form{OR rd, rs}{16-bit form: \tt{rd \larrow{} rd | rs}}\form{TST rs}{assembler alias: \tt{OR r0, rs, r0}}}
+  {\shortform{\fmtorshort}{OR rd, rs}}
+  {\exorlong\exorshort}

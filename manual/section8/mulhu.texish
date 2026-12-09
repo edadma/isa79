@@ -1,0 +1,11 @@
+\regop{MULHU}{Multiply High, Unsigned}
+  {Destination \larrow{} high 32 bits of Source1 × Source2, unsigned}{(rs × rt)[63:32], unsigned}
+  {Multiplies the source operands as unsigned numbers and stores the high 32 bits of the 64-bit
+   product in the destination register. N and Z are set according to the stored result. V and C are
+   not affected.\par\smallskip
+   Together with MUL, which gives the low 32 bits, MULHU forms the full unsigned product. A MULHU
+   directly after a MUL with the same source registers takes the high half in one cycle; the
+   result is identical either way and only the time differs.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtmulhulong}{}{}{}
+  {\exmulhulong}

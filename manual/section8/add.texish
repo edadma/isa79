@@ -1,0 +1,12 @@
+\regop{ADD}{Add}
+  {Destination \larrow{} Source1 + Source2}{rs + rt}
+  {Adds the source operands, two general registers, and stores the 32-bit result in the
+   destination register. The condition codes are set according to the result. If the destination
+   is r0 the result is discarded and only the condition codes are changed.\par\smallskip
+   \sameas{} ADD rd, rs adds rs to rd. MV rd, rs copies rs to rd: it is an ADD with r0 as the
+   second source, and so sets N and Z from the value moved and clears V and C.}
+  {*}{*}{*}{*}{\ccN\ccZ\ccV\ccC}
+  {\fmtaddlong}{two forms}
+  {\form{ADD rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs}}\form{MV rd, rs}{16-bit form: \tt{rd \larrow{} rs + r0}}}
+  {\shortform{\fmtaddshort}{ADD rd, rs}\shortform{\fmtmvshort}{MV rd, rs}}
+  {\exaddlong\exaddshort\exmvshort}

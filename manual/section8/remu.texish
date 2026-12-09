@@ -1,0 +1,13 @@
+\regop{REMU}{Remainder, Unsigned}
+  {Destination \larrow{} Source1 modulo Source2, unsigned}{rs mod rt}
+  {Divides the first source operand by the second as unsigned numbers and stores the remainder in
+   the destination register. N and Z are set according to the result. V and C are not
+   affected.\par\smallskip
+   If the second source is zero the processor takes the \italic{divide by zero} exception before
+   the destination register is written.\par\smallskip
+   A REMU directly after a DIVU with the same source registers, with neither register written by
+   the DIVU, takes the leftover remainder in one cycle; the result is identical either way and only
+   the time differs.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtremulong}{}{}{}
+  {\exremulong}

@@ -1,0 +1,8 @@
+\unop{CLZ}{Count Leading Zeros}
+  {Destination \larrow{} number of leading zero bits in Source}{clz(rs)}
+  {Counts the zero bits of the source register above its highest 1 bit, and stores the count, 0 to
+   32, in the destination register. The count is 32 if the source is zero. N and Z are set
+   according to the result. V and C are not affected.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtclzlong}{}{}{}
+  {\exclzlong}

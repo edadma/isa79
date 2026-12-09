@@ -1,0 +1,14 @@
+\regop{DIV}{Divide, Signed}
+  {Destination \larrow{} Source1 ÷ Source2, signed, rounded toward zero}{rs / rt}
+  {Divides the first source operand by the second as signed numbers, rounding the quotient toward
+   zero, and stores the quotient in the destination register. N and Z are set according to the
+   result. C is not affected.\par\smallskip
+   If the second source is zero the processor takes the \italic{divide by zero} exception before
+   the destination register is written. The division of 0x80000000 by \textendash{}1 gives
+   0x80000000 and sets V; no other division sets V.\par\smallskip
+   A REM directly after the DIV, with the same source registers and with neither register written
+   by the DIV, takes the remainder in one cycle; the results are identical either way and only the
+   time differs.}
+  {*}{*}{*}{\textendash{}}{\ccN\ccZ\ccVdiv\ccnot{C}}
+  {\fmtdivlong}{}{}{}
+  {\exdivlong}

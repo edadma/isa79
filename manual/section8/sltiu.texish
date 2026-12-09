@@ -1,0 +1,11 @@
+\immop{SLTIU}{Set on Less Than Immediate Unsigned}
+  {Destination \larrow{} 1 if Source < Immediate, unsigned; otherwise 0}{(rs < imm, unsigned) ? 1 : 0}
+  {Sign-extends a constant to 32 bits, compares the source register with it as unsigned numbers,
+   and stores 1 in the destination register if the register is less than the extended constant,
+   and 0 if it is not. N and Z are set according to the result. V and C are not
+   affected.\par\smallskip
+   Because the constant is extended before it is compared, a negative constant stands for a number
+   near 4,294,967,295, the top of the unsigned range.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtsltiulong}{}{}{}{}
+  {\exsltiulong}

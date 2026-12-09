@@ -1,0 +1,17 @@
+\instruction{CMPI}{Compare Immediate}{
+  \operation{Condition codes \larrow{} Source \textendash{} Immediate}{flags \larrow{} rs - imm}
+  \syntax{\form{CMPI rs, imm}{32-bit form}\form{CMPI rd, imm}{16-bit form: \tt{flags \larrow{} rd - imm}}}
+  \attributes{\withshort{a form}}
+  \description{Subtracts a constant, sign-extended to 32 bits, from the source register and sets
+   the condition codes according to the result. The difference is not stored, and no register is
+   changed. C is the borrow: it is set when the register is less than the constant, as unsigned
+   numbers. A conditional branch normally follows.\par\smallskip
+   \sameas{} CMPI rd, imm compares rd with a small constant.}
+  \ccodes{*}{*}{*}{*}{\ccN\ccZ\ccV\ccCborrow}
+  \formats{\fmtcmpilong}{\shortforms{FORM}{\shortform{\fmtcmpishort}{CMPI rd, imm}}}
+  \fields{\field{rs}{Specifies the register compared, r0\textendash{}r15. The 16-bit form names it rd.}
+   \fieldimm
+   \fieldsplit{imm[5], imm[4:0]}{In the 16-bit form, a signed 6-bit constant, \textendash{}32 to
+   31, held in two pieces: bit 5 beside the opcode, bits 4\textendash{}0 at the top of the
+   halfword.}}
+  \examples{\excmpilong\excmpishort}}

@@ -1,0 +1,12 @@
+\regop{MUL}{Multiply}
+  {Destination \larrow{} low 32 bits of Source1 × Source2}{(rs × rt)[31:0]}
+  {Multiplies the source operands and stores the low 32 bits of the product in the destination
+   register. The low 32 bits are the same whether the operands are taken as signed or unsigned
+   numbers. N and Z are set according to the stored result. V and C are not affected, and no
+   overflow is reported.\par\smallskip
+   The high half of the product is formed by MULH or MULHU. A MULH or MULHU directly after the MUL,
+   with the same source registers, takes the high half in one cycle; the results are identical
+   either way and only the time differs.}
+  {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  {\fmtmullong}{}{}{}
+  {\exmullong}
