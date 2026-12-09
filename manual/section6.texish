@@ -6,7 +6,207 @@
 
 \opener{6}{Memory Management}
 
-// To be written.
+\para{6.1}{Address Map}
+The processor forms 32-bit addresses, which fall in three ranges (Figure 6-1). Addresses 0x0000_0000
+through 0x7FFF_FFFF are virtual, in both user and supervisor state, and are translated through the
+translation lookaside buffer, the TLB (paragraph 6.2). Addresses 0x8000_0000 through 0x80FF_FFFF are the
+\italic{kernel window}. They are usable in the supervisor state only, and they are not translated: the
+physical address is the low 24 bits of the virtual address, so that virtual address 0x8000_0000 + k is
+physical byte k. Addresses 0x8100_0000 through 0xFFFF_FFFF always raise the protection exception, so that
+address bits the processor does not implement are never silently ignored.
+
+\medskip
+\def lab x y t {\at anchor:west {\x \y}{{\sansreg{6.5}\t}}}
+\centerline{\picture width:\hsize height:150 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \rect{150 100 140 40}
+  \rect{150 55 140 45}
+  \rect{150 10 140 45}
+  \at anchor:east {144 140}{{\sansreg{6.5}0xFFFF_FFFF}}
+  \at anchor:east {144 100}{{\sansreg{6.5}0x8100_0000}}
+  \at anchor:east {144 55}{{\sansreg{6.5}0x8000_0000}}
+  \at anchor:east {144 10}{{\sansreg{6.5}0x0000_0000}}
+  \at anchor:center {220 120}{{\sansreg{6.5}ALWAYS RAISES PROTECTION}}
+  \at anchor:center {220 78}{{\sansreg{6.5}KERNEL WINDOW}}
+  \at anchor:center {220 32}{{\sansreg{6.5}TRANSLATED BY THE TLB}}
+  \lab{296}{78}{SUPERVISOR ONLY, NOT TRANSLATED}
+  \lab{296}{66}{PHYSICAL = LOW 24 BITS}
+  \lab{296}{32}{USER AND SUPERVISOR}
+}}
+\caption{Figure 6-1. Address Map (not to scale)}
+
+The kernel, the exception vectors and the page tables belong in the kernel window, so that fetching a
+vector or reading a page table never needs the TLB, and the refill handler can never miss.
+Physical memory is 16 MB: 4,096 frames of 4 KB.
 \vfill\eject
 
 \def headline {\headrule}
+
+\para{6.2}{The Translation Lookaside Buffer}
+Translation is done by a 32-entry, fully associative buffer, the TLB, with pages of 4 KB. A virtual
+address is a 20-bit virtual page number, the VPN, in bits 31:12, and a 12-bit offset in the page in
+bits 11:0. The TLB replaces the VPN with a 12-bit physical frame number, the PFN, and the offset is
+unchanged (Figure 6-2).
+
+\medskip
+{\set cw {13}\def fieldlabel n {{\sansreg{7}\n}}
+\centerline{\sansbold{7.5}VIRTUAL ADDRESS}
+\centerline{\bitformat{32}{\bitfield{31}{12}{VPN}\bitfield{11}{0}{offset in page}}}
+\vskip 8pt
+\centerline{\sansbold{7.5}PHYSICAL ADDRESS}
+\centerline{\bitformat{24}{\bitfield{23}{12}{PFN}\bitfield{11}{0}{offset in page}}}
+}
+\vskip 10pt
+\caption{Figure 6-2. Virtual and Physical Addresses}
+
+Each entry holds the parts of Table 6-1. An access matches an entry when the VPN of the address equals
+the VPN of the entry and either the ASID of the entry equals the current ASID (paragraph 6.4) or G is
+set. The entry that matches supplies the frame. If it has V clear, the TLB invalid exception is raised;
+if the access is a write and it has W clear, the TLB modified exception is raised; if no entry matches,
+the TLB miss exception is raised (paragraph 6.5).
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}PART}&{\sansbold{7.5}BITS}&{\sansbold{7.5}MEANING}\cr
+\noalign{\hrule height:0.6}
+VPN&20&Virtual page number; matched\cr
+ASID&6&Address space; matched unless G is set\cr
+PFN&12&Physical frame number\cr
+V&1&Valid\cr
+W&1&Writable; a write with W clear raises the TLB modified exception\cr
+G&1&Global; the entry matches every ASID\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 6-1. A TLB Entry}
+
+An entry is written from the registers ENTRYHI and ENTRYLO (Figure 2-5): ENTRYHI supplies the VPN and
+the ASID, and ENTRYLO the PFN and V, W and G. Three privileged instructions use the buffer, and each
+is described in Section 8.
+
+\smallskip
+\tt{TLBP} searches the TLB for the entry that matches ENTRYHI. It sets INDEX to the slot of the match
+with P clear, or, if none matches, it sets P and leaves the slot field as it was.
+
+\tt{TLBWI} writes ENTRYHI and ENTRYLO into the slot that INDEX names.
+
+\tt{TLBWR} writes ENTRYHI and ENTRYLO into the slot that RANDOM names. RANDOM counts down by one every
+instruction, from 31 to 0 and round again, so that the hardware needs no replacement logic.
+
+\smallskip
+Bits 31:24 and 11:3 of ENTRYLO must be written as zero, or TLBWI and TLBWR raise the illegal
+instruction exception. Two entries that match the same address give an unpredictable translation,
+though they never damage the chip; software must not write a duplicate, and a TLBP before a TLBWR is
+the usual guard. Reset clears the V bit of every entry. The processor keeps no reference bit; an
+operating system that needs one marks entries invalid and watches for the TLB invalid exception.
+The kernel window does not use the buffer.
+\medskip
+
+\para{6.3}{Refilling the Buffer}
+The processor has no page-table walker. When a user program touches a page that has no entry in the
+TLB, the processor takes a TLB miss exception, and software copies the entry in from a page table that
+the operating system keeps in memory. The format of the page table is the choice of the operating
+system; the processor never reads it.
+
+A TLB miss in user mode has a vector of its own, 0x8000_0040. A TLB miss in supervisor mode, on a user address, goes to the general vector, 0x8000_0080
+(Table 5-1). On the miss the processor writes the number of the faulting page into the VPN field of
+ENTRYHI and leaves the ASID, so that ENTRYHI already holds the tag that TLBWR needs. The refill handler
+therefore does the following.
+
+\smallskip
+1. It finds the page table entry for the page named by ENTRYHI. A page table entry that holds exactly
+what ENTRYLO holds, the frame's physical address with the page bits V, W and G ORed in, can be written
+to the buffer as it is.
+
+2. It moves the entry into ENTRYLO, and executes TLBWR.
+
+3. It restores the registers it used, and executes ERET. EPC names the instruction that missed, and
+that instruction runs again.
+
+\smallskip
+A refill handler starts with no free register, since all sixteen belong to the interrupted program. It
+makes two with exchanges: \tt{XSR r15, SCRATCH} puts the kernel stack pointer in r15 and the program's
+r15 in SCRATCH, and \tt{XSR r1, ENTRYLO} parks the program's r1 in ENTRYLO until the table entry is
+ready. A final XSR of ENTRYLO with r1 then loads the table entry and returns the program's r1 in a
+single instruction. Interrupts are off during the handler, so no other code can use the word in which
+it saves a third register. The page table can be arranged so that one load finds the entry: a
+two-level table, a root of 1,024 words each addressing a leaf of 1,024 words, one word per page,
+divides the 20 bits of the VPN in half, and both levels lie in the kernel window. Such a handler runs
+in 14 instructions, which occupy 52 of the 64 bytes between the user miss vector and the general
+vector.
+
+If the page has no table entry, the table holds an entry with V clear. Written into the buffer it
+does no harm, and the instruction that runs again raises the TLB invalid exception, which goes to the
+general vector, where the operating system decides what a missing page means (paragraph 6.5). A table
+in which every root word addresses a leaf, a shared leaf of zeros where nothing is mapped, spares the
+refill handler the test for a missing leaf.
+\medskip
+
+\para{6.4}{Address Space Identifiers}
+Every TLB entry carries a 6-bit address space identifier, the ASID, in bits 5:0 of ENTRYHI when it is
+written. The current ASID is bits 5:0 of ENTRYHI, and every translated access is matched against it
+(paragraph 6.2). An entry with another ASID is not matched, though it stays in the buffer. An operating
+system with several processes therefore gives each its own ASID, up to 64, and switches between them by
+writing ENTRYHI, without emptying the TLB.
+
+An entry with G set matches every ASID. Global entries serve the pages that all address spaces share.
+
+ENTRYHI is written by MTSR or XSR, both of which discard the instruction queue, so that a new ASID is
+in force from the next instruction. The processor never changes the ASID of ENTRYHI: a TLB miss, TLB
+invalid or TLB modified exception writes the VPN field alone.
+\medskip
+
+\para{6.5}{Page Protection and Faults}
+Four exceptions arise from translation (Table 6-2). Each is raised before the instruction that caused
+it has changed anything, and EPC names that instruction, so that after the handler has dealt with the
+cause, ERET runs the instruction again. The fault may be on an instruction fetch, when F is set in
+CAUSE, or on a data access, when F is clear; for a write, W is set. For a store, the write never
+starts once its translation has failed. SWAP and CAS are translated as writes before their read
+starts, so that a page with W clear raises the TLB modified exception even for a CAS that would not
+have stored.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}EXCEPTION}&{\sansbold{7.5}CODE}&{\sansbold{7.5}VECTOR}&{\sansbold{7.5}BADVADDR}&{\sansbold{7.5}ENTRYHI VPN}\cr
+\noalign{\hrule height:0.6}
+Protection&5&0x8000_0080&Address&Not written\cr
+TLB miss&1&0x8000_0040 in user mode, else 0x8000_0080&Address&Page of the address\cr
+TLB invalid&2&0x8000_0080&Address&Page of the address\cr
+TLB modified&3&0x8000_0080&Address&Page of the address\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 6-2. Translation Exceptions}
+
+\italic{Protection}, code 5, is raised by a user-mode access to 0x8000_0000 or above, and by any access,
+in either state, to 0x8100_0000 or above. BADVADDR holds the address. The TLB is not consulted and ENTRYHI
+is not written. No entry written to the buffer can make the access succeed, so the handler treats it as
+an error of the program that made it.
+
+\italic{TLB miss}, code 1, is raised when no entry matches the address. BADVADDR holds the address, and
+ENTRYHI holds its VPN beside the current ASID. The handler of paragraph 6.3 writes the entry with TLBWR
+and executes ERET; the instruction runs again and finds its page.
+
+\italic{TLB invalid}, code 2, is raised when the entry that matches has V clear. BADVADDR and ENTRYHI
+hold the address and its VPN, as for a miss. The page is not present, or the operating system has
+invalidated its entry to observe a reference. If the access is a mistake, the handler treats it as an
+error of the program. Otherwise it makes the page present, updates the page table, and replaces the
+entry. Because an entry that matches the address is already in the buffer, the handler finds its slot
+with TLBP and writes the new entry there with TLBWI, so as not to write a duplicate (paragraph 6.2).
+It then executes ERET.
+
+\italic{TLB modified}, code 3, is raised by a write to an entry that matches and has W clear. BADVADDR and
+ENTRYHI hold the address and its VPN, and W is set in CAUSE. The page is read-only, or it is one on which
+the operating system tracks writes or shares a copy until the first write. If the write is an error, the
+handler treats it as an error of the program. Otherwise it sets W in the page table, giving the program
+a private copy of the page first where the page was shared, replaces the entry with TLBP and TLBWI as
+for an invalid page, and executes ERET; the write then runs again.
+
+A TLB invalid or TLB modified exception taken in supervisor state, while the kernel reaches into the
+user's memory on the user's behalf, is handled in the same way. The address that faults is the user's, so
+a handler treats one that cannot be mapped as an error of the user's program rather than of the
+kernel.
+
+Within one instruction the data-access faults are checked in the order of paragraph 5.2: misaligned,
+protection, TLB miss, TLB invalid, TLB modified. In MOVEM the first word to fault is the one reported.
+\vfill\eject
