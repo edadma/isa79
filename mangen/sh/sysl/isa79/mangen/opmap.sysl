@@ -1,0 +1,138 @@
+module sh.sysl.isa79.mangen
+
+import sysl.buf.{Buf, buf}
+import sysl.text.str_builder
+import isa.sh.sysl.isa79.isa.{Auto, Form, Inst, decode_form, decode_inst, format}
+
+// The opcode map, read off `isa.decode` rather than copied from `docs/isa.md`: each slot of a table is
+// found by decoding candidate encodings, and a slot no candidate decodes is illegal, "—".
+
+private val ILLEGAL = "—"
+
+// The first word of `t`: the mnemonic of an assembly line.
+private first_word(t: string) -> string
+    var out = str_builder()
+
+    for c in t.chars
+        if c == ' ' then break
+        out.push_char(c)
+
+    out.finish()
+
+// Register fields (rd, rs, rt) a legal instruction can use: each instruction needs a different mix of
+// zero and nonzero registers (TLBP none, MTSR only rs, CAS all three), so every mix is tried.
+private val MIXES = [(1, 2, 3), (1, 2, 0), (1, 0, 1), (1, 0, 0), (0, 2, 0), (0, 0, 0)]
+
+// The first legal decoding of a 32-bit word with `major` and `func` (bits 31:19 hold func) over every
+// register mix.
+private legal_long(major: u32, func: u32) -> Option[Inst]
+    for m in MIXES
+        val w = 3 | major << 2 | u32(m.0) << 7 | u32(m.1) << 11 | u32(m.2) << 15 | func << 19
+
+        decode_inst(w) match
+            Some(i) -> return Some(i)
+            None -> ()
+    None
+
+// What the manual calls the instruction group `i` belongs to, for a major opcode that holds several.
+private major_label(i: Inst) -> string = i match
+    Op(_, _, _, _) -> "OP"
+    Unary(_, _, _) -> "OP"
+    Shi(_, _, _, _) -> "SHI"
+    LoadIdx(_, _, _, _) -> "LDX"
+    LoadAuto(_, _, _, _) -> "LDX"
+    StoreAuto(_, _, _, _) -> "STX"
+    Bcc(_, _) -> "Bcc"
+    Syscall(_) -> "SYS"
+    Break -> "SYS"
+    Eret -> "SYS"
+    Wait -> "SYS"
+    Mfsr(_, _) -> "SYS"
+    Mtsr(_, _) -> "SYS"
+    Xsr(_, _) -> "SYS"
+    Tlbp -> "SYS"
+    Tlbwi -> "SYS"
+    Tlbwr -> "SYS"
+    Swap(_, _) -> "SYS"
+    Cas(_, _, _) -> "SYS"
+    Unlk(_) -> "SYS"
+    other -> first_word(format(other))
+
+// Major opcode `major`'s entry: the mnemonic, the group, or "—".
+major_label(major: u32) -> string
+    for func in 0..<32u32
+        legal_long(major, func) match
+            Some(i) -> return major_label(i)
+            None -> ()
+    ILLEGAL
+
+// Function `func` of major `major` (0 for OP, 27 for SYS): the mnemonic, or "—".
+func_label(major: u32, func: u32) -> string = legal_long(major, func) match
+    Some(i) -> first_word(format(i))
+    None -> ILLEGAL
+
+private val HALF_MIXES = [(1, 2), (2, 1), (1, 0), (3, 4)]
+
+private mode_mark(m: Auto) -> string = if m == Auto.PostInc then " [rs]+" else " -[rs]"
+
+// How a quadrant table names a 16-bit form: its mnemonic, with the auto-modify mode where that tells
+// two slots apart, and `Bcc` for the conditional branch.
+private form_label(f: Form) -> string = f match
+    OneReg(_, _) -> "one-register group"
+    LwAuto(m, _, _) -> first_word(format(f)) + mode_mark(m)
+    SwAuto(m, _, _) -> first_word(format(f)) + mode_mark(m)
+    LbuAuto(m, _, _) -> first_word(format(f)) + mode_mark(m)
+    SbAuto(m, _, _) -> first_word(format(f)) + mode_mark(m)
+    BccShort(_, _) -> "Bcc"
+    other -> first_word(format(other))
+
+// The 16-bit slot of quadrant `q`, operation `op5` and bit 15 `x`: the form's label, or "—".
+slot_label(q: u32, op5: u32, x: u32) -> string
+    for m in HALF_MIXES
+        val h = x << 15 | u32(m.1) << 11 | u32(m.0) << 7 | op5 << 2 | q
+
+        decode_form(u16(h)) match
+            Some(f) -> return form_label(f)
+            None -> ()
+    ILLEGAL
+
+// `\def mapmajors`, one `\mapmajor{major}{label}` per major opcode 0-31.
+private majors_macro() -> string
+    var t = str_builder()
+
+    t.push("\\def mapmajors {")
+    for m in 0..<32u32 do t.push(s"\\mapmajor{${m}}{${major_label(m)}}")
+    t.push("}\n")
+    t.finish()
+
+// `\def <name>`, one `\<row>{func}{label}` per function 0-31 of `major`.
+private funcs_macro(name: string, row: string, major: u32) -> string
+    var t = str_builder()
+
+    t.push(s"\\def ${name} {")
+    for f in 0..<32u32 do t.push(s"\\${row}{${f}}{${func_label(major, f)}}")
+    t.push("}\n")
+    t.finish()
+
+// `\def <name>`, one `\mapquad{op5}{x = 0 label}{x = 1 label}` per op5 0-31 of quadrant `q`.
+private quadrant_macro(name: string, q: u32) -> string
+    var t = str_builder()
+
+    t.push(s"\\def ${name} {")
+    for op5 in 0..<32u32 do t.push(s"\\mapquad{${op5}}{${slot_label(q, op5, 0)}}{${slot_label(q, op5, 1)}}")
+    t.push("}\n")
+    t.finish()
+
+// The opcode-map macros Appendix A sets: `mapmajors` (rows `\mapmajor{major}{label}`), `mapfuncs` (OP
+// functions, `\mapfunc{func}{label}`), `mapsysfuncs` (SYS functions, `\mapsysfunc{func}{label}`) and
+// `mapquadzero`, `mapquadone`, `mapquadtwo` (rows `\mapquad{op5}{x=0}{x=1}`).
+opmap() -> string
+    var t = str_builder()
+
+    t.push(majors_macro())
+    t.push(funcs_macro("mapfuncs", "mapfunc", 0))
+    t.push(funcs_macro("mapsysfuncs", "mapsysfunc", 27))
+    t.push(quadrant_macro("mapquadzero", 0))
+    t.push(quadrant_macro("mapquadone", 1))
+    t.push(quadrant_macro("mapquadtwo", 2))
+    t.finish()

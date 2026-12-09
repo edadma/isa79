@@ -1,7 +1,6 @@
 module sh.sysl.isa79.mangen
 
 import sysl.buf.{Buf, buf}
-import isa.sh.sysl.isa79.isa.{AluOp, Form, ImmOp, Inst, PairOp, Reg, encode, reg}
 
 // An instruction format as the manual draws it, read off `isa.encode` rather than written down.
 //
@@ -86,73 +85,31 @@ layout(width: u32, base: u32, owners: Buf[Owner]) -> Buf[Cell]
     cells
 end layout
 
-// `1 << j` as a `w`-bit signed value: the top bit is the negative one.
-signed_bit(j: u32, w: u32) -> int = if j == w - 1 then -(1 << j) else 1 << j
+// An operand of an instruction as the encoder takes it: `width` bits, of which only the values below
+// `limit` are legal when `limit` is not 0 (a system register number is 4 bits and 0-9).
+struct Operand derives Eq, Display
+    name: string
+    width: u32
+    limit: u32
 
-// `op rd, rs, rt`: the 32-bit R format with `op`'s function and major 0.
-alu_long(op: AluOp) -> Buf[Cell]
-    val zero = encode(Inst.Op(op, Reg.R0, Reg.R0, Reg.R0))
+// The format of a `width`-bit instruction whose encoder, `enc`, takes up to four operand values, each
+// the raw bits of the operand named in `ops` (the first operand is `enc`'s first argument, and so on;
+// unused arguments are 0). The encoder is probed: once with all zero, once per operand bit.
+//
+// Operands that are not plain bit-fields (a register, a condition, a system register, a signed
+// immediate) are probed by value too: the encoder turns the raw bits into the enum or the signed
+// number, so the field is named for the operand and its bits are the ones `encode` places. A scaled
+// offset (`LW rd, [rs + uimm5*4]`) is probed at the encoded granularity, since the instruction type
+// holds the unscaled field.
+probe(width: u32, ops: []const Operand, enc: &Fn(u32, u32, u32, u32) -> u32) -> Buf[Cell]
+    val zero = enc(0, 0, 0, 0)
     var owners: Buf[Owner] = buf()
 
-    for j in 0..<4
-        val r = reg(1 << j)
+    for k in 0..<ops.len
+        for j in 0..<ops[k].width
+            var v: [4]u32 = [0, 0, 0, 0]
 
-        owners.push(Owner("rd", j, place(encode(Inst.Op(op, r, Reg.R0, Reg.R0)) ^ zero)))
-        owners.push(Owner("rs", j, place(encode(Inst.Op(op, Reg.R0, r, Reg.R0)) ^ zero)))
-        owners.push(Owner("rt", j, place(encode(Inst.Op(op, Reg.R0, Reg.R0, r)) ^ zero)))
+            v[k] = 1 << j
+            owners.push(Owner(ops[k].name, j, place(enc(v[0], v[1], v[2], v[3]) ^ zero)))
 
-    layout(32, zero, owners)
-
-// `op rd, rs, simm17`: the 32-bit I format with `op`'s major.
-imm_long(op: ImmOp) -> Buf[Cell]
-    val zero = encode(Inst.AluImm(op, Reg.R0, Reg.R0, 0))
-    var owners: Buf[Owner] = buf()
-
-    for j in 0..<4
-        val r = reg(1 << j)
-
-        owners.push(Owner("rd", j, place(encode(Inst.AluImm(op, r, Reg.R0, 0)) ^ zero)))
-        owners.push(Owner("rs", j, place(encode(Inst.AluImm(op, Reg.R0, r, 0)) ^ zero)))
-    for j in 0..<17
-        owners.push(Owner("imm", j, place(encode(Inst.AluImm(op, Reg.R0, Reg.R0, i17(signed_bit(j, 17)))) ^ zero)))
-
-    layout(32, zero, owners)
-
-// `ADDPC rd, imm21`: the 32-bit U format with major 10.
-addpc_long() -> Buf[Cell]
-    val zero = encode(Inst.Addpc(Reg.R0, 0))
-    var owners: Buf[Owner] = buf()
-
-    for j in 0..<4
-        owners.push(Owner("rd", j, place(encode(Inst.Addpc(reg(1 << j), 0)) ^ zero)))
-    for j in 0..<21
-        owners.push(Owner("imm", j, place(encode(Inst.Addpc(Reg.R0, i21(signed_bit(j, 21)))) ^ zero)))
-
-    layout(32, zero, owners)
-
-// A quadrant-1 two-register form, `op rd, rs`.
-pair_short(op: PairOp) -> Buf[Cell]
-    val zero = u32(encode(Form.RegReg(op, Reg.R0, Reg.R0)))
-    var owners: Buf[Owner] = buf()
-
-    for j in 0..<4
-        val r = reg(1 << j)
-
-        owners.push(Owner("rd", j, place(u32(encode(Form.RegReg(op, r, Reg.R0))) ^ zero)))
-        owners.push(Owner("rs", j, place(u32(encode(Form.RegReg(op, Reg.R0, r))) ^ zero)))
-
-    layout(16, zero, owners)
-
-// A quadrant-1 register-and-simm6 form: `ADDI rd, simm6` (`li` false) or `LI rd, simm6` (`li` true).
-imm_short(li: bool) -> Buf[Cell]
-    val zero = u32(encode(short_imm(li, Reg.R0, 0)))
-    var owners: Buf[Owner] = buf()
-
-    for j in 0..<4
-        owners.push(Owner("rd", j, place(u32(encode(short_imm(li, reg(1 << j), 0))) ^ zero)))
-    for j in 0..<6
-        owners.push(Owner("imm", j, place(u32(encode(short_imm(li, Reg.R0, i6(signed_bit(j, 6))))) ^ zero)))
-
-    layout(16, zero, owners)
-
-private short_imm(li: bool, rd: Reg, imm: i6) -> Form = if li then Form.Li(rd, imm) else Form.AddiShort(rd, imm)
+    layout(width, zero, owners)
