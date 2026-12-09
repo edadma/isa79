@@ -4,7 +4,8 @@
    product in the destination register. N and Z are set according to the stored result. V and C are
    not affected.\par\smallskip
    Together with MUL, which gives the low 32 bits, MULH forms the full signed product. A MULH
-   directly after a MUL with the same source registers takes the high half in one cycle; the
+   directly after a MUL with the same source registers, with neither register written by the MUL,
+   takes the high half in one cycle; the
    result is identical either way and only the time differs.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
   {\fmtmulhlong}{}{}{}
