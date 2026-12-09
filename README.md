@@ -18,8 +18,14 @@ sites.
 
 The toolchain is written in [sysl](https://sysl.sh) (0.18.1 or later) as a workspace; `isa/` is its
 first member, the instruction set as data (`decode`, `encode`, `expand`, `compress`, `format`). The
-assembly syntax is in [docs/asm-syntax.md](docs/asm-syntax.md).
+assembly syntax is in [docs/asm-syntax.md](docs/asm-syntax.md). `emu/` is the emulator, which
+counts the bus cycles, loop-mode replays and estimated clocks the design is measured by
+([docs/timing.md](docs/timing.md)); its command `k48emu` runs an image hosted, with the system
+calls of [docs/abi.md](docs/abi.md), or bare from reset (`--bare`), and `--stats` prints the
+counters.
 
 ```
 sysl test .
+sysl build .
+emu/k48emu prog.bin --stats
 ```

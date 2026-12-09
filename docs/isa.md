@@ -226,10 +226,14 @@ returns in one instruction. Flags are unchanged.
 
 - PC in a store list is illegal. A load with W whose list includes the base register is illegal.
   Base r0 (pc) with W is illegal.
-- An empty mask transfers nothing and leaves the base unchanged.
+- An empty mask transfers nothing and leaves the base unchanged; it makes no access, so it cannot
+  fault.
 - A store with W whose list includes the base stores the base's value from before the instruction.
-- The base must be word-aligned. A fault partway through leaves the base unchanged, so the
+- The base must be word-aligned; *misaligned* names the first word the instruction would move
+  (for a pre-decrementing store, rs − 4). A fault partway through leaves the base unchanged, so the
   instruction restarts from the beginning; registers already loaded are loaded again.
+- A PC word with bit 0 set raises *misaligned* on the MOVEM, as a JALR to an odd target does:
+  BADVADDR holds the loaded value and no register changes.
 - MOVEM is not interrupted. At most 17 words move, so it holds off an interrupt for at most 34 bus
   cycles (17 µs at 8 MHz).
 
@@ -307,7 +311,9 @@ All others are illegal.
 - **SWAP and CAS** use a word at an aligned address, held in one locked read-modify-write bus
   sequence (AS stays asserted, as in the 68000's TAS). CAS writes only when it succeeds, and sets Z
   to 1 when it stored, 0 when not; N, C and V are unchanged. Base r0 means pc. In CAS, rd = r0 is
-  illegal (the comparison value would be lost).
+  illegal (the comparison value would be lost). Both are translated as writes before the read
+  starts, so a page with W = 0 raises *TLB modified* (and any fault sets CAUSE's W) even for a CAS
+  that would not have stored.
 
 ### Coprocessor (major 28)
 
@@ -493,7 +499,10 @@ SID       |          0 (31:16)         | 0x48 (15:8) | revision (7:0) |
 - **ENTRYLO's PFN sits where it sits in a physical address**, so ENTRYLO is the frame's address with
   the page bits OR-ed in. Bits 11:3 and 31:24 must be written as 0, or the TLB write raises
   *illegal instruction*.
-- **TLBP** sets INDEX to the matching slot with P = 0, or sets P = 1 when nothing matches.
+- **TLBP** sets INDEX to the matching slot with P = 0, or sets P = 1 and leaves the slot field as
+  it was when nothing matches.
+- **Bits that read as 0**: ENTRYHI's 11:6 and INDEX's 30:5 read as 0 and ignore writes, as
+  STATUS's 31:24 do. EPC's bit 0 reads as 0 too, so ERET always resumes at an even address.
 - **RANDOM** counts down by one every instruction, from 31 to 0 and round again.
 - Two TLB entries that match the same address give an unpredictable translation (they never damage
   the chip). Software must not write a duplicate; TLBP before TLBWR is the usual guard.

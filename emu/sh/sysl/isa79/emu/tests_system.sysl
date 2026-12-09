@@ -172,6 +172,23 @@ an_invalid_entry_and_a_read_only_entry_fault_in_that_order()
 end an_invalid_entry_and_a_read_only_entry_fault_in_that_order
 
 @test
+swap_and_cas_on_a_read_only_page_are_modified_even_when_cas_would_not_store()
+    var t = blank()
+
+    for k in 0..<2
+        val i = if k == 0 then Inst.Swap(Reg.R1, Reg.R2) else Inst.Cas(Reg.R1, Reg.R3, Reg.R2)
+
+        one_user(&t, i)
+        map(&t.m, 3, 0x0005_0000, 0x5_0000, 0, LO_V)
+        t.m.write32(0x5_0000, 1)
+        // CAS compares 2 with 1: it would not store, and still faults.
+        t.m.r[1] = 2
+        t.m.r[2] = 0x0005_0000
+        assert_eq(t.m.step(), Excepted(EXC_TLB_MODIFIED))
+        assert_eq(t.m.cause, EXC_TLB_MODIFIED | 0x100)
+        assert_eq(t.m.r[1], 2)
+
+@test
 translation_puts_the_page_at_its_frame()
     var t = blank()
 
