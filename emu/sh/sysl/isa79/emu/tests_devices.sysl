@@ -1,7 +1,7 @@
 module sh.sysl.isa79.emu
 @tests
 
-// Studio 48's device page (`docs/machine.md`): every register's reads and writes through the CPU's
+// The Bitty ST's device page (`docs/machine.md`): every register's reads and writes through the CPU's
 // own data accesses, the bus errors of the page, the vertical blank, the timer, the key queue and
 // the mouse, and a WAIT's idle time.
 

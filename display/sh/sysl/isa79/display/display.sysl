@@ -1,6 +1,6 @@
 module sh.sysl.isa79.display
 
-// `k48display`: Studio 48 in a window (`docs/machine.md` § In the emulator). The machine runs bare
+// `k48display`: the Bitty ST in a window (`docs/machine.md` § In the emulator). The machine runs bare
 // from reset with the image at `--base`; each pass of the loop hands it the host's input, runs it
 // up to the clock the wall time says it has reached (8 clocks a microsecond), and draws its screen
 // whenever a vertical blank has gone by. `--fast` runs it as fast as the host can instead, drawing
@@ -171,7 +171,7 @@ run(opts: Options, err: *Writer) -> int
         err.write(s"k48display: SDL: ${sdl3.error()}\n".bytes)
         return 2
 
-    val title = s"Studio 48 — ${opts.file}"
+    val title = s"Bitty ST — ${opts.file}"
     val win = sdl3.create_window(title, i32(AREA_WIDTH * opts.zoom), i32(AREA_HEIGHT * opts.zoom), 0) match
         Some(w) -> w
         None ->

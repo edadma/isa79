@@ -1,6 +1,6 @@
 module sh.sysl.isa79.emu
 
-// The host's keys as Studio 48's key codes (`docs/machine.md` § Keyboard and mouse): a host names a
+// The host's keys as the Bitty ST's key codes (`docs/machine.md` § Keyboard and mouse): a host names a
 // physical key by its USB HID usage (what SDL calls a scancode), and the machine by the PC/XT set-1
 // scan code of the same key.
 

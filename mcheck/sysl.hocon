@@ -1,4 +1,4 @@
-// Studio 48 checked by running it (`docs/machine.md`): bare programs written in assembly — the
+// The Bitty ST checked by running it (`docs/machine.md`): bare programs written in assembly — the
 // demo under the repository's `demo/` and the test programs here — assembled with `asm`, linked by
 // `ld`'s bare map and run from reset on `emu`, all in-process. The tests check the vertical-blank
 // interrupt's arrival against the clock, the keyboard queue and the mouse through an interrupt

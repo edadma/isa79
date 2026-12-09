@@ -1,6 +1,6 @@
 module sh.sysl.isa79.emu
 
-// Studio 48's device page (`docs/machine.md`): the video registers and palette, the vertical blank
+// The Bitty ST's device page (`docs/machine.md`): the video registers and palette, the vertical blank
 // and frame counter, the interval timer, and the keyboard queue and mouse, at physical
 // 0xFF_0000–0xFF_FFFF. Registers are 16 bits; `Machine.load` and `Machine.store` route an access
 // there and turn an unassigned offset or a byte access into a bus error. Time is the machine's

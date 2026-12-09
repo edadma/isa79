@@ -37,7 +37,7 @@ counters.
   handler, system calls, a clock interrupt, faults) with user programs that drive each path, walked
   through in [docs/kernel.md](docs/kernel.md); `kcheck/` runs each on the emulator and holds every
   path to its measured cost ([docs/timing.md](docs/timing.md) § Kernel paths, measured).
-- [docs/machine.md](docs/machine.md) — **Studio 48**, a desktop machine around the 48K with the
+- [docs/machine.md](docs/machine.md) — **the Bitty ST**, a desktop machine around the 48K with the
   capabilities of a 1985 68000 desktop: a 32,000-byte screen at 320 × 200 × 16 colours, 640 × 200 × 4
   or 640 × 400 mono, a 512-colour palette, a vertical-blank interrupt, a timer, a keyboard and a
   mouse, all on a device page at physical 0xFF_0000. `k48emu --bare` runs it, and

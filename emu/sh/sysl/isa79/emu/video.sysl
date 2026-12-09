@@ -1,6 +1,6 @@
 module sh.sysl.isa79.emu
 
-// Studio 48's picture (`docs/machine.md` § Video): screen memory, a mode and a palette turned into
+// The Bitty ST's picture (`docs/machine.md` § Video): screen memory, a mode and a palette turned into
 // RGB at the mode's own resolution, and that written as a PNG. Scaling to a window is the front
 // end's business, not this one's.
 
