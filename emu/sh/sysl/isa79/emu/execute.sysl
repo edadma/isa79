@@ -257,7 +257,12 @@ impl Machine
             if va & 3 != 0 then return Err(mem_fault(EXC_MISALIGNED, va, !load, false))
 
             phys[usize(i)] = self.translate(va, !load, false) match
-                Ok(p) -> p
+                Ok(p) ->
+                    if self.device(p) && !(self.dev.assigned(p - IO_BASE) && self.dev.assigned(p + 2 - IO_BASE))
+                        self.stats.data += 2 * u64(k)
+                        return Err(mem_fault(EXC_BUS_ERROR, va, !load, false))
+
+                    p
                 Err(f) ->
                     self.stats.data += 2 * u64(k)
                     return Err(f)
@@ -268,7 +273,7 @@ impl Machine
         if load
             var values: [17]u32 = [0; 17]
 
-            for i in 0..<n do values[usize(i)] = self.read32(phys[usize(i)])
+            for i in 0..<n do values[usize(i)] = self.word_at(phys[usize(i)])
 
             if mask & 1 != 0 && values[usize(n - 1)] & 1 != 0
                 return Err(mem_fault(EXC_MISALIGNED, values[usize(n - 1)], false, false))
@@ -283,20 +288,25 @@ impl Machine
             var values: [17]u32 = [0; 17]
 
             for i in 0..<n do values[usize(i)] = self.get(order[usize(i)])
-            for i in 0..<n do self.write32(phys[usize(i)], values[usize(i)])
+            for i in 0..<n do self.put_word(phys[usize(i)], values[usize(i)])
 
             if wb then self.set(rs.num(), low)
 
         Ok(())
     end movem
 
-    // A word access for SWAP and CAS, translated as a write since the locked sequence writes.
+    // A word access for SWAP and CAS, translated as a write since the locked sequence writes. No
+    // device takes a locked cycle, so the device page answers it with a bus error.
     private locked(*self, rs: Reg, at: u32) -> Result[u32, Fault]
         val va = self.base(rs, at)
 
         if va & 3 != 0 then return Err(mem_fault(EXC_MISALIGNED, va, true, false))
 
-        self.translate(va, true, false)
+        val p = self.translate(va, true, false)?
+
+        if self.device(p) then return Err(mem_fault(EXC_BUS_ERROR, va, true, false))
+
+        Ok(p)
 
     // ---- system ----
 

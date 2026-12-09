@@ -1,0 +1,503 @@
+module sh.sysl.isa79.emu
+@tests
+
+// Studio 48's device page (`docs/machine.md`): every register's reads and writes through the CPU's
+// own data accesses, the bus errors of the page, the vertical blank, the timer, the key queue and
+// the mouse, and a WAIT's idle time.
+
+import isa.sh.sysl.isa79.isa.{Inst, Form, Reg, Cond, PairOp, LoadWidth, StoreWidth}
+
+// The device page in the kernel window, and a register's address there.
+val PAGE: u32 = WINDOW + IO_BASE
+
+private reg(offset: u32) -> u32 = PAGE + offset
+
+// A bare machine after reset.
+private fresh_bare(t: *Bench) = bare(t, code())
+
+// The halfword register at `offset`, read with a halfword load.
+private rd(m: *Machine, offset: u32) -> u32 = m.load(reg(offset), 2).unwrap()
+
+// Writes the halfword register at `offset`.
+private wr(m: *Machine, offset: u32, v: u32) = assert_eq(m.store(reg(offset), 2, v), Ok(()))
+
+// A bus error on the data access at `va`.
+private berr(va: u32, write: bool) -> Fault = mem_fault(EXC_BUS_ERROR, va, write, false)
+
+@test
+every_register_reads_its_reset_value()
+    var t = blank()
+
+    fresh_bare(&t)
+
+    for r in [R_VBASE_LO, R_VBASE_HI, R_VMODE, R_VCTRL, R_VSTAT, R_VFRAME_LO, R_VFRAME_HI, R_TPERIOD, R_TCTRL, R_TSTAT,
+            R_ISTAT, R_ICTRL, R_KEY, R_MBUTTONS, R_MDX, R_MDY]
+        assert_eq(rd(&t.m, r), 0)
+
+    for n in 0..<16 do assert_eq(rd(&t.m, R_PALETTE + 2 * u32(n)), u32(RESET_PALETTE[n]))
+
+    assert_eq(rd(&t.m, R_PALETTE), 0x777)
+    assert_eq(rd(&t.m, R_PALETTE + 2), 0x000)
+    assert_eq(t.m.dev.frame_end, FRAME_60)
+
+@test
+the_screen_base_is_256_byte_aligned_and_one_word_sets_it()
+    var t = blank()
+
+    fresh_bare(&t)
+    assert_eq(t.m.store(reg(R_VBASE_LO), 4, 0xAB12_3456), Ok(()))
+    assert_eq(rd(&t.m, R_VBASE_LO), 0x3400)
+    assert_eq(rd(&t.m, R_VBASE_HI), 0x12)
+    assert_eq(t.m.load(reg(R_VBASE_LO), 4), Ok(0x12_3400))
+    // Each half alone.
+    wr(&t.m, R_VBASE_HI, 0xFF07)
+    assert_eq(t.m.load(reg(R_VBASE_LO), 4), Ok(0x07_3400))
+    wr(&t.m, R_VBASE_LO, 0x99FF)
+    assert_eq(t.m.load(reg(R_VBASE_LO), 4), Ok(0x07_9900))
+
+@test
+the_screen_base_takes_effect_at_the_next_vertical_blank()
+    var t = blank()
+
+    fresh_bare(&t)
+    assert_eq(t.m.store(reg(R_VBASE_LO), 4, 0x1_0000), Ok(()))
+    assert_eq(t.m.dev.shown, 0)
+    t.m.dev.advance(FRAME_60 - 1)
+    assert_eq(t.m.dev.shown, 0)
+    t.m.dev.advance(FRAME_60)
+    assert_eq(t.m.dev.shown, 0x1_0000)
+
+@test
+vmode_holds_the_mode_and_the_50hz_bit()
+    var t = blank()
+
+    fresh_bare(&t)
+    wr(&t.m, R_VMODE, 1)
+    assert_eq(rd(&t.m, R_VMODE), 1)
+    wr(&t.m, R_VMODE, 2 | VMODE_50HZ)
+    assert_eq(rd(&t.m, R_VMODE), 6)
+    // Bits above 2 read 0.
+    wr(&t.m, R_VMODE, 0xFFF8)
+    assert_eq(rd(&t.m, R_VMODE), 0)
+    // A write of mode 3 leaves the mode, and still sets the 50 Hz bit.
+    wr(&t.m, R_VMODE, 1)
+    wr(&t.m, R_VMODE, 3 | VMODE_50HZ)
+    assert_eq(rd(&t.m, R_VMODE), 1 | VMODE_50HZ)
+    wr(&t.m, R_VMODE, 3)
+    assert_eq(rd(&t.m, R_VMODE), 1)
+
+@test
+each_mode_has_its_frame_length()
+    assert_eq(frame_clocks(MODE_LOW), 133_333)
+    assert_eq(frame_clocks(MODE_MEDIUM), 133_333)
+    assert_eq(frame_clocks(MODE_LOW | VMODE_50HZ), 160_000)
+    assert_eq(frame_clocks(MODE_MEDIUM | VMODE_50HZ), 160_000)
+    assert_eq(frame_clocks(MODE_MONO), 112_676)
+    assert_eq(frame_clocks(MODE_MONO | VMODE_50HZ), 112_676)
+
+@test
+a_mode_change_times_the_frame_after_the_current_one()
+    var t = blank()
+
+    fresh_bare(&t)
+    wr(&t.m, R_VMODE, MODE_MONO)
+    // The current frame keeps the 60 Hz length it began with.
+    t.m.dev.advance(FRAME_60 - 1)
+    assert_eq(t.m.dev.frame, 0)
+    t.m.dev.advance(FRAME_60)
+    assert_eq(t.m.dev.frame, 1)
+    assert_eq(t.m.dev.frame_end, FRAME_60 + FRAME_71)
+    t.m.dev.advance(FRAME_60 + 3 * FRAME_71)
+    assert_eq(t.m.dev.frame, 4)
+
+@test
+the_vertical_blank_is_flagged_counted_and_acknowledged()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.dev.advance(FRAME_60)
+    assert_eq(rd(&t.m, R_VSTAT), 1)
+    assert_eq(rd(&t.m, R_VFRAME_LO), 1)
+    // Without VCTRL the line stays low.
+    assert_eq(t.m.dev.lines(), 0)
+    wr(&t.m, R_VCTRL, 0xFFFF)
+    assert_eq(rd(&t.m, R_VCTRL), 1)
+    assert_eq(t.m.dev.lines(), u32(1) << VBLANK_LEVEL)
+    assert_eq(t.m.pending(), VBLANK_LEVEL)
+    // A write of 0 changes nothing; a 1 clears it.
+    wr(&t.m, R_VSTAT, 0)
+    assert_eq(rd(&t.m, R_VSTAT), 1)
+    wr(&t.m, R_VSTAT, 1)
+    assert_eq(rd(&t.m, R_VSTAT), 0)
+    assert_eq(t.m.pending(), 0)
+
+@test
+the_frame_counter_reads_as_one_word_and_ignores_writes()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.dev.frame = 0x0001_FFFF
+    assert_eq(t.m.load(reg(R_VFRAME_LO), 4), Ok(0x0001_FFFF))
+    assert_eq(rd(&t.m, R_VFRAME_HI), 1)
+    wr(&t.m, R_VFRAME_LO, 5)
+    assert_eq(t.m.store(reg(R_VFRAME_LO), 4, 0), Ok(()))
+    assert_eq(t.m.load(reg(R_VFRAME_LO), 4), Ok(0x0001_FFFF))
+    t.m.dev.advance(t.m.dev.frame_end)
+    assert_eq(t.m.load(reg(R_VFRAME_LO), 4), Ok(0x0002_0000))
+
+@test
+palette_entries_hold_nine_bits()
+    var t = blank()
+
+    fresh_bare(&t)
+
+    for n in 0..<16 do wr(&t.m, R_PALETTE + 2 * u32(n), u32(n) * 0x111 | 0xF888)
+    for n in 0..<16 do assert_eq(rd(&t.m, R_PALETTE + 2 * u32(n)), u32(n) * 0x111 & 0x777)
+
+    // Two entries as one word.
+    assert_eq(t.m.store(reg(R_PALETTE + 4), 4, 0x0123_0765), Ok(()))
+    assert_eq(rd(&t.m, R_PALETTE + 4), 0x765)
+    assert_eq(rd(&t.m, R_PALETTE + 6), 0x123)
+
+@test
+the_timer_expires_every_period_and_is_acknowledged()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.stats.clocks = 1000
+    wr(&t.m, R_TPERIOD, 625)
+    assert_eq(rd(&t.m, R_TPERIOD), 625)
+    assert_eq(t.m.dev.expiry, 1000 + 40_000)
+    t.m.dev.advance(40_999)
+    assert_eq(rd(&t.m, R_TSTAT), 0)
+    t.m.dev.advance(41_000)
+    assert_eq(rd(&t.m, R_TSTAT), 1)
+    assert_eq(t.m.dev.expiry, 81_000)
+    // The line only with TCTRL.
+    assert_eq(t.m.dev.lines(), 0)
+    wr(&t.m, R_TCTRL, 3)
+    assert_eq(rd(&t.m, R_TCTRL), 1)
+    assert_eq(t.m.dev.lines(), u32(1) << TIMER_LEVEL)
+    wr(&t.m, R_TSTAT, 1)
+    assert_eq(rd(&t.m, R_TSTAT), 0)
+    assert_eq(t.m.dev.lines(), 0)
+    // Stopped, it never expires.
+    wr(&t.m, R_TPERIOD, 0)
+    t.m.dev.advance(1_000_000)
+    assert_eq(rd(&t.m, R_TSTAT), 0)
+
+@test
+keys_queue_in_order_and_a_read_removes_one()
+    var t = blank()
+
+    fresh_bare(&t)
+    assert_eq(rd(&t.m, R_KEY), 0)
+    t.m.key(0x1E, false)
+    t.m.key(0x1E, true)
+    t.m.key(0x39, false)
+    assert_eq(rd(&t.m, R_ISTAT), IS_KEY)
+    assert_eq(rd(&t.m, R_KEY), 0x801E)
+    assert_eq(rd(&t.m, R_KEY), 0x811E)
+    assert_eq(rd(&t.m, R_KEY), 0x8039)
+    assert_eq(rd(&t.m, R_KEY), 0)
+    assert_eq(rd(&t.m, R_ISTAT), 0)
+    // KEY ignores writes.
+    wr(&t.m, R_KEY, 0x8001)
+    assert_eq(rd(&t.m, R_KEY), 0)
+
+@test
+a_full_key_queue_drops_the_event_and_says_so()
+    var t = blank()
+
+    fresh_bare(&t)
+
+    for i in 0..<33 do t.m.key(u8(i), false)
+
+    assert_eq(rd(&t.m, R_ISTAT), IS_KEY | IS_OVERRUN)
+    // The first 32 are there, around the ring.
+    for i in 0..<32 do assert_eq(rd(&t.m, R_KEY), 0x8000 | u32(i))
+
+    assert_eq(rd(&t.m, R_KEY), 0)
+    t.m.key(7, true)
+    assert_eq(rd(&t.m, R_KEY), 0x8107)
+    // The overrun bit stays until a 1 clears it; bit 0 is not cleared by a write.
+    t.m.key(8, false)
+    wr(&t.m, R_ISTAT, 0)
+    assert_eq(rd(&t.m, R_ISTAT), IS_KEY | IS_OVERRUN)
+    wr(&t.m, R_ISTAT, 0xFFFF)
+    assert_eq(rd(&t.m, R_ISTAT), IS_KEY)
+
+@test
+mouse_motion_accumulates_and_a_read_clears_it()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.mouse_move(5, -3)
+    t.m.mouse_move(2, -1)
+    assert_eq(rd(&t.m, R_ISTAT), IS_MOUSE)
+    assert_eq(rd(&t.m, R_MDX), 7)
+    assert_eq(rd(&t.m, R_MDX), 0)
+    // Signed: LH sign-extends it.
+    assert_eq(t.m.load(reg(R_MDY), 2), Ok(0xFFFC))
+    t.m.mouse_move(0, -4)
+    t.m.r[2] = reg(R_MDY)
+    ex(&t.m, Inst.Load(LoadWidth.Lh, Reg.R1, Reg.R2, 0))
+    assert_eq(t.m.r[1], 0xFFFF_FFFC)
+    assert_eq(rd(&t.m, R_MDY), 0)
+    // The mouse bit stays until acknowledged.
+    assert_eq(rd(&t.m, R_ISTAT), IS_MOUSE)
+    wr(&t.m, R_ISTAT, IS_MOUSE)
+    assert_eq(rd(&t.m, R_ISTAT), 0)
+    // No motion is no event.
+    t.m.mouse_move(0, 0)
+    assert_eq(rd(&t.m, R_ISTAT), 0)
+
+@test
+mouse_motion_saturates()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.mouse_move(30_000, -30_000)
+    t.m.mouse_move(30_000, -30_000)
+    assert_eq(rd(&t.m, R_MDX), 32767)
+    assert_eq(rd(&t.m, R_MDY), u32.wrap(-32767) & 0xFFFF)
+
+@test
+mouse_buttons_are_held_and_a_change_is_an_event()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.mouse_button(0, true)
+    t.m.mouse_button(1, true)
+    assert_eq(rd(&t.m, R_MBUTTONS), 3)
+    assert_eq(rd(&t.m, R_ISTAT), IS_MOUSE)
+    wr(&t.m, R_ISTAT, IS_MOUSE)
+    // Pressing a held button again changes nothing.
+    t.m.mouse_button(0, true)
+    assert_eq(rd(&t.m, R_ISTAT), 0)
+    t.m.mouse_button(0, false)
+    t.m.mouse_button(2, true)
+    assert_eq(rd(&t.m, R_MBUTTONS), 6)
+    assert_eq(rd(&t.m, R_ISTAT), IS_MOUSE)
+    // MBUTTONS ignores writes.
+    wr(&t.m, R_MBUTTONS, 0)
+    assert_eq(rd(&t.m, R_MBUTTONS), 6)
+
+@test
+input_interrupts_follow_icntl()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.key(1, false)
+    t.m.mouse_move(1, 0)
+    assert_eq(t.m.dev.lines(), 0)
+    wr(&t.m, R_ICTRL, 0xFFFD)
+    assert_eq(rd(&t.m, R_ICTRL), 1)
+    assert_eq(t.m.dev.lines(), u32(1) << INPUT_LEVEL)
+    // Draining the queue drops the line; the mouse is not enabled.
+    rd(&t.m, R_KEY)
+    assert_eq(t.m.dev.lines(), 0)
+    wr(&t.m, R_ICTRL, 2)
+    assert_eq(t.m.dev.lines(), u32(1) << INPUT_LEVEL)
+    wr(&t.m, R_ISTAT, IS_MOUSE)
+    assert_eq(t.m.dev.lines(), 0)
+
+@test
+unassigned_device_addresses_are_bus_errors()
+    var t = blank()
+
+    fresh_bare(&t)
+
+    for off in [u32(0x00A), 0x010, 0x03E, 0x060, 0x0FE, 0x106, 0x1FE, 0x20C, 0x400, 0x8000, 0xFFFE]
+        assert_eq(t.m.load(reg(off), 2), Err(berr(reg(off), false)))
+        assert_eq(t.m.store(reg(off), 2, 0), Err(berr(reg(off), true)))
+
+    // A word with one unassigned half: neither half happens.
+    t.m.dev.advance(FRAME_60)
+    assert_eq(t.m.store(reg(R_VSTAT), 4, 1), Err(berr(reg(R_VSTAT), true)))
+    assert_eq(rd(&t.m, R_VSTAT), 1)
+    assert_eq(t.m.load(reg(R_VSTAT), 4), Err(berr(reg(R_VSTAT), false)))
+    // A word load of KEY and MBUTTONS reads both, consuming the event.
+    t.m.key(3, false)
+    t.m.mouse_button(1, true)
+    assert_eq(t.m.load(reg(R_KEY), 4), Ok(0x0002_8003))
+    assert_eq(rd(&t.m, R_KEY), 0)
+
+@test
+byte_accesses_to_the_device_page_are_bus_errors()
+    var t = blank()
+
+    fresh_bare(&t)
+    assert_eq(t.m.load(reg(R_VMODE), 1), Err(berr(reg(R_VMODE), false)))
+    assert_eq(t.m.load(reg(R_VMODE + 1), 1), Err(berr(reg(R_VMODE + 1), false)))
+    assert_eq(t.m.store(reg(R_VMODE), 1, 2), Err(berr(reg(R_VMODE), true)))
+    assert_eq(rd(&t.m, R_VMODE), 0)
+    t.m.r[2] = reg(R_VMODE)
+    assert_eq(t.m.execute(Inst.Load(LoadWidth.Lbu, Reg.R1, Reg.R2, 0), AT, 4), Err(berr(reg(R_VMODE), false)))
+    assert_eq(t.m.execute(Inst.Store(StoreWidth.Sb, Reg.R1, Reg.R2, 0), AT, 4), Err(berr(reg(R_VMODE), true)))
+    // A misaligned halfword is misaligned first.
+    assert_eq(t.m.load(reg(R_VMODE + 1), 2), Err(mem_fault(EXC_MISALIGNED, reg(R_VMODE + 1), false, false)))
+
+@test
+swap_and_cas_on_the_device_page_are_bus_errors()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.r[2] = reg(R_VBASE_LO)
+    t.m.r[1] = 0x1_0000
+    assert_eq(t.m.execute(Inst.Swap(Reg.R1, Reg.R2), AT, 4), Err(berr(reg(R_VBASE_LO), true)))
+    assert_eq(t.m.execute(Inst.Cas(Reg.R1, Reg.R3, Reg.R2), AT, 4), Err(berr(reg(R_VBASE_LO), true)))
+    assert_eq(t.m.dev.base, 0)
+
+@test
+movem_moves_device_words_as_halfword_pairs()
+    var t = blank()
+
+    fresh_bare(&t)
+    // Store r1, r2 to VBASE and VMODE/VCTRL; then load them back.
+    t.m.r[15] = reg(R_VBASE_LO)
+    t.m.r[1] = 0x00AB_CD00
+    t.m.r[2] = 0x0001_0002
+    ex(&t.m, Inst.Movem(false, false, Reg.R15, 0x6))
+    assert_eq(t.m.dev.base, 0xAB_CD00)
+    assert_eq(rd(&t.m, R_VMODE), 2)
+    assert_eq(rd(&t.m, R_VCTRL), 1)
+    t.m.r[1] = 0
+    t.m.r[2] = 0
+    ex(&t.m, Inst.Movem(true, false, Reg.R15, 0x6))
+    assert_eq(t.m.r[1], 0x00AB_CD00)
+    assert_eq(t.m.r[2], 0x0001_0002)
+    // A list running into an unassigned word faults on it, having changed nothing.
+    t.m.r[15] = reg(R_VSTAT)
+    assert_eq(t.m.execute(Inst.Movem(true, false, Reg.R15, 0x2), AT, 4), Err(berr(reg(R_VSTAT), false)))
+
+@test
+an_instruction_fetch_from_the_device_page_is_a_bus_error()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.pc = PAGE
+    assert_eq(t.m.step(), Excepted(EXC_BUS_ERROR))
+    assert_eq(t.m.badvaddr, PAGE)
+    // F, the fetch bit.
+    assert_eq(t.m.cause & 0x200, 0x200)
+
+@test
+a_device_access_costs_what_a_memory_access_costs()
+    var t = blank()
+
+    fresh_bare(&t)
+
+    val d = t.m.stats.data
+
+    rd(&t.m, R_VMODE)
+    assert_eq(t.m.stats.data, d + 1)
+    t.m.load(reg(R_VBASE_LO), 4)
+    assert_eq(t.m.stats.data, d + 3)
+    wr(&t.m, R_VMODE, 0)
+    assert_eq(t.m.stats.data, d + 4)
+    // A bus error never reached the bus.
+    t.m.load(reg(0x00A), 2)
+    assert_eq(t.m.stats.data, d + 4)
+
+@test
+hosted_mode_has_no_device_page()
+    var t = blank()
+
+    hosted(&t, code(), [])
+    assert(!t.m.io)
+    // Supervisor-free: reach the top of memory through its identity mapping.
+    assert_eq(t.m.store(IO_BASE + 0x00A, 2, 0x1234), Ok(()))
+    assert_eq(t.m.load(IO_BASE + 0x00A, 2), Ok(0x1234))
+    assert_eq(t.m.load(IO_BASE + 1, 1), Ok(0))
+
+@test
+a_wait_runs_the_clock_to_the_next_vertical_blank()
+    var t = blank()
+    var c = code()
+
+    c.long(Inst.Wait)
+    bare(&t, c)
+    wr(&t.m, R_VCTRL, 1)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | ST_IE
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Waiting)
+    assert_eq(t.m.stats.clocks, FRAME_60)
+    assert_eq(t.m.dev.frame, 1)
+    assert_eq(t.m.step(), Interrupted)
+    assert_eq(t.m.cause, EXC_INTERRUPT | VBLANK_LEVEL << 5)
+    assert_eq(t.m.epc, AT + 4)
+
+@test
+a_wait_no_enabled_device_can_end_halts()
+    var t = blank()
+    var c = code()
+
+    c.long(Inst.Wait)
+    bare(&t, c)
+    // The vertical blank enabled, but masked at its level.
+    wr(&t.m, R_VCTRL, 1)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | u32(4) << MASK_SHIFT | ST_IE
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Halted)
+    assert_eq(t.m.stats.clocks, 4 * 2)
+
+@test
+a_wait_for_input_halts_unless_a_host_feeds_it()
+    var t = blank()
+    var c = code()
+
+    c.long(Inst.Wait)
+    bare(&t, c)
+    wr(&t.m, R_ICTRL, 1)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | ST_IE
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Halted)
+    // With a host, idle time passes a frame at a time until a key comes.
+    t.m.host_input = true
+    t.m.waiting = true
+    assert_eq(t.m.step(), Waiting)
+    assert_eq(t.m.stats.clocks, FRAME_60)
+    assert_eq(t.m.step(), Waiting)
+    assert_eq(t.m.stats.clocks, 2 * FRAME_60)
+    t.m.key(0x1C, false)
+    assert_eq(t.m.step(), Interrupted)
+    assert_eq(t.m.cause, EXC_INTERRUPT | INPUT_LEVEL << 5)
+
+@test
+a_device_line_stays_asserted_until_the_device_is_acknowledged()
+    var t = blank()
+
+    fresh_bare(&t)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | ST_IE
+    wr(&t.m, R_VCTRL, 1)
+    t.m.dev.advance(FRAME_60)
+    assert_eq(t.m.step(), Interrupted)
+    // Taking it did not acknowledge it.
+    assert_eq(t.m.pending(), VBLANK_LEVEL)
+    wr(&t.m, R_VSTAT, 1)
+    assert_eq(t.m.pending(), 0)
+
+@test
+the_vertical_blank_interrupts_at_the_first_boundary_after_its_clock()
+    var t = blank()
+    var c = code()
+
+    // A loop of a no-op and a branch back, forever: 2 clocks each from the queue after the first pass.
+    c.form(Form.RegReg(PairOp.Mv, Reg.R0, Reg.R0))
+    c.form(Form.BccShort(Cond.Bra, -1))
+    bare(&t, c)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | ST_IE
+    wr(&t.m, R_VCTRL, 1)
+
+    var before: u64 = 0
+
+    loop
+        before = t.m.stats.clocks
+
+        if t.m.step() == Interrupted then break
+
+    // The step before the interrupt ended at or past the frame's end, and the one before it short.
+    assert(t.m.dev.frame == 1)
+    assert(before >= FRAME_60)
+    assert(before < FRAME_60 + 4)

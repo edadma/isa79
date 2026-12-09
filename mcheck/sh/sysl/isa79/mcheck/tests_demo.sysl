@@ -1,0 +1,116 @@
+module sh.sysl.isa79.mcheck
+@tests
+
+// The demo, `demo/bars.s`: its colour bars and its checkerboard checked pixel for pixel on the
+// machine's screen, and the same pictures as `k48emu --bare --snapshot-at` writes them.
+
+import sysl.fs.{make_temp_dir, read_bytes, remove_dir_all}
+import sysl.io.{bytes_reader, bytes_writer}
+import sysl.text.from_utf8_lossy
+import emu.sh.sysl.isa79.emu.{Event, Screen, RESET_PALETTE, parse_args, rgb_of, run_image}
+import ld.sh.sysl.isa79.ld.Linked
+import sh.sysl.png
+
+// The demo, linked.
+private demo() -> Linked = linked("bars.s", demo_text("bars.s"))
+
+// Runs `r`'s machine until the vertical blank that ends frame `frame`.
+private run_to(r: *Rig, frame: u32)
+    for _ in 0..<50_000_000
+        r.m.step() match
+            Event.Ran | Event.Interrupted | Event.Waiting -> ()
+            e -> panic(s"the demo stopped with ${e}")
+
+        if r.m.dev.frame == frame then return
+
+    panic(s"the demo did not reach frame ${frame}")
+
+// The colour bars: sixteen of 20 pixels, palette entries 0–15 left to right, on every line.
+private bars_ok(width: usize, height: usize, at: (usize, usize) -> u32)
+    assert_eq(width, 320)
+    assert_eq(height, 200)
+
+    for y in 0..<height
+        for x in 0..<width do assert_eq(at(x, y), rgb_of(RESET_PALETTE[x / 20]))
+
+// The checkerboard: 8 × 8 squares, white (entry 0) at the top left.
+private checks_ok(width: usize, height: usize, at: (usize, usize) -> u32)
+    assert_eq(width, 640)
+    assert_eq(height, 400)
+
+    for y in 0..<height
+        for x in 0..<width
+            val black = (x / 8 + y / 8) % 2 == 1
+
+            assert_eq(at(x, y), if black then 0x00_0000 else 0xFF_FFFF)
+
+@test
+the_demo_shows_colour_bars_then_a_checkerboard()
+    var r = rig()
+
+    load(&r, demo())
+    run_to(&r, 10)
+
+    val bars = r.m.screen()
+
+    bars_ok(bars.width, bars.height, (x, y) -> bars.at(x, y))
+    assert_eq(r.m.dev.mode, 0)
+    run_to(&r, 40)
+
+    val checks = r.m.screen()
+
+    checks_ok(checks.width, checks.height, (x, y) -> checks.at(x, y))
+    assert_eq(r.m.dev.mode, 2)
+    assert_eq(r.m.dev.shown, 0x2_0000)
+
+@test
+k48emu_snapshots_the_demo_as_png()
+    val dir = make_temp_dir("k48emu-snap").unwrap()
+    val l = demo()
+    val a = s"${dir}/bars.png"
+    val b = s"${dir}/checks.png"
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    val opts = parse_args(["k48emu", "bars.bin", "--bare", "--snapshot-at", s"10:${a}", "--snapshot-at", s"40:${b}"]).unwrap()
+
+    assert_eq(run_image(l.image.view(), opts, &out, &err, &input), 0)
+    assert_eq(from_utf8_lossy(err.view()), "")
+
+    val bars = png.decode(read_bytes(a).unwrap()).unwrap()
+
+    bars_ok(bars.width, bars.height, (x, y) -> rgb(bars.at(x, y)))
+
+    val checks = png.decode(read_bytes(b).unwrap()).unwrap()
+
+    checks_ok(checks.width, checks.height, (x, y) -> rgb(checks.at(x, y)))
+    remove_dir_all(dir).unwrap()
+
+// A PNG pixel as 0xRRGGBB.
+private rgb(p: png.Rgba) -> u32 = u32(p.r) << 16 | u32(p.g) << 8 | u32(p.b)
+
+@test
+a_snapshot_after_the_machine_halts_is_an_error()
+    val l = linked("halt.s", ".section .vectors, text\nreset: LI r1, 9\n WAIT\n")
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    val opts = parse_args(["k48emu", "halt.bin", "--bare", "--snapshot-at", "3:never.png"]).unwrap()
+
+    assert_eq(run_image(l.image.view(), opts, &out, &err, &input), 3)
+    assert_eq(from_utf8_lossy(err.view()), "k48emu: the machine halted at frame 0, before every snapshot was taken\n")
+
+@test
+snapshot_options_are_checked()
+    assert(parse_args(["k48emu", "a.bin", "--snapshot-at", "3:a.png"]) is Err(_))
+    assert(parse_args(["k48emu", "a.bin", "--bare", "--snapshot-at", "0:a.png"]) is Err(_))
+    assert(parse_args(["k48emu", "a.bin", "--bare", "--snapshot-at", "3:"]) is Err(_))
+    assert(parse_args(["k48emu", "a.bin", "--bare", "--snapshot-at", "a.png"]) is Err(_))
+    assert(parse_args(["k48emu", "a.bin", "--bare", "--snapshot-at"]) is Err(_))
+
+    val o = parse_args(["k48emu", "a.bin", "--bare", "--snapshot-at", "0x10:x/a.png", "--snapshot-at", "2:b.png"]).unwrap()
+
+    assert_eq(o.snapshots.len(), 2)
+    assert_eq(o.snapshots[0].frame, 16)
+    assert_eq(o.snapshots[0].file, "x/a.png")
+    assert_eq(o.snapshots[1].frame, 2)

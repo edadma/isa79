@@ -1,0 +1,221 @@
+module sh.sysl.isa79.emu
+@tests
+
+// The picture (`docs/machine.md` § Video): each mode rendered from hand-built screen memory, pixel
+// by pixel; the palette's colours; the end of RAM; and a PNG of the screen read back.
+
+import sysl.buf.{Buf, buf, buf_filled}
+import sh.sysl.png
+
+// Where the test screens sit, physically.
+val SCREEN: u32 = 0x1_0000
+
+// The machine's screen with `bytes` stored from `SCREEN` and mode `mode` shown from there.
+private shown(t: *Bench, mode: u32, bytes: []const (u32, u8)) -> Screen
+    bare(t, code())
+
+    for b in bytes do t.m.write8(SCREEN + b.0, u32(b.1))
+
+    t.m.dev.base = SCREEN
+    t.m.dev.mode = mode
+    t.m.dev.advance(t.m.dev.frame_end)
+    t.m.screen()
+
+@test
+palette_levels_repeat_their_bits()
+    assert_eq(rgb_of(0x000), 0x00_0000)
+    assert_eq(rgb_of(0x777), 0xFF_FFFF)
+    assert_eq(rgb_of(0x700), 0xFF_0000)
+    assert_eq(rgb_of(0x070), 0x00_FF00)
+    assert_eq(rgb_of(0x007), 0x00_00FF)
+    // 1 → 0x24, 3 → 0x6D, 4 → 0x92, 6 → 0xDB.
+    assert_eq(rgb_of(0x134), 0x24_6D92)
+    assert_eq(rgb_of(0x600), 0xDB_0000)
+
+@test
+mode_0_is_four_bits_a_pixel_leftmost_low()
+    var t = blank()
+    val s = shown(&t, MODE_LOW, [(0, 0x21), (1, 0x43), (160, 0x5F), (199 * 160 + 159, 0xF0)])
+
+    assert_eq(s.width, 320)
+    assert_eq(s.height, 200)
+    assert_eq(s.at(0, 0), 0x00_0000)
+    assert_eq(s.at(1, 0), 0xFF_0000)
+    assert_eq(s.at(2, 0), 0x00_FF00)
+    assert_eq(s.at(3, 0), 0x00_00FF)
+    // Pixel 4 onward is 0, white.
+    assert_eq(s.at(4, 0), 0xFF_FFFF)
+    // Line 1: 15, then 5.
+    assert_eq(s.at(0, 1), rgb_of(0x737))
+    assert_eq(s.at(1, 1), rgb_of(0x770))
+    assert_eq(s.at(318, 199), 0xFF_FFFF)
+    assert_eq(s.at(319, 199), 0xFF_6DFF)
+
+@test
+mode_1_is_two_bits_a_pixel_leftmost_low()
+    var t = blank()
+    val s = shown(&t, MODE_MEDIUM, [(0, 0xE4), (160, 0x1B), (31_999, 0xC0)])
+
+    assert_eq(s.width, 640)
+    assert_eq(s.height, 200)
+    // 0xE4 = 11 10 01 00: pixels 0, 1, 2, 3.
+    assert_eq(s.at(0, 0), 0xFF_FFFF)
+    assert_eq(s.at(1, 0), 0x00_0000)
+    assert_eq(s.at(2, 0), 0xFF_0000)
+    assert_eq(s.at(3, 0), 0x00_FF00)
+    // 0x1B = 00 01 10 11: pixels 3, 2, 1, 0.
+    assert_eq(s.at(0, 1), 0x00_FF00)
+    assert_eq(s.at(3, 1), 0xFF_FFFF)
+    assert_eq(s.at(638, 199), 0xFF_FFFF)
+    assert_eq(s.at(639, 199), 0x00_FF00)
+
+@test
+mode_2_is_one_bit_a_pixel_leftmost_low()
+    var t = blank()
+    val s = shown(&t, MODE_MONO, [(0, 0x01), (1, 0x80), (80, 0xFF), (31_999, 0x80)])
+
+    assert_eq(s.width, 640)
+    assert_eq(s.height, 400)
+    assert_eq(s.at(0, 0), 0x00_0000)
+    assert_eq(s.at(1, 0), 0xFF_FFFF)
+    assert_eq(s.at(7, 0), 0xFF_FFFF)
+    assert_eq(s.at(15, 0), 0x00_0000)
+    for x in 0..<8 do assert_eq(s.at(x, 1), 0x00_0000)
+    assert_eq(s.at(8, 1), 0xFF_FFFF)
+    assert_eq(s.at(638, 399), 0xFF_FFFF)
+    assert_eq(s.at(639, 399), 0x00_0000)
+
+@test
+the_palette_colours_every_mode()
+    var t = blank()
+
+    // Mode 1, pixel 0 = entry 2, recoloured.
+    bare(&t, code())
+    t.m.write8(SCREEN, 2)
+    t.m.dev.base = SCREEN
+    t.m.dev.mode = MODE_MEDIUM
+    t.m.dev.palette[2] = 0x123
+    t.m.dev.advance(t.m.dev.frame_end)
+    assert_eq(t.m.screen().at(0, 0), rgb_of(0x123))
+    // Mode 2 shows entries 0 and 1 only: entry 0 recoloured, the rest of the line is it.
+    t.m.dev.mode = MODE_MONO
+    t.m.dev.palette[0] = 0x007
+    assert_eq(t.m.screen().at(0, 0), 0x00_00FF)
+    assert_eq(t.m.screen().at(1, 0), 0x00_0000)
+
+@test
+the_screen_is_drawn_from_the_latched_base()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.write8(0x100, 0x11)
+    t.m.write8(SCREEN, 0x22)
+    t.m.dev.base = 0x100
+    t.m.dev.advance(t.m.dev.frame_end)
+    t.m.dev.base = SCREEN
+    // Still the old base until the next vertical blank.
+    assert_eq(t.m.screen().at(0, 0), 0x00_0000)
+    t.m.dev.advance(t.m.dev.frame_end)
+    assert_eq(t.m.screen().at(0, 0), 0xFF_0000)
+
+@test
+a_screen_past_the_end_of_ram_shows_zeros_there()
+    var t = blank()
+
+    bare(&t, code())
+    // The last 256-byte line before the device page: 256 bytes of RAM, then the page.
+    t.m.write8(IO_BASE - 1, 0x11)
+    // What the page's storage holds is not shown.
+    t.m.write8(IO_BASE, 0x11)
+    t.m.dev.base = IO_BASE - 256
+    t.m.dev.advance(t.m.dev.frame_end)
+
+    val s = t.m.screen()
+
+    // Byte 255 is line 1's pixels 190 and 191; byte 256, the page's first, reads zero: white.
+    assert_eq(s.at(190, 1), 0x00_0000)
+    assert_eq(s.at(191, 1), 0x00_0000)
+    assert_eq(s.at(192, 1), 0xFF_FFFF)
+    assert_eq(s.at(193, 1), 0xFF_FFFF)
+    // A machine with no device page shows the top of RAM.
+    t.m.io = false
+    assert_eq(t.m.screen().at(192, 1), 0x00_0000)
+
+@test
+every_byte_of_a_screen_is_32000()
+    for mode in [MODE_LOW, MODE_MEDIUM, MODE_MONO]
+        val shape = mode_shape(mode)
+
+        assert_eq(shape.0 * shape.1 * usize(shape.2) / 8, usize(SCREEN_BYTES))
+
+@test
+a_screen_png_reads_back_pixel_for_pixel()
+    var t = blank()
+    var bytes: Buf[(u32, u8)] = buf()
+
+    for i in 0..<400 do bytes.push((u32(i) * 79, u8.wrap(i * 37)))
+
+    for mode in [MODE_LOW, MODE_MEDIUM, MODE_MONO]
+        var s = shown(&t, mode, bytes.view())
+        val file = screen_png(&s)
+        val img = png.decode(file.view()) match
+            Ok(i) -> i
+            Err(f) -> panic(s"the screen's PNG does not decode: ${png.describe(f)}")
+
+        assert_eq(img.width, s.width)
+        assert_eq(img.height, s.height)
+        assert_eq(img.kind, 2)
+        assert_eq(img.depth, 8)
+
+        for y in 0..<s.height
+            for x in 0..<s.width
+                val p = img.at(x, y)
+
+                assert_eq(u32(p.r) << 16 | u32(p.g) << 8 | u32(p.b), s.at(x, y))
+                assert_eq(p.a, 255)
+
+@test
+host_keys_map_to_set_1_codes()
+    // A, Z, 1, 0, Return, Esc, Space, F1, F10, the arrows, the modifiers.
+    assert_eq(key_code(4), Some(u8(0x1E)))
+    assert_eq(key_code(29), Some(u8(0x2C)))
+    assert_eq(key_code(20), Some(u8(0x10)))
+    assert_eq(key_code(30), Some(u8(0x02)))
+    assert_eq(key_code(39), Some(u8(0x0B)))
+    assert_eq(key_code(40), Some(u8(0x1C)))
+    assert_eq(key_code(41), Some(u8(0x01)))
+    assert_eq(key_code(44), Some(u8(0x39)))
+    assert_eq(key_code(58), Some(u8(0x3B)))
+    assert_eq(key_code(67), Some(u8(0x44)))
+    assert_eq(key_code(82), Some(u8(0x48)))
+    assert_eq(key_code(80), Some(u8(0x4B)))
+    assert_eq(key_code(79), Some(u8(0x4D)))
+    assert_eq(key_code(81), Some(u8(0x50)))
+    assert_eq(key_code(225), Some(u8(0x2A)))
+    assert_eq(key_code(229), Some(u8(0x36)))
+    assert_eq(key_code(224), Some(u8(0x1D)))
+    assert_eq(key_code(230), Some(u8(0x38)))
+    // F11, Page Up, the keypad and nothing at all have no key here.
+    assert_eq(key_code(68), None)
+    assert_eq(key_code(75), None)
+    assert_eq(key_code(89), None)
+    assert_eq(key_code(0), None)
+
+// Only the right Control and Alt share the left ones' codes, as on the machine's keyboard, which has
+// one of each.
+@test
+no_two_host_keys_share_a_code()
+    var seen = buf_filled(256, false)
+
+    assert_eq(key_code(228), key_code(224))
+    assert_eq(key_code(230), key_code(226))
+
+    for u in 0..<256
+        if u == 228 || u == 230 then continue
+
+        key_code(u32(u)) match
+            Some(c) ->
+                assert(!seen[usize(c)])
+                seen[usize(c)] = true
+            None -> ()
+end no_two_host_keys_share_a_code

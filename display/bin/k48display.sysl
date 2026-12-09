@@ -1,0 +1,18 @@
+// k48display: Studio 48 in a window (`docs/machine.md`). Runs a bare image from reset in real time
+// at 8 MHz, drawing the screen at each vertical blank and feeding the host's keyboard and mouse to
+// the machine; `--fast` runs as fast as the host can, `--zoom N` enlarges the window. Closing the
+// window ends the run; the exit status is r1's low byte if the machine halted, else 0.
+//
+//     k48display prog.bin [--base 0xNNNNNN] [--fast] [--zoom N]
+
+import sh.sysl.isa79.display.{USAGE, parse_args, run}
+
+main(args: []string)
+    val code = parse_args(args) match
+        Ok(opts) -> run(opts, stderr())
+        Err(msg) ->
+            stderr().write(s"k48display: $msg\n$USAGE\n".bytes)
+            2
+
+    flush()
+    exit(code)

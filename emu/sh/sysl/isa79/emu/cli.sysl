@@ -5,12 +5,12 @@ module sh.sysl.isa79.emu
 
 import isa.sh.sysl.isa79.isa.format
 import sysl.buf.{Buf, buf}
-import sysl.fs.read_bytes
+import sysl.fs.{read_bytes, write_bytes}
 import sysl.io.Reader
 import sysl.text.parse_int_base
 
 val USAGE = "usage: k48emu prog.bin [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats]\n" +
-    "              [--no-loop] [--max-steps N]"
+    "              [--no-loop] [--max-steps N] [--snapshot-at FRAME:FILE.png]"
 
 // Exit statuses of the emulator itself, as opposed to the program's: a bad command line or image,
 // a run that did not end by `exit`, and a program that called `abort` (the host's status for
@@ -36,6 +36,30 @@ struct Options
     max_steps: u64
     // `--irq` requests, bare mode only.
     irqs: Buf[Irq]
+    // `--snapshot-at` requests, bare mode only, in the order given.
+    snapshots: Buf[Snapshot] = buf()
+
+// A snapshot asked for: the screen at the vertical blank ending frame `frame`, written to `file`.
+struct Snapshot
+    frame: u32
+    file: string
+
+// `FRAME:FILE`: a frame from 1 and a file name.
+private snapshot_arg(s: string) -> Option[Snapshot]
+    val b = s.bytes
+
+    for i in 0..<b.len
+        if b[i] == u8(':')
+            val n = number(s[0..<i]) match
+                Some(n) -> n
+                None -> return None
+
+            if n < 1 || i + 1 == b.len then return None
+
+            return Some(Snapshot(u32(n), s[i + 1..]))
+
+    None
+end snapshot_arg
 
 // A number written in decimal or, after `0x`, in hex.
 private number(s: string) -> Option[int]
@@ -95,6 +119,13 @@ parse_args(args: []string) -> Result[Options, string]
             opts.irqs.push(irq_arg(args[i]) match
                 Some(q) -> q
                 None -> return Err(s"--irq: '${args[i]}' is not LEVEL@STEP (level 1 to 7, step from 1)"))
+        elif a == "--snapshot-at"
+            if i + 1 >= args.len then return Err("--snapshot-at needs FRAME:FILE")
+
+            i += 1
+            opts.snapshots.push(snapshot_arg(args[i]) match
+                Some(q) -> q
+                None -> return Err(s"--snapshot-at: '${args[i]}' is not FRAME:FILE (frame from 1)"))
         elif a == "--base" || a == "--max-steps"
             if i + 1 >= args.len then return Err(s"$a needs a value")
 
@@ -125,6 +156,7 @@ parse_args(args: []string) -> Result[Options, string]
 
     if !have_file then return Err("no image given")
     if opts.irqs.len() > 0 && !opts.bare then return Err("--irq needs --bare")
+    if opts.snapshots.len() > 0 && !opts.bare then return Err("--snapshot-at needs --bare")
 
     Ok(opts)
 end parse_args
@@ -214,9 +246,12 @@ run_image(image: []const u8, opts: Options, out: *Writer, err: *Writer, input: *
 
     code
 
-// The run loop of `run_image`.
+// The run loop of `run_image`. With snapshots asked for, each is written at the vertical blank
+// ending its frame, and the run ends with status 0 once the last is.
 private run_machine(m: *Machine, opts: Options, err: *Writer) -> int
     var n: u64 = 0
+    var taken = 0
+    var frame = m.dev.frame
 
     loop
         if opts.max_steps > 0 && n >= opts.max_steps
@@ -228,12 +263,34 @@ private run_machine(m: *Machine, opts: Options, err: *Writer) -> int
 
         if opts.trace && m.stats.instructions() != issued then err.write(s"${trace_line(m)}\n".bytes)
 
+        if m.dev.frame != frame && opts.snapshots.len() > 0
+            frame = m.dev.frame
+
+            for i in 0..<opts.snapshots.len()
+                val s = opts.snapshots[i]
+
+                if s.frame == frame
+                    var shot = m.screen()
+
+                    write_bytes(s.file, screen_png(&shot).view()) match
+                        Ok(_) -> taken += 1
+                        Err(x) ->
+                            err.write(s"k48emu: cannot write ${s.file}: $x\n".bytes)
+                            return STATUS_FAULT
+
+            if taken == opts.snapshots.len() then return 0
+
         e match
             Exited(status) -> return int(status & 0xFF)
             Aborted(at) ->
                 err.write(f"k48emu: the program aborted (SYSCALL at 0x${at}%08X)\n".bytes)
                 return STATUS_ABORTED
-            Halted -> return int(m.get(1) & 0xFF)
+            Halted ->
+                if taken < opts.snapshots.len()
+                    err.write(s"k48emu: the machine halted at frame ${m.dev.frame}, before every snapshot was taken\n".bytes)
+                    return STATUS_FAULT
+
+                return int(m.get(1) & 0xFF)
             Faulted(c, at, addr) ->
                 val where = if c >= EXC_TLB_MISS && c <= EXC_BUS_ERROR then f", address 0x${addr}%08X" else ""
 

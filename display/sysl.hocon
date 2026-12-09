@@ -1,0 +1,28 @@
+// Studio 48 in a window (`docs/machine.md`): a bare image run on `emu` in real time at 8 MHz (or as
+// fast as the host goes), its screen drawn into a 640 × 400 area — mode 0 at 2 × 2, mode 1 at 1 × 2,
+// mode 2 at 1 × 1 — at each vertical blank, and the host's keyboard and mouse fed into the
+// machine's devices. A member of its own so that `emu` and its tests never link SDL. Module
+// `sh.sysl.isa79.display`; the command is `bin/k48display.sysl`:
+// `k48display prog.bin [--base ADDR] [--fast] [--zoom N]`.
+//
+// SDL3 must be installed with its pkg-config file (`brew install sdl3`); the `sdl3` package finds it.
+
+package {
+  name    = "display"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+optimization = "2"
+
+dependencies {
+  emu { workspace = true }
+  sdl3 { git = "github.com/sysl-lang/sdl3", version = "0.3.28" }
+}
+
+// **`posix`** because SDL talks to a window server (it implies `os`, for reading the image);
+// **`heap`** for the machine's memory and the rendered screen.
+requires {
+  heap  = true
+  posix = true
+}

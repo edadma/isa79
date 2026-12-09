@@ -1,0 +1,29 @@
+// Studio 48 checked by running it (`docs/machine.md`): bare programs written in assembly — the
+// demo under the repository's `demo/` and the test programs here — assembled with `asm`, linked by
+// `ld`'s bare map and run from reset on `emu`, all in-process. The tests check the vertical-blank
+// interrupt's arrival against the clock, the keyboard queue and the mouse through an interrupt
+// handler, and the demo's screens pixel for pixel, in-process and as `k48emu --snapshot-at` writes
+// them. Module `sh.sysl.isa79.mcheck`.
+
+package {
+  name    = "mcheck"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+dependencies {
+  obj { workspace = true }
+  asm { workspace = true }
+  ld  { workspace = true }
+  emu { workspace = true }
+  // `source_of` and the assembler's report.
+  parsing { git = "github.com/sysl-lang/parsing", version = "0.15.2" }
+  // A snapshot read back.
+  png { git = "github.com/sysl-lang/png", version = "0.2.4" }
+}
+
+// **`heap`** for the objects, the image and the machine's memory; **`os`** for the snapshot files.
+requires {
+  heap = true
+  os   = true
+}

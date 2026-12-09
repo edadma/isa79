@@ -79,7 +79,13 @@ What the estimate leaves out, each of which would make the real chip slower or f
 - no pipeline refill bubble after a taken branch, a jump or an exception beyond the fetches;
 - no contention between a data access and a prefetch running ahead;
 - no overlap of a data access with a later instruction's execute;
-- WAIT steps cost nothing (`waits` counts them).
+- WAIT steps cost nothing (`waits` counts them), except that in bare mode, when an enabled device
+  could end the WAIT, the clock runs on to that device's next event — the next vertical blank or
+  timer expiry ([machine.md](machine.md) § In the emulator) — since that is idle time on the
+  machine's own clock.
+- the video's fetches cost the CPU nothing: they are interleaved with its bus cycles
+  ([machine.md](machine.md) § Bus sharing), and a device register access is one bus cycle per
+  halfword, like memory.
 
 ## The spec's loops, measured
 

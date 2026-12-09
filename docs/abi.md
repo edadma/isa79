@@ -134,13 +134,18 @@ leaves reset state undefined, the emulator's choice is:
 - no physical address asserts the bus error pin (the `emu` library's `berr_lo`/`berr_hi` set a
   range that does, for tests).
 
-**There is no output device.** Nothing a bare program stores reaches the host's stdout or stderr,
-so a bare kernel keeps its console in its own memory, and whoever runs the machine in-process reads
-it from there (`kern/console.s`, read by `kcheck`).
+**The devices are Studio 48's** ([machine.md](machine.md)): the top 64 KB of physical memory,
+0xFF_0000–0xFF_FFFF, is the device page — video, palette, vertical blank, timer, keyboard and
+mouse — and RAM is the 16 MB below it. **There is no text output device.** Nothing a bare program
+stores reaches the host's stdout or stderr, so a bare kernel keeps its console in its own memory,
+and whoever runs the machine in-process reads it from there (`kern/console.s`, read by `kcheck`).
+`--snapshot-at FRAME:FILE` (repeatable; bare mode only) writes the screen as a PNG at the vertical
+blank ending frame FRAME, and ends the run with status 0 once the last is written.
 
-**A WAIT that no interrupt can end** — none pending above the mask, no NMI latched, none scheduled
-— halts the machine, and `k48emu` exits with r1's low byte. So a kernel or exception test reports
-its result by halting.
+**A WAIT that no interrupt can end** — none pending above the mask, no NMI latched, none scheduled,
+and no enabled device above the mask — halts the machine, and `k48emu` exits with r1's low byte.
+So a kernel or exception test reports its result by halting. A WAIT that an enabled device could
+end runs the clock on to that device's next event ([machine.md](machine.md) § In the emulator).
 
 **`--irq LEVEL@STEP`** (repeatable; bare mode only) raises interrupt level 1–7 at the given step,
 counting each instruction, exception entry and step spent in WAIT as one. Taking the interrupt
@@ -151,7 +156,7 @@ edge-triggered.
 
 ```
 k48emu prog.bin [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats]
-                [--no-loop] [--max-steps N]
+                [--no-loop] [--max-steps N] [--snapshot-at FRAME:FILE.png]
 ```
 
 - `--trace` prints each instruction issued on stderr, its address and its text as `isa.format`

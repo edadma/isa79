@@ -1,0 +1,71 @@
+module sh.sysl.isa79.display
+@tests
+
+// What `k48display` decides without a window: its options, each mode's scale into the screen area,
+// the wall time's clocks, the mouse's buttons and its motion at a zoom.
+
+import sh.sysl.sdl3
+
+@test
+options_are_read()
+    val o = parse_args(["k48display", "bars.bin"]).unwrap()
+
+    assert_eq(o.file, "bars.bin")
+    assert_eq(o.base, 0)
+    assert(!o.fast)
+    assert_eq(o.zoom, 1)
+
+    val p = parse_args(["k48display", "--fast", "--zoom", "2", "--base", "0x1000", "a.bin"]).unwrap()
+
+    assert(p.fast)
+    assert_eq(p.zoom, 2)
+    assert_eq(p.base, 0x1000)
+
+@test
+bad_options_are_refused()
+    assert_eq(parse_args(["k48display"]), Err("no image given"))
+    assert_eq(parse_args(["k48display", "a", "b"]), Err("more than one image: 'a' and 'b'"))
+    assert_eq(parse_args(["k48display", "a", "--loud"]), Err("unknown option '--loud'"))
+    assert_eq(parse_args(["k48display", "a", "--zoom"]), Err("--zoom needs a value"))
+    assert_eq(parse_args(["k48display", "a", "--zoom", "5"]), Err("--zoom: '5' is not 1 to 4"))
+    assert_eq(parse_args(["k48display", "a", "--base", "0xFF0000"]),
+        Err("--base: '0xFF0000' is not an even address below 0xFF0000"))
+    assert_eq(parse_args(["k48display", "a", "--base", "3"]), Err("--base: '3' is not an even address below 0xFF0000"))
+    assert_eq(parse_args(["k48display", "a", "--base", "x"]), Err("--base: 'x' is not a number"))
+
+@test
+every_mode_fills_the_screen_area()
+    // 320 × 200 at 2 × 2, 640 × 200 at 1 × 2, 640 × 400 at 1 × 1.
+    assert_eq(mode_scale(0), (2, 2))
+    assert_eq(mode_scale(1), (1, 2))
+    assert_eq(mode_scale(2), (1, 1))
+    assert_eq(mode_scale(2 | 4), (1, 1))
+    assert_eq(AREA_WIDTH / 2 * 2, 640)
+
+@test
+wall_time_is_eight_clocks_a_microsecond()
+    assert_eq(clocks_for(0), 0)
+    assert_eq(clocks_for(1_000), 8)
+    assert_eq(clocks_for(125), 1)
+    // One 60 Hz frame of wall time is one frame of clocks, to the clock.
+    assert_eq(clocks_for(16_666_625), 133_333)
+    assert_eq(clocks_for(1_000_000_000), 8_000_000)
+    // No overflow at a year of nanoseconds.
+    assert_eq(clocks_for(31_536_000_000_000_000), 252_288_000_000_000)
+
+@test
+mouse_buttons_map_to_the_machines()
+    assert_eq(button_bit(sdl3.MouseButton.Left), Some(u32(0)))
+    assert_eq(button_bit(sdl3.MouseButton.Right), Some(u32(1)))
+    assert_eq(button_bit(sdl3.MouseButton.Middle), Some(u32(2)))
+    assert_eq(button_bit(sdl3.MouseButton.X1), None)
+
+@test
+mouse_motion_carries_its_fraction_at_a_zoom()
+    var m = Motion(2.0)
+
+    assert_eq(m.add(3.0, -3.0), (1, -1))
+    // The halves left over make one more.
+    assert_eq(m.add(1.0, -1.0), (1, -1))
+    assert_eq(m.add(0.5, 0.0), (0, 0))
+    assert_eq(m.add(1.5, 0.0), (1, 0))

@@ -1,0 +1,252 @@
+module sh.sysl.isa79.display
+
+// `k48display`: Studio 48 in a window (`docs/machine.md` § In the emulator). The machine runs bare
+// from reset with the image at `--base`; each pass of the loop hands it the host's input, runs it
+// up to the clock the wall time says it has reached (8 clocks a microsecond), and draws its screen
+// whenever a vertical blank has gone by. `--fast` runs it as fast as the host can instead, drawing
+// at each vertical blank. The window shows the 640 × 400 screen area, `--zoom` times; closing it
+// ends the run.
+
+import sysl.fs.read_bytes
+import sysl.io.bytes_reader
+import sysl.slices.as_ptr
+import sysl.text.parse_int_base
+import emu.sh.sysl.isa79.emu.{Event, Machine, MEMORY_SIZE, IO_BASE, key_code, machine}
+import sh.sysl.sdl3
+
+val USAGE = "usage: k48display prog.bin [--base 0xNNNNNN] [--fast] [--zoom N]"
+
+// The screen area every mode fills, in the window's pixels before zooming.
+val AREA_WIDTH = 640
+val AREA_HEIGHT = 400
+
+// CPU clocks a microsecond: 8 MHz.
+val CLOCKS_PER_US: u64 = 8
+
+// The most wall time a pass may make up, so a host that stalls (a window dragged, a debugger) does
+// not leave the machine racing to catch up afterwards.
+val MAX_CATCH_UP_NS: u64 = 100_000_000
+
+// What the command line asked for.
+struct Options derives Eq, Display
+    file: string
+    base: u32
+    fast: bool
+    zoom: int
+
+// A number in decimal or, after `0x`, in hex.
+private number(s: string) -> Option[int]
+    val parsed = if s.starts_with("0x") || s.starts_with("0X") then parse_int_base(s[2..], 16) else parse_int_base(s, 10)
+
+    parsed match
+        Ok(n) -> Some(n)
+        Err(_) -> None
+
+// The options `args` (program name first) give, or what is wrong with them.
+parse_args(args: []string) -> Result[Options, string]
+    var opts = Options("", 0, false, 1)
+    var have_file = false
+    var i = 1
+
+    while i < args.len
+        val a = args[i]
+
+        if a == "--fast"
+            opts.fast = true
+        elif a == "--base" || a == "--zoom"
+            if i + 1 >= args.len then return Err(s"$a needs a value")
+
+            i += 1
+
+            val n = number(args[i]) match
+                Some(n) -> n
+                None -> return Err(s"$a: '${args[i]}' is not a number")
+
+            if a == "--base"
+                if n < 0 || n >= int(IO_BASE) || n % 2 != 0 then return Err(s"--base: '${args[i]}' is not an even address below 0xFF0000")
+
+                opts.base = u32(n)
+            else
+                if n < 1 || n > 4 then return Err(s"--zoom: '${args[i]}' is not 1 to 4")
+
+                opts.zoom = n
+        elif a.starts_with("-")
+            return Err(s"unknown option '$a'")
+        elif have_file
+            return Err(s"more than one image: '${opts.file}' and '$a'")
+        else
+            opts.file = a
+            have_file = true
+
+        i += 1
+
+    if !have_file then return Err("no image given")
+
+    Ok(opts)
+end parse_args
+
+// How many screen-area pixels one pixel of mode `mode` covers, across and down: mode 0's 320 × 200
+// at 2 × 2, mode 1's 640 × 200 at 1 × 2, mode 2's 640 × 400 at 1 × 1.
+mode_scale(mode: u32) -> (int, int) = mode & 3 match
+    0 -> (2, 2)
+    1 -> (1, 2)
+    _ -> (1, 1)
+
+// The clocks the machine owes for `ns` nanoseconds of wall time.
+clocks_for(ns: u64) -> u64 = ns / 1000 * CLOCKS_PER_US + ns % 1000 * CLOCKS_PER_US / 1000
+
+// The machine's mouse button bit for an SDL button: 0 left, 1 right, 2 middle; none for the rest.
+button_bit(b: sdl3.MouseButton) -> Option[u32] = b match
+    sdl3.MouseButton.Left -> Some(0)
+    sdl3.MouseButton.Right -> Some(1)
+    sdl3.MouseButton.Middle -> Some(2)
+    _ -> None
+
+// Mouse motion in window pixels turned into whole machine counts, carrying the fraction: the screen
+// area's pixels, so the window's zoom does not change the mouse's speed.
+struct Motion
+    zoom: f32
+    fx: f32 = 0.0
+    fy: f32 = 0.0
+
+impl Motion
+    // Adds a host motion; answers the whole counts it makes.
+    add(*self, dx: f32, dy: f32) -> (i32, i32)
+        self.fx += dx / self.zoom
+        self.fy += dy / self.zoom
+
+        val ix = i32(self.fx)
+        val iy = i32(self.fy)
+
+        self.fx -= f32(ix)
+        self.fy -= f32(iy)
+        (ix, iy)
+
+// Hands one host event to the machine; answers false when it asks to close the window.
+private feed(m: *Machine, e: sdl3.Event, motion: *Motion) -> bool
+    val kind = e.kind()
+
+    if kind == sdl3.EventKind.Quit || kind == sdl3.EventKind.WindowCloseRequested then return false
+
+    if kind == sdl3.EventKind.KeyDown || kind == sdl3.EventKind.KeyUp
+        // The machine's software repeats keys itself.
+        if e.key_repeat() then return true
+
+        key_code(u32(e.key_scancode())) match
+            Some(c) -> m.key(c, kind == sdl3.EventKind.KeyUp)
+            None -> ()
+    elif kind == sdl3.EventKind.MouseMotion
+        val d = motion.add(e.mouse_dx(), e.mouse_dy())
+
+        m.mouse_move(d.0, d.1)
+    elif kind == sdl3.EventKind.MouseButtonDown || kind == sdl3.EventKind.MouseButtonUp
+        button_bit(e.mouse_button()) match
+            Some(b) -> m.mouse_button(b, kind == sdl3.EventKind.MouseButtonDown)
+            None -> ()
+
+    true
+end feed
+
+// The window's whole life: answers the process's exit status — r1's low byte if the machine halted,
+// else 0 — or 2 when the image or the window cannot be had.
+run(opts: Options, err: *Writer) -> int
+    val image = read_bytes(opts.file) match
+        Ok(b) -> b
+        Err(e) ->
+            err.write(s"k48display: cannot read ${opts.file}: $e\n".bytes)
+            return 2
+
+    var input = bytes_reader([])
+    var m = machine(err, err, &input)
+
+    if u64(opts.base) + u64(image.len) > u64(IO_BASE)
+        err.write(f"k48display: ${opts.file} is ${image.len} bytes, which does not fit below the device page at 0x${opts.base}%06X\n".bytes)
+        return 2
+
+    m.load_image(image, opts.base)
+    m.reset()
+    m.host_input = true
+
+    if !sdl3.init(sdl3.INIT_VIDEO)
+        err.write(s"k48display: SDL: ${sdl3.error()}\n".bytes)
+        return 2
+
+    val title = s"Studio 48 — ${opts.file}"
+    val win = sdl3.create_window(title, i32(AREA_WIDTH * opts.zoom), i32(AREA_HEIGHT * opts.zoom), 0) match
+        Some(w) -> w
+        None ->
+            err.write(s"k48display: SDL: ${sdl3.error()}\n".bytes)
+            return 2
+    val r = win.create_renderer() match
+        Some(r) -> r
+        None ->
+            err.write(s"k48display: SDL: ${sdl3.error()}\n".bytes)
+            return 2
+
+    // One texture a mode, at the mode's own resolution; the renderer stretches it over the area.
+    var textures: [3]Option[&sdl3.Texture] = [None, None, None]
+
+    for mode in 0..<3
+        val shape = mode_scale(u32(mode))
+
+        textures[mode] = r.create_texture(sdl3.PixelFormat.Rgb24, sdl3.TextureAccess.Streaming,
+            i32(AREA_WIDTH / shape.0), i32(AREA_HEIGHT / shape.1))
+
+        textures[mode] match
+            Some(t) -> t.set_scale_mode(sdl3.ScaleMode.Nearest)
+            None ->
+                err.write(s"k48display: SDL: ${sdl3.error()}\n".bytes)
+                return 2
+
+    var motion = Motion(f32(opts.zoom))
+    var running = true
+    var halted = false
+    var drawn_frame = m.dev.frame
+    var first = true
+    var last_ns = sdl3.ticks_ns()
+    var owed: u64 = m.stats.clocks
+
+    while running
+        var pending = sdl3.poll_event()
+
+        while pending.is_some()
+            if !feed(&m, pending.unwrap(), &motion) then running = false
+
+            pending = sdl3.poll_event()
+
+        if !halted
+            if opts.fast
+                // Up to the next vertical blank.
+                while m.dev.frame == drawn_frame && !halted do halted = m.step() == Event.Halted
+            else
+                val now = sdl3.ticks_ns()
+                val gone = now - last_ns
+
+                last_ns = now
+                owed += clocks_for(if gone > MAX_CATCH_UP_NS then MAX_CATCH_UP_NS else gone)
+
+                while m.stats.clocks < owed && !halted do halted = m.step() == Event.Halted
+
+                // A machine ahead of the wall (a WAIT that ran to the next frame) is not owed it again.
+                if m.stats.clocks > owed then owed = m.stats.clocks
+
+            if halted then win.set_title(s"${title} — halted, status ${m.get(1) & 0xFF}")
+
+        if first || m.dev.frame != drawn_frame
+            first = false
+            drawn_frame = m.dev.frame
+
+            var s = m.screen()
+            val t = textures[usize(m.dev.mode & 3)].unwrap()
+
+            t.update(as_ptr(s.rgb.view_mut()), i32(s.width * 3))
+            r.clear()
+            r.copy(t)
+            r.present()
+
+        if !opts.fast || halted then sdl3.delay(1)
+
+    sdl3.quit()
+
+    if halted then int(m.get(1) & 0xFF) else 0
+end run

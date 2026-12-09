@@ -12,3 +12,7 @@ ar/ar
 ar/k48ar
 objdump/objdump
 objdump/k48objdump
+kcheck/kcheck
+mcheck/mcheck
+display/display
+display/k48display
