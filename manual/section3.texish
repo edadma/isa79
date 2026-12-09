@@ -5,7 +5,6 @@
 // ==========================================================================================
 
 \section{3}{Data Organization and Addressing}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{3}{Data Organization and Addressing}
@@ -228,4 +227,3 @@ SYSCALL has a suffix, \tt{SYSCALL.W}, that asks for the 32-bit form. The 16-bit 
 expands to are listed in paragraph 4.6.
 \vfill\eject
 
-\def headline {\headrule}

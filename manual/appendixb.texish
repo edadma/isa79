@@ -1,7 +1,6 @@
 // Appendix B — Exception Vectors. Included by manual.texish.
 
 \section{B}{Exception Vectors}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \appendixopener{B}{Exception Vectors}
@@ -9,4 +8,3 @@
 // To be written.
 \vfill\eject
 
-\def headline {\headrule}

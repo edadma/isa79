@@ -4,7 +4,6 @@
 // comment is a page not yet written.
 
 \section{8}{Instruction Descriptions}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{8}{Instruction Descriptions}
@@ -103,7 +102,6 @@ RET&JALR r0, [r14]&JALR\cr
 \caption{Table 8-3. Assembler Aliases}
 \vfill\eject
 
-\def headline {\headrule}
 \global\set pageno {3}
 
 \include{section8/add.texish}

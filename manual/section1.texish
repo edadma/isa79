@@ -1,7 +1,6 @@
 // Section 1 — Introduction. Included by manual.texish.
 
 \section{1}{Introduction}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{1}{Introduction}
@@ -56,7 +55,6 @@ access, and a LOCK signal for indivisible sequences
 \item 8 megahertz clock; 500 nanosecond bus cycle; single +5 volt supply; 64-pin package
 }
 \vfill\eject
-\def headline {\headrule}
 
 \para{1.3}{Design Rules}
 The 48K was designed to run programs written in C under a Unix-like operating system, and every part

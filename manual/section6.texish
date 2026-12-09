@@ -1,7 +1,6 @@
 // Section 6 — Memory Management. Included by manual.texish.
 
 \section{6}{Memory Management}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{6}{Memory Management}
@@ -40,7 +39,6 @@ vector or reading a page table never needs the TLB, and the refill handler can n
 Physical memory is 16 MB: 4,096 frames of 4 KB.
 \vfill\eject
 
-\def headline {\headrule}
 
 \para{6.2}{The Translation Lookaside Buffer}
 Translation is done by a 32-entry, fully associative buffer, the TLB, with pages of 4 KB. A virtual

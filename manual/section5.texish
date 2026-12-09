@@ -1,7 +1,6 @@
 // Section 5 — Exception Processing. Included by manual.texish.
 
 \section{5}{Exception Processing}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{5}{Exception Processing}
@@ -61,7 +60,6 @@ anything: the ERET that ends a nested handler pops only the top level. EPC is a 
 however: a second exception taken before the handler has saved EPC destroys it.
 \vfill\eject
 
-\def headline {\headrule}
 
 \para{5.2}{Exception Causes and Priority}
 Table 5-2 lists the exceptions. Codes 14 through 31 are reserved. BADVADDR receives the faulting

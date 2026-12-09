@@ -41,7 +41,10 @@
 \def headrule {\vbox{\hbox to:\hsize{\hfil\sansbold{7.5}\secname}\vskip 3pt\hrule height:0.6}}
 \def footrule f {\vbox{\hrule height:0.6\vskip 3pt\hbox to:\hsize{\sansbold{7.5}\doctitle\hfil\sansbold{10}\f}}}
 \def nohead {\def headline {}\def footline {}}
-\def section n name {\global\def secno {\n}\global\def secname {\upcase{\name}}\global\set pageno {1}}
+// A section's first page carries its opener and no running head; every later page has one, however
+// far the opener's text runs.
+\def bodyhead {\if {\= {\the\pageno} {1}}\else\headrule\fi}
+\def section n name {\global\def secno {\n}\global\def secname {\upcase{\name}}\global\set pageno {1}\global\def headline {\bodyhead}}
 
 // ===== Headings ===========================================================================
 

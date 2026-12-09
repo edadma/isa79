@@ -53,8 +53,9 @@ In `manual.texish`:
   prints the word SECTION, also for an appendix.
 - `\para{n.m}{Title}`, `\caption{text}`, `\tt{text}` (typewriter), `\italic{text}`, `\larrow{}`.
 - `\sansbold{pt}`, `\sansreg{pt}`, `\sansblack{pt}` select the heading face at a size.
-- `\vfill\eject` ends a page. The headline is off on an opener page and on afterwards:
-  `\def headline {}` then, after the opener page, `\def headline {\headrule}`. The stub files show it.
+- `\vfill\eject` ends a page. `\section` turns the running head off on the section's first page and
+  on for every later page, so an opener page's text may run on to the next page; never set
+  `headline` yourself and never shorten text to keep it on one page.
 
 Figures, as Section 2 builds them (read `section2.texish` for working examples):
 
