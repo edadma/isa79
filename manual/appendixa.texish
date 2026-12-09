@@ -1,7 +1,6 @@
 // Appendix A — Opcode Map. Included by manual.texish.
 
 \section{A}{Opcode Map}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \appendixopener{A}{Opcode Map}
@@ -9,4 +8,3 @@
 // To be written.
 \vfill\eject
 
-\def headline {\headrule}

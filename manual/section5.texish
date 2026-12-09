@@ -1,12 +1,169 @@
 // Section 5 — Exception Processing. Included by manual.texish.
 
 \section{5}{Exception Processing}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{5}{Exception Processing}
 
-// To be written.
+\para{5.1}{Exception Entry and Return}
+An exception makes the processor stop the program it is running and begin a handler in supervisor
+state. Traps, faults and interrupts are all exceptions, and each has one of the codes of Table 5-2.
+Every exception is precise: the instructions before the one that caused it have completed, and the
+instruction that caused it and all those after it have not. An instruction that faults has changed
+nothing: not its destination register, not its base register, not the condition codes, and not
+memory. EPC names the instruction to restart. The vectors lie in the kernel window (paragraph 6.1),
+and at the general vector the handler reads CAUSE to learn which exception occurred.
+
+When the processor takes an exception, it does the following, in this order.
+
+\smallskip
+1. EPC is loaded with the address at which the program is to resume: the address of the faulting
+instruction, or, for an interrupt, the address of the next instruction to run, or, for a trace
+exception, the address of the instruction after the traced one. A SYSCALL or BREAK leaves EPC naming
+itself.
+
+2. The STATUS stack is pushed, as Figure 2-3 shows: the processor enters the supervisor state with
+interrupts disabled and tracing off, and the condition codes keep their values.
+
+3. CAUSE is written with the exception code. BADVADDR and the VPN field of ENTRYHI are written for the
+exceptions that Table 5-2 and paragraph 6.5 name.
+
+4. The instruction queue is discarded, and the processor fetches its next instruction from the vector
+of Table 5-1.
+
+\smallskip
+No register other than EPC, STATUS, CAUSE, BADVADDR and ENTRYHI changes, and nothing is written to
+memory. In particular r15 is not saved: the first instruction of a handler is usually \tt{XSR r15,
+SCRATCH}, which exchanges the stack pointer of the interrupted program with the kernel stack pointer
+held in SCRATCH (paragraph 2.7), so that the handler has a stack without a spare register.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}PHYSICAL}&{\sansbold{7.5}VIRTUAL}&{\sansbold{7.5}TAKEN FOR}\cr
+\noalign{\hrule height:0.6}
+0x00_0000&0x8000_0000&Reset\cr
+0x00_0040&0x8000_0040&A TLB miss (code 1) in user mode\cr
+0x00_0080&0x8000_0080&Every other exception, including a TLB miss in supervisor mode\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 5-1. Exception Vectors}
+
+The ERET instruction (see ERET in Section 8) returns from an exception. It pops the STATUS stack and
+loads PC from EPC, so that the mode, interrupt enable, trace bit and condition codes of the
+interrupted program come back as they were. ERET is privileged. If the restored mode cannot reach the
+address in EPC, the fetch at that address faults. After a SYSCALL or BREAK, the handler adds 2 to EPC,
+and 2 more when the L bit of CAUSE is set, before it executes ERET (see SYSCALL and BREAK in Section 8).
+
+The stack has three levels so that a handler may take a second exception before it has saved
+anything: the ERET that ends a nested handler pops only the top level. EPC is a single register,
+however: a second exception taken before the handler has saved EPC destroys it.
 \vfill\eject
 
-\def headline {\headrule}
+
+\para{5.2}{Exception Causes and Priority}
+Table 5-2 lists the exceptions. Codes 14 through 31 are reserved. BADVADDR receives the faulting
+virtual address when the table says Address, and the number of the call for a system call; for every
+other exception it is not written. CAUSE also records, in the W and F bits, whether the access was a
+write and whether it was an instruction fetch (Figure 2-4).
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}CODE}&{\sansbold{7.5}NAME}&{\sansbold{7.5}RAISED BY}&{\sansbold{7.5}BADVADDR}\cr
+\noalign{\hrule height:0.6}
+0&Interrupt&A level above the mask with IE set, or a rise to level 7&Not written\cr
+1&TLB miss&No entry matches a translated address&Address\cr
+2&TLB invalid&The matching entry has V = 0&Address\cr
+3&TLB modified&A write to a matching entry with W = 0&Address\cr
+4&Misaligned&A misaligned data access, or a JALR to an odd address&Address\cr
+5&Protection&User access to 0x8000_0000 up; any access to 0x8100_0000 up&Address\cr
+6&Bus error&The bus error pin during the access&Address\cr
+7&Illegal instruction&An unassigned encoding or a nonzero must-be-zero field&Not written\cr
+8&Privileged instruction&A privileged instruction in user mode&Not written\cr
+9&System call&SYSCALL \#n&n, zero-extended\cr
+10&Breakpoint&BREAK&Not written\cr
+11&Divide by zero&DIV, DIVU, REM or REMU with rt = 0&Not written\cr
+12&Trace&Completing an instruction that began with T = 1&Not written\cr
+13&Coprocessor&Major opcode 28&Not written\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 5-2. Exception Codes}
+
+At most one exception is taken at a time. When several are possible together, the first of the
+following wins.
+
+\smallskip
+1. Reset.
+
+2. Interrupts, sampled between instructions. A multiply or divide that is under way is abandoned and
+EPC names it; it runs again in full after the handler. MOVEM, SWAP and CAS are not interrupted.
+
+3. Trace, for the instruction just completed. It is taken before an interrupt that arrived during that
+instruction, so that a debugger sees every instruction.
+
+4. Faults on the fetch of the next instruction, in this order: protection, TLB miss, TLB invalid, bus
+error. A fault on a prefetched halfword is recorded in the instruction queue and raised only if that
+halfword is issued, so a prefetch past the end of a page, or one discarded by a branch, never faults.
+
+5. Decode: illegal instruction, coprocessor, privileged instruction, system call, breakpoint.
+
+6. Execute: a misaligned JALR target, divide by zero.
+
+7. Data access, in this order: misaligned, protection, TLB miss, TLB invalid, TLB modified, bus error.
+In MOVEM the first word to fault is the one reported.
+\medskip
+
+\para{5.3}{Interrupts}
+Three pins, IPL0 through IPL2, carry an interrupt level from 0 (none) to 7. The processor takes an
+interrupt, exception code 0, between two instructions when the level is above the interrupt mask in
+bits 23:21 of STATUS and the interrupt enable bit, IE, of the current level is set. CAUSE records the
+level in its lvl field, and EPC names the next instruction to run, so that the interrupted program
+resumes exactly where it was.
+
+Level 7 is not maskable: it is edge-triggered, and the processor takes it whatever the mask and
+whatever IE. Because EPC is a single register, a level 7 interrupt that arrives before a handler has
+saved EPC makes the exception that handler was serving unresumable. Level 7 is therefore for events
+such as a power failure or a debugger halt, where that is acceptable.
+
+The processor does not change the interrupt mask on entry; it clears IE, so that no further interrupt
+is taken. A handler that allows nesting saves STATUS, raises the mask to its own level and enables
+interrupts again. The mask is changed with MTSR or XSR, which discard the instruction queue, so that
+the new mask is in force from the next instruction.
+
+The WAIT instruction (see WAIT in Section 8) stops the processor issuing instructions until an
+interrupt above the mask is pending, whether or not IE is set. If IE is set, the interrupt is taken
+with EPC naming the instruction after WAIT; if IE is clear, execution continues after WAIT.
+\medskip
+
+\para{5.4}{Reset}
+The RESET pin, with HALT, puts the processor in the state of Table 5-3 and starts it at physical
+address 0, which is virtual address 0x8000_0000. The reset handler must set r15 and SCRATCH, fill the
+translation lookaside buffer as needed, and lower the interrupt mask before it enables interrupts.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}STATE}&{\sansbold{7.5}VALUE AFTER RESET}\cr
+\noalign{\hrule height:0.6}
+PC&0x8000_0000 (physical 0)\cr
+STATUS&S = 1, IE = 0, T = 0, flags 0 at all three levels; mask 7\cr
+Translation lookaside buffer&Every V bit cleared\cr
+RANDOM&31\cr
+Instruction queue&Empty\cr
+Paired-result valid bit&Clear\cr
+r1 through r15&Undefined\cr
+EPC, CAUSE, BADVADDR, SCRATCH&Undefined\cr
+ENTRYHI, ENTRYLO, INDEX&Undefined\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 5-3. State After Reset}
+\medskip
+
+\para{5.5}{Tracing}
+When the T bit of the current level of STATUS is set, the processor takes a trace exception, code
+12, on completing each instruction that began with T set. EPC then names the instruction after the
+traced one. Because entry to any exception clears T in the new current level, a trace handler is not
+itself traced, and ERET restores T from the previous level when it returns to the traced program.
+Trace has priority over an interrupt that arrived during the traced instruction (paragraph 5.2).
+\vfill\eject

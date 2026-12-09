@@ -11,7 +11,6 @@
 // ==========================================================================================
 
 \section{4}{Instruction Set Summary}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{4}{Instruction Set Summary}
@@ -55,7 +54,6 @@ immediates.
 \caption{Table 4-1. Major Opcodes}
 \vfill\eject
 
-\def headline {\headrule}
 
 {\set cw {11}\def fieldlabel n {{\sansreg{7}\n}}
 \centerline{\sansbold{7.5}R FORMAT (OP: ADD)}\smallskip
