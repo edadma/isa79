@@ -1,0 +1,451 @@
+module sh.sysl.isa79.emu
+@tests
+
+// Loads, stores, the indexed and auto-modify forms, LINK and UNLK, MOVEM in all four modes, SWAP
+// and CAS (`docs/isa.md` § Loads and stores, § Register lists, § Frames, § SYS functions): every
+// width and extension, the flags, base r0 as pc, alignment, and that a faulting access changes
+// nothing.
+
+import isa.sh.sysl.isa79.isa.{Inst, Reg, LoadWidth, StoreWidth, Auto, encode}
+
+val LOADS: [5]LoadWidth = [LoadWidth.Lb, Lbu, Lh, Lhu, Lw]
+
+@test
+loads_extend_and_set_n_and_z_even_into_r0()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.write32(DATA, 0x8081_F0FF)
+    t.m.r[2] = VDATA
+
+    val want: [5]u32 = [0xFFFF_FFFF, 0xFF, 0xFFFF_F0FF, 0xF0FF, 0x8081_F0FF]
+    val nflag: [5]u32 = [ST_N, 0, ST_N, 0, ST_N]
+
+    for k in 0..<5
+        set_flags(&t.m, ST_C | ST_V | ST_Z)
+        ex(&t.m, Load(LOADS[k], Reg.R1, Reg.R2, 0))
+        assert_eq(t.m.r[1], want[k])
+        assert_eq(flags(&t.m), ST_C | ST_V | nflag[k])
+        // Into r0: nothing written, the flags still set (`LW r0, [rs]` tests memory).
+        set_flags(&t.m, 0)
+        ex(&t.m, Load(LOADS[k], Reg.R0, Reg.R2, 0))
+        assert_eq(t.m.r[0], 0)
+        assert_eq(flags(&t.m), nflag[k])
+
+    t.m.write32(DATA + 4, 0)
+    ex(&t.m, Load(LoadWidth.Lw, Reg.R0, Reg.R2, 4))
+    assert_eq(flags(&t.m), ST_Z)
+end loads_extend_and_set_n_and_z_even_into_r0
+
+@test
+loads_take_a_signed_offset()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.write32(DATA - 8, 0x1111_1111)
+    t.m.write32(DATA + 12, 0x2222_2222)
+    t.m.r[2] = VDATA
+    ex(&t.m, Load(LoadWidth.Lw, Reg.R1, Reg.R2, -8))
+    assert_eq(t.m.r[1], 0x1111_1111)
+    ex(&t.m, Load(LoadWidth.Lw, Reg.R1, Reg.R2, 12))
+    assert_eq(t.m.r[1], 0x2222_2222)
+
+@test
+stores_write_their_width_and_no_flags()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[2] = VDATA
+    t.m.r[3] = 0xA1B2_C3D4
+    set_flags(&t.m, ST_N | ST_Z)
+
+    val widths: [3]StoreWidth = [StoreWidth.Sb, Sh, Sw]
+    val want: [3]u32 = [0xEEEE_EED4, 0xEEEE_C3D4, 0xA1B2_C3D4]
+
+    for k in 0..<3
+        t.m.write32(DATA, 0xEEEE_EEEE)
+        ex(&t.m, Store(widths[k], Reg.R3, Reg.R2, 0))
+        assert_eq(t.m.read32(DATA), want[k])
+
+    assert_eq(flags(&t.m), ST_N | ST_Z)
+
+@test
+base_r0_is_the_instructions_own_address()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.write32(CODE + 0x40, 0xCAFE_F00D)
+    ex(&t.m, Load(LoadWidth.Lw, Reg.R1, Reg.R0, 0x40))
+    assert_eq(t.m.r[1], 0xCAFE_F00D)
+    t.m.r[3] = 0x1234_5678
+    ex(&t.m, Store(StoreWidth.Sw, Reg.R3, Reg.R0, 0x48))
+    assert_eq(t.m.read32(CODE + 0x48), 0x1234_5678)
+    // Indexed with base r0 too.
+    t.m.r[4] = 0x10
+    ex(&t.m, LoadIdx(LoadWidth.Lw, Reg.R1, Reg.R0, Reg.R4))
+    assert_eq(t.m.r[1], 0xCAFE_F00D)
+
+@test
+indexed_loads_scale_by_the_size()
+    var t = blank()
+
+    bare(&t, code())
+
+    for i in 0..<16 do t.m.write8(DATA + u32(i), u32(0x80 + i))
+
+    t.m.r[2] = VDATA
+    t.m.r[3] = 2
+    ex(&t.m, LoadIdx(LoadWidth.Lbu, Reg.R1, Reg.R2, Reg.R3))
+    assert_eq(t.m.r[1], 0x82)
+    ex(&t.m, LoadIdx(LoadWidth.Lb, Reg.R1, Reg.R2, Reg.R3))
+    assert_eq(t.m.r[1], 0xFFFF_FF82)
+    ex(&t.m, LoadIdx(LoadWidth.Lhu, Reg.R1, Reg.R2, Reg.R3))
+    assert_eq(t.m.r[1], 0x8584)
+    ex(&t.m, LoadIdx(LoadWidth.Lh, Reg.R1, Reg.R2, Reg.R3))
+    assert_eq(t.m.r[1], 0xFFFF_8584)
+    ex(&t.m, LoadIdx(LoadWidth.Lw, Reg.R1, Reg.R2, Reg.R3))
+    assert_eq(t.m.r[1], 0x8B8A_8988)
+    // rt = r0 indexes by 0.
+    ex(&t.m, LoadIdx(LoadWidth.Lw, Reg.R1, Reg.R2, Reg.R0))
+    assert_eq(t.m.r[1], 0x8382_8180)
+    // A negative index.
+    t.m.r[2] = VDATA + 8
+    t.m.r[3] = 0xFFFF_FFFF
+    ex(&t.m, LoadIdx(LoadWidth.Lw, Reg.R1, Reg.R2, Reg.R3))
+    assert_eq(t.m.r[1], 0x8786_8584)
+end indexed_loads_scale_by_the_size
+
+@test
+auto_modify_moves_the_base_by_the_size()
+    var t = blank()
+
+    bare(&t, code())
+
+    for i in 0..<16 do t.m.write8(DATA + u32(i), u32(i))
+
+    for w in LOADS
+        val size = w.size()
+
+        t.m.r[2] = VDATA + 4
+        ex(&t.m, LoadAuto(w, Auto.PostInc, Reg.R1, Reg.R2))
+        assert_eq(t.m.r[2], VDATA + 4 + size)
+        assert_eq(t.m.r[1], extend(w, t.m.read32(DATA + 4)))
+        t.m.r[2] = VDATA + 8
+        ex(&t.m, LoadAuto(w, Auto.PreDec, Reg.R1, Reg.R2))
+        assert_eq(t.m.r[2], VDATA + 8 - size)
+        assert_eq(t.m.r[1], extend(w, t.m.read32(DATA + 8 - size)))
+
+    for w in [StoreWidth.Sb, Sh, Sw]
+        val size = w.size()
+
+        t.m.r[3] = 0xFFFF_FFFF
+        t.m.r[2] = VDATA + 0x20
+        ex(&t.m, StoreAuto(w, Auto.PostInc, Reg.R3, Reg.R2))
+        assert_eq(t.m.r[2], VDATA + 0x20 + size)
+        t.m.r[2] = VDATA + 0x40
+        ex(&t.m, StoreAuto(w, Auto.PreDec, Reg.R3, Reg.R2))
+        assert_eq(t.m.r[2], VDATA + 0x40 - size)
+        assert_eq(t.m.read8(DATA + 0x40 - size), 0xFF)
+        assert_eq(t.m.read8(DATA + 0x40), 0)
+end auto_modify_moves_the_base_by_the_size
+
+@test
+a_load_into_its_own_base_keeps_the_value_and_a_store_of_its_base_stores_the_old_one()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.write32(DATA, 0x1234_5670)
+    t.m.r[5] = VDATA
+    ex(&t.m, LoadAuto(LoadWidth.Lw, Auto.PostInc, Reg.R5, Reg.R5))
+    assert_eq(t.m.r[5], 0x1234_5670)
+    t.m.r[5] = VDATA + 0x10
+    ex(&t.m, StoreAuto(StoreWidth.Sw, Auto.PreDec, Reg.R5, Reg.R5))
+    assert_eq(t.m.r[5], VDATA + 0xC)
+    assert_eq(t.m.read32(DATA + 0xC), VDATA + 0x10)
+
+@test
+misaligned_accesses_fault_and_change_nothing()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[1] = 0x77
+    t.m.r[2] = VDATA + 1
+    t.m.r[3] = VDATA + 2
+    set_flags(&t.m, ST_V)
+
+    val data = t.m.stats.data
+
+    assert_eq(t.m.execute(Load(LoadWidth.Lh, Reg.R1, Reg.R2, 0), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA + 1, false, false)))
+    assert_eq(t.m.execute(Load(LoadWidth.Lw, Reg.R1, Reg.R3, 0), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA + 2, false, false)))
+    assert_eq(t.m.execute(Store(StoreWidth.Sw, Reg.R1, Reg.R3, 0), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA + 2, true, false)))
+    assert_eq(t.m.execute(Store(StoreWidth.Sh, Reg.R1, Reg.R2, 0), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA + 1, true, false)))
+    assert_eq(t.m.execute(LoadAuto(LoadWidth.Lw, Auto.PostInc, Reg.R1, Reg.R3), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA + 2, false, false)))
+    assert_eq(t.m.execute(StoreAuto(StoreWidth.Sw, Auto.PreDec, Reg.R1, Reg.R3), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA - 2, true, false)))
+    // A byte access is never misaligned.
+    ex(&t.m, Load(LoadWidth.Lbu, Reg.R4, Reg.R2, 0))
+    assert_eq(t.m.r[1], 0x77)
+    assert_eq(t.m.r[3], VDATA + 2)
+    assert_eq(t.m.read32(DATA), 0)
+    assert_eq(flags(&t.m), ST_V | ST_Z)
+    assert_eq(t.m.stats.data, data + 1)
+end misaligned_accesses_fault_and_change_nothing
+
+@test
+a_store_that_faults_writes_nothing_and_keeps_the_base()
+    var t = blank()
+
+    bare(&t, code())
+    // Supervisor accesses at 0x8100_0000 and above fault on protection.
+    t.m.r[2] = WINDOW_END
+    t.m.r[3] = 5
+
+    val r = t.m.execute(StoreAuto(StoreWidth.Sw, Auto.PostInc, Reg.R3, Reg.R2), AT, 4)
+
+    assert_eq(r, Err(mem_fault(EXC_PROTECTION, WINDOW_END, true, false)))
+    assert_eq(t.m.r[2], WINDOW_END)
+
+@test
+link_and_unlk_build_and_drop_a_frame()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[15] = VDATA + 0x100
+    t.m.r[13] = 0xF00D
+    set_flags(&t.m, ST_C)
+    ex(&t.m, Link(Reg.R13, -24))
+    assert_eq(t.m.read32(DATA + 0xFC), 0xF00D)
+    assert_eq(t.m.r[13], VDATA + 0xFC)
+    assert_eq(t.m.r[15], VDATA + 0xFC - 24)
+    ex(&t.m, Unlk(Reg.R13))
+    assert_eq(t.m.r[13], 0xF00D)
+    assert_eq(t.m.r[15], VDATA + 0x100)
+    assert_eq(flags(&t.m), ST_C)
+    assert_eq(t.m.stats.data, 4)
+
+@test
+link_and_unlk_that_fault_change_no_register()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[15] = VDATA + 0x102
+    t.m.r[13] = 0x55
+    assert_eq(t.m.execute(Link(Reg.R13, -8), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA + 0xFE, true, false)))
+    assert_eq(t.m.r[15], VDATA + 0x102)
+    assert_eq(t.m.r[13], 0x55)
+    t.m.r[13] = WINDOW_END
+    assert_eq(t.m.execute(Unlk(Reg.R13), AT, 4), Err(mem_fault(EXC_PROTECTION, WINDOW_END, false, false)))
+    assert_eq(t.m.r[15], VDATA + 0x102)
+    assert_eq(t.m.r[13], WINDOW_END)
+
+// Registers r1–r14 set to 0x100 + n.
+private numbered(m: *Machine)
+    for n in 1..<15 do m.r[n] = u32(0x100 + n)
+
+@test
+movem_store_lays_out_lowest_register_first()
+    var t = blank()
+
+    bare(&t, code())
+    numbered(&t.m)
+    t.m.r[15] = VDATA
+    // {r2, r5, r9}
+    ex(&t.m, Movem(false, false, Reg.R15, 0x0224))
+    assert_eq(t.m.read32(DATA), 0x102)
+    assert_eq(t.m.read32(DATA + 4), 0x105)
+    assert_eq(t.m.read32(DATA + 8), 0x109)
+    assert_eq(t.m.r[15], VDATA)
+    assert_eq(t.m.stats.data, 6)
+
+@test
+movem_store_with_writeback_pre_decrements()
+    var t = blank()
+
+    bare(&t, code())
+    numbered(&t.m)
+    t.m.r[15] = VDATA + 0x40
+    // {r9-r13}, highest at [r15 − 4].
+    ex(&t.m, Movem(false, true, Reg.R15, 0x3E00))
+    assert_eq(t.m.r[15], VDATA + 0x40 - 20)
+
+    for k in 0..<5 do assert_eq(t.m.read32(DATA + 0x40 - 20 + 4 * u32(k)), u32(0x109 + k))
+
+@test
+movem_store_of_its_base_stores_the_old_value()
+    var t = blank()
+
+    bare(&t, code())
+    numbered(&t.m)
+    t.m.r[3] = VDATA + 0x40
+    ex(&t.m, Movem(false, true, Reg.R3, 0x000E))
+    assert_eq(t.m.r[3], VDATA + 0x40 - 12)
+    assert_eq(t.m.read32(DATA + 0x40 - 8), 0x102)
+    assert_eq(t.m.read32(DATA + 0x40 - 4), VDATA + 0x40)
+
+@test
+movem_load_with_and_without_writeback()
+    var t = blank()
+
+    bare(&t, code())
+
+    for k in 0..<8 do t.m.write32(DATA + 4 * u32(k), u32(0xA0 + k))
+
+    t.m.r[6] = VDATA
+    ex(&t.m, Movem(true, false, Reg.R6, 0x0016))
+    assert_eq(t.m.r[1], 0xA0)
+    assert_eq(t.m.r[2], 0xA1)
+    assert_eq(t.m.r[4], 0xA2)
+    assert_eq(t.m.r[6], VDATA)
+    ex(&t.m, Movem(true, true, Reg.R6, 0x0016))
+    assert_eq(t.m.r[6], VDATA + 12)
+    // Without writeback the list may hold the base, which is loaded.
+    t.m.r[6] = VDATA
+    ex(&t.m, Movem(true, false, Reg.R6, 0x0060))
+    assert_eq(t.m.r[5], 0xA0)
+    assert_eq(t.m.r[6], 0xA1)
+
+@test
+movem_loading_pc_returns_and_discards_the_queue()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[15] = VDATA
+    t.m.write32(DATA, 0x109)
+    t.m.write32(DATA + 4, 0x10D)
+    t.m.write32(DATA + 8, WINDOW + 0x3000)
+    t.m.q_len = 3
+    t.m.q_base = AT
+    // {r9, r13, pc}: PC last, from the highest address.
+    ex(&t.m, Movem(true, true, Reg.R15, 0x2201))
+    assert_eq(t.m.r[9], 0x109)
+    assert_eq(t.m.r[13], 0x10D)
+    assert_eq(t.m.pc, WINDOW + 0x3000)
+    assert_eq(t.m.r[15], VDATA + 12)
+    assert_eq(t.m.q_len, 0)
+
+@test
+movem_loading_an_odd_pc_is_misaligned_and_changes_nothing()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[15] = VDATA
+    t.m.r[9] = 0x55
+    t.m.write32(DATA, 0x109)
+    t.m.write32(DATA + 4, WINDOW + 0x3001)
+    assert_eq(t.m.execute(Movem(true, true, Reg.R15, 0x0201), AT, 4), Err(mem_fault(EXC_MISALIGNED, WINDOW + 0x3001, false, false)))
+    assert_eq(t.m.r[9], 0x55)
+    assert_eq(t.m.r[15], VDATA)
+
+@test
+an_empty_movem_moves_nothing()
+    var t = blank()
+
+    bare(&t, code())
+    // Even from a misaligned base.
+    t.m.r[15] = VDATA + 2
+    ex(&t.m, Movem(false, true, Reg.R15, 0))
+    ex(&t.m, Movem(true, true, Reg.R15, 0))
+    assert_eq(t.m.r[15], VDATA + 2)
+    assert_eq(t.m.stats.data, 0)
+
+@test
+movem_needs_a_word_aligned_base()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[15] = VDATA + 2
+    assert_eq(t.m.execute(Movem(true, true, Reg.R15, 0x0006), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA + 2, false, false)))
+    assert_eq(t.m.execute(Movem(false, true, Reg.R15, 0x0006), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA - 2, true, false)))
+    assert_eq(t.m.r[15], VDATA + 2)
+
+@test
+a_movem_fault_partway_reports_the_first_word_and_changes_nothing()
+    var t = blank()
+
+    bare(&t, code())
+    numbered(&t.m)
+    // Four words from 0x80FF_FFF8: the third is at 0x8100_0000, which faults.
+    t.m.r[15] = WINDOW_END - 8
+    t.m.write32(MEMORY_SIZE - 8, 0xAAAA)
+
+    val data = t.m.stats.data
+
+    assert_eq(t.m.execute(Movem(true, true, Reg.R15, 0x001E), AT, 4), Err(mem_fault(EXC_PROTECTION, WINDOW_END, false, false)))
+    assert_eq(t.m.r[1], 0x101)
+    assert_eq(t.m.r[15], WINDOW_END - 8)
+    // The two words before the fault went over the bus.
+    assert_eq(t.m.stats.data, data + 4)
+    // A pre-decrementing store moves the highest register first, so the fault at the top is the
+    // first word: nothing is written below it.
+    t.m.r[15] = WINDOW_END + 8
+    t.m.write32(MEMORY_SIZE - 4, 0x5555)
+    assert_eq(t.m.execute(Movem(false, true, Reg.R15, 0x001E), AT, 4), Err(mem_fault(EXC_PROTECTION, WINDOW_END + 4, true, false)))
+    assert_eq(t.m.read32(MEMORY_SIZE - 4), 0x5555)
+    assert_eq(t.m.r[15], WINDOW_END + 8)
+end a_movem_fault_partway_reports_the_first_word_and_changes_nothing
+
+@test
+movem_illegal_cases_raise_illegal_instruction()
+    var t = blank()
+
+    // PC in a store list; a writeback load holding its base; base r0 with writeback.
+    for i in [Inst.Movem(false, false, Reg.R1, 0x0001), Movem(true, true, Reg.R3, 0x0008), Movem(true, true, Reg.R0, 0x0002)]
+        var c = code()
+
+        c.long(i)
+        bare(&t, c)
+        assert_eq(t.m.step(), Excepted(EXC_ILLEGAL))
+        assert_eq(t.m.epc, AT)
+
+@test
+swap_exchanges_a_word_in_one_locked_sequence()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.write32(DATA, 0x1111)
+    t.m.r[1] = 0x2222
+    t.m.r[2] = VDATA
+    set_flags(&t.m, ST_N | ST_C)
+    ex(&t.m, Swap(Reg.R1, Reg.R2))
+    assert_eq(t.m.r[1], 0x1111)
+    assert_eq(t.m.read32(DATA), 0x2222)
+    assert_eq(flags(&t.m), ST_N | ST_C)
+    assert_eq(t.m.stats.data, 4)
+    assert_eq(t.m.execute(Swap(Reg.R1, Reg.R3), AT, 4) is Err(_), true)
+    t.m.r[3] = VDATA + 2
+    assert_eq(t.m.execute(Swap(Reg.R1, Reg.R3), AT, 4), Err(mem_fault(EXC_MISALIGNED, VDATA + 2, true, false)))
+    assert_eq(t.m.r[1], 0x1111)
+
+@test
+cas_stores_only_when_the_word_matches_and_sets_z_alone()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.write32(DATA, 7)
+    t.m.r[2] = VDATA
+    t.m.r[1] = 7
+    t.m.r[3] = 9
+    set_flags(&t.m, ST_N | ST_V | ST_C)
+    ex(&t.m, Cas(Reg.R1, Reg.R3, Reg.R2))
+    assert_eq(t.m.read32(DATA), 9)
+    assert_eq(t.m.r[1], 7)
+    assert_eq(flags(&t.m), ST_N | ST_V | ST_C | ST_Z)
+    assert_eq(t.m.stats.data, 4)
+    // Now the word is 9, not 7: no store, rd gets the word, Z cleared.
+    ex(&t.m, Cas(Reg.R1, Reg.R3, Reg.R2))
+    assert_eq(t.m.read32(DATA), 9)
+    assert_eq(t.m.r[1], 9)
+    assert_eq(flags(&t.m), ST_N | ST_V | ST_C)
+    assert_eq(t.m.stats.data, 6)
+
+@test
+swap_and_cas_with_base_r0_use_pc()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[1] = 3
+    ex(&t.m, Swap(Reg.R1, Reg.R0))
+    assert_eq(t.m.read32(CODE), 3)
+    t.m.r[1] = 3
+    t.m.r[4] = 4
+    ex(&t.m, Cas(Reg.R1, Reg.R4, Reg.R0))
+    assert_eq(t.m.read32(CODE), 4)

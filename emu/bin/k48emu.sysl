@@ -1,0 +1,22 @@
+// k48emu: the 48K emulator. Runs an image hosted (user mode, system calls and TLB refills served by
+// the emulator) until the program calls `exit`, and exits with the program's status; 134 when it
+// calls `abort`. `--bare` runs it from reset at physical 0 with nothing hosted. `--stats` prints
+// the counters the design is measured by (`docs/timing.md`).
+//
+//     k48emu prog.bin [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats]
+//                     [--no-loop] [--max-steps N]
+
+import sh.sysl.isa79.emu.run_cli
+import sysl.io.stdin
+import sysl.posix.tty.is_tty
+
+main(args: []string)
+    var input = stdin()
+    var ttys: u8 = 0
+
+    for fd in 0..<3 do if is_tty(fd) then ttys |= u8(1) << u8(fd)
+
+    val code = run_cli(args, stdout(), stderr(), &input, ttys)
+
+    flush()
+    exit(code)

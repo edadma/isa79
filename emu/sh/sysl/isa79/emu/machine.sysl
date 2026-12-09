@@ -1,0 +1,670 @@
+module sh.sysl.isa79.emu
+
+// A 48K machine (`docs/isa.md`): sixteen registers, the system registers bit for bit, the 32-entry
+// TLB, 16 MB of physical memory, the instruction queue with its loop mode, the seven interrupt
+// levels, and precise exceptions in the reference's priority order. The instruction semantics are
+// in `execute.sysl`; the counters the design is measured by are in `Stats` (`docs/timing.md`).
+//
+// **The machine executes `isa`'s `Inst` values and never re-derives an encoding**: each step
+// issues one or two halfwords, asks `isa.decode` what they are, and runs the 32-bit instruction a
+// 16-bit form expands to.
+//
+// In **hosted mode** (`docs/abi.md` § Hosted mode) the program runs in user mode with no kernel:
+// SYSCALL is served by the emulator itself (`services.sysl`), a user TLB miss is refilled by the
+// emulator with an identity mapping, written as TLBWR would write it, and any other exception
+// stops the run.
+
+import isa.sh.sysl.isa79.isa.{Decoded, decode, length}
+import sysl.buf.{Buf, buf, buf_filled}
+import sysl.io.Reader
+
+// Physical memory: the whole 24-bit physical address space.
+val MEMORY_SIZE: u32 = 0x0100_0000
+
+// The unmapped supervisor window: virtual 0x8000_0000 + p is physical p.
+val WINDOW: u32 = 0x8000_0000
+val WINDOW_END: u32 = 0x8100_0000
+
+// The vectors (`docs/isa.md` § Vectors), as virtual addresses.
+val RESET_VECTOR: u32 = 0x8000_0000
+val REFILL_VECTOR: u32 = 0x8000_0040
+val GENERAL_VECTOR: u32 = 0x8000_0080
+
+// The exception codes (`docs/isa.md` § Codes).
+const EXC_INTERRUPT: u32 = 0
+const EXC_TLB_MISS: u32 = 1
+const EXC_TLB_INVALID: u32 = 2
+const EXC_TLB_MODIFIED: u32 = 3
+const EXC_MISALIGNED: u32 = 4
+const EXC_PROTECTION: u32 = 5
+const EXC_BUS_ERROR: u32 = 6
+const EXC_ILLEGAL: u32 = 7
+const EXC_PRIVILEGED: u32 = 8
+const EXC_SYSCALL: u32 = 9
+const EXC_BREAKPOINT: u32 = 10
+const EXC_DIVIDE: u32 = 11
+const EXC_TRACE: u32 = 12
+const EXC_COPROCESSOR: u32 = 13
+
+// The bits of one 7-bit STATUS level (`docs/isa.md` § STATUS).
+val ST_C: u32 = 0x01
+val ST_V: u32 = 0x02
+val ST_Z: u32 = 0x04
+val ST_N: u32 = 0x08
+val ST_T: u32 = 0x10
+val ST_IE: u32 = 0x20
+val ST_S: u32 = 0x40
+val LEVEL: u32 = 0x7F
+// The interrupt mask, STATUS bits 23:21.
+val MASK_SHIFT: u32 = 21
+// STATUS bits 31:24 read as 0 and ignore writes.
+val STATUS_BITS: u32 = 0x00FF_FFFF
+
+// ENTRYLO's page bits, and the bits a TLB write refuses (`docs/isa.md` § ENTRYHI …).
+val LO_G: u32 = 0x1
+val LO_W: u32 = 0x2
+val LO_V: u32 = 0x4
+val LO_PFN: u32 = 0x00FF_F000
+val LO_ZERO: u32 = 0xFF00_0FF8
+// ENTRYHI keeps the VPN and the ASID; bits 11:6 read as 0.
+val HI_BITS: u32 = 0xFFFF_F03F
+val ASID: u32 = 0x3F
+// INDEX keeps P (bit 31) and the slot.
+val INDEX_P: u32 = 0x8000_0000
+val INDEX_BITS: u32 = 0x8000_001F
+
+val TLB_SIZE: usize = 32
+
+// What SID reads: 0x48 and the revision.
+val SID: u32 = 0x4801
+
+// The instruction queue's length in halfwords (`docs/isa.md` § Instruction queue).
+val QUEUE: u32 = 12
+
+// Where a hosted program's stack starts: the top of memory.
+val HOSTED_STACK: u32 = MEMORY_SIZE
+
+// The lowest address a hosted program may reach: page 0 is never mapped, so a null pointer faults.
+val HOSTED_LOW: u32 = 0x1000
+
+// An exception an instruction raised, before it is taken: the code, and for a memory fault the
+// address, whether it was a write, and whether it was an instruction fetch.
+struct Fault derives Eq, Display
+    code: u32
+    addr: u32 = 0
+    has_addr: bool = false
+    write: bool = false
+    fetch: bool = false
+
+// An exception with no address.
+fault(code: u32) -> Fault = Fault(code)
+
+// A memory fault at `addr`.
+mem_fault(code: u32, addr: u32, write: bool, fetch: bool) -> Fault = Fault(code, addr, true, write, fetch)
+
+// What one `step` did.
+enum Event derives Eq, Display
+    // Executed one instruction.
+    Ran
+    // Took an interrupt.
+    Interrupted
+    // Took an exception other than an interrupt (bare mode), with this code.
+    Excepted(code: u32)
+    // In WAIT with an interrupt still to come; nothing issued.
+    Waiting
+    // In WAIT with no interrupt that could ever end it.
+    Halted
+    // The program called hosted `exit` with this status.
+    Exited(status: u32)
+    // The program called hosted `abort`; the SYSCALL is at `at`.
+    Aborted(at: u32)
+    // Hosted: an exception no kernel is there to take — its code, the instruction's address, and
+    // BADVADDR's value where the code writes it.
+    Faulted(code: u32, at: u32, addr: u32)
+    // Hosted: the SYSCALL at `at` named call `n`, which the ABI does not define.
+    UnknownCall(n: u32, at: u32)
+end Event
+
+// The counters of one run (`docs/timing.md`).
+struct Stats derives Eq, Display
+    // Instruction halfwords fetched over the bus.
+    fetched: u64 = 0
+    // Instruction halfwords issued from the queue in loop mode, with no fetch.
+    replayed: u64 = 0
+    // Data bus cycles: one per byte or halfword access, two per word.
+    data: u64 = 0
+    // Instructions issued, by length.
+    short: u64 = 0
+    long: u64 = 0
+    // The estimated clock count.
+    clocks: u64 = 0
+    // Taken backward branches that restarted from the queue.
+    restarts: u64 = 0
+    // Exceptions taken, interrupts included, and interrupts alone.
+    exceptions: u64 = 0
+    interrupts: u64 = 0
+    // Steps spent in WAIT.
+    waits: u64 = 0
+    // Hosted: TLB misses the emulator refilled, and system calls it served. Neither is charged.
+    refills: u64 = 0
+    calls: u64 = 0
+
+    // The design's measure: halfwords fetched plus data cycles.
+    bus(self) -> u64 = self.fetched + self.data
+
+    // Instructions issued.
+    instructions(self) -> u64 = self.short + self.long
+
+// An interrupt the command line schedules: `level` raised at step `at`.
+struct Irq derives Eq, Display
+    at: u64
+    level: u32
+
+// The machine.
+struct Machine
+    // r0 is always 0.
+    r: [16]u32
+    pc: u32
+    status: u32
+    epc: u32
+    cause: u32
+    badvaddr: u32
+    scratch: u32
+    entryhi: u32
+    entrylo: u32
+    index: u32
+    random: u32
+    tlb_hi: [32]u32
+    tlb_lo: [32]u32
+
+    mem: Buf[u8]
+    // Physical addresses lo ≤ p < hi assert the bus error pin; an empty range by default.
+    berr_lo: u32
+    berr_hi: u32
+
+    // The queue: `q_len` halfwords issued from consecutive addresses from `q_base`, the last
+    // `QUEUE` at most, with their values as fetched.
+    q_base: u32
+    q_len: u32
+    q: [12]u16
+    // Loop mode; off only to measure what it saves.
+    loop_mode: bool
+
+    // The paired-result check: the multiply/divide just completed (0 none, 1 DIV, 2 DIVU, 3 MUL)
+    // and its source registers; `pair_prev` is the one before the current instruction.
+    pair: u32
+    pair_rs: u32
+    pair_rt: u32
+    pair_prev: u32
+    pair_prev_rs: u32
+    pair_prev_rt: u32
+    // The current instruction's execute clocks (`docs/timing.md`).
+    exec_clocks: u64
+
+    // Interrupt lines asserted, bit L for level L; a rise of level 7 latched in `nmi`.
+    lines: u32
+    nmi: bool
+    waiting: bool
+    // Interrupts to raise at given steps.
+    schedule: Buf[Irq]
+    steps: u64
+
+    hosted: bool
+    stats: Stats
+
+    // The last instruction issued and its address, for the trace.
+    last: Option[Decoded]
+    last_at: u32
+
+    // The console: fd 1 writes to `out`, fd 2 to `err`, and fd 0 reads `input`.
+    out: *Writer
+    err: *Writer
+    input: *Reader
+    // The directory file paths are served beneath, its real path; none refuses every path.
+    root: Option[string]
+    // Which console fds are terminals, bit `fd` for fd 0, 1 and 2.
+    ttys: u8
+    // The program's file descriptors, `MAX_FDS` of them.
+    files: Buf[Handle]
+end Machine
+
+// A machine with zeroed memory and registers, its console writing to `out` and `err` and reading
+// from `input`, with no root and no terminals. Call `reset` (bare) or `start` (hosted) next.
+machine(out: *Writer, err: *Writer, input: *Reader) -> Machine =
+    Machine([0; 16], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, [0; 32], [0; 32], buf_filled(usize(MEMORY_SIZE), u8(0)), 0, 0,
+        0, 0, [0; 12], true, 0, 0, 0, 0, 0, 0, 2, 0, false, false, buf(), 0, false, Stats(), None, 0,
+        out, err, input, None, 0, console_files())
+
+impl Machine
+    // Reset (`docs/isa.md` § Reset): supervisor mode at 0x8000_0000, all three STATUS levels
+    // S = 1 with IE, T and the flags clear, mask 7, every TLB entry invalid, RANDOM 31, the queue
+    // empty, the paired-result bit clear. The undefined registers are left as they are.
+    reset(*self)
+        self.pc = RESET_VECTOR
+        self.status = ST_S | ST_S << 7 | ST_S << 14 | u32(7) << MASK_SHIFT
+        self.random = 31
+        self.clear_tlb()
+        self.q_len = 0
+        self.pair = 0
+        self.pair_prev = 0
+        self.waiting = false
+        self.nmi = false
+        self.hosted = false
+
+    // Every TLB entry invalid. Their VPNs are distinct pages of the unmapped window, which no
+    // translation looks up, so after reset every user access misses rather than finding an
+    // invalid entry.
+    clear_tlb(*self)
+        for i in 0..<TLB_SIZE
+            self.tlb_hi[i] = WINDOW + u32(i) * 0x1000
+            self.tlb_lo[i] = 0
+
+    // Hosted start (`docs/abi.md` § Hosted mode): reset, then user mode at `entry` with the stack
+    // at the top of memory and interrupts masked.
+    start(*self, entry: u32)
+        self.reset()
+        self.hosted = true
+        self.status = ST_S << 7 | ST_S << 14 | u32(7) << MASK_SHIFT
+        self.pc = entry
+        self.r[15] = HOSTED_STACK
+
+    // Copies `image` into physical memory from `at`; false when it does not fit.
+    load_image(*self, image: []const u8, at: u32) -> bool
+        if u64(at) + u64(image.len) > u64(MEMORY_SIZE) then return false
+
+        for i in 0..<image.len do self.mem[usize(at) + i] = image[i]
+
+        true
+
+    // ---- registers and flags ----
+
+    get(self, n: u32) -> u32 = self.r[n & 15]
+
+    set(*self, n: u32, v: u32)
+        if n & 15 != 0 then self.r[n & 15] = v
+
+    level(self) -> u32 = self.status & LEVEL
+
+    flag(self, bit: u32) -> bool = self.status & bit != 0
+
+    set_flag(*self, bit: u32, on: bool)
+        self.status = if on then self.status | bit else self.status & ~bit
+
+    supervisor(self) -> bool = self.flag(ST_S)
+
+    mask(self) -> u32 = self.status >> MASK_SHIFT & 7
+
+    // N and Z from `v`; C and V unchanged.
+    set_nz(*self, v: u32)
+        self.set_flag(ST_N, v >> 31 == 1)
+        self.set_flag(ST_Z, v == 0)
+
+    set_nzcv(*self, v: u32, c: bool, ov: bool)
+        self.set_nz(v)
+        self.set_flag(ST_C, c)
+        self.set_flag(ST_V, ov)
+
+    // ---- system registers (`docs/isa.md` § System registers) ----
+
+    read_sr(self, sr: u32) -> u32 = sr match
+        0 -> self.status
+        1 -> self.epc
+        2 -> self.cause
+        3 -> self.badvaddr
+        4 -> self.scratch
+        5 -> self.entryhi
+        6 -> self.entrylo
+        7 -> self.index
+        8 -> self.random
+        _ -> SID
+
+    // A write by MTSR or XSR. CAUSE, BADVADDR, RANDOM and SID are read-only and keep their value;
+    // EPC's bit 0, ENTRYHI's bits 11:6, INDEX's bits 30:5 and STATUS's bits 31:24 read as 0.
+    write_sr(*self, sr: u32, v: u32)
+        sr match
+            0 -> self.status = v & STATUS_BITS
+            1 -> self.epc = v & ~u32(1)
+            4 -> self.scratch = v
+            5 -> self.entryhi = v & HI_BITS
+            6 -> self.entrylo = v
+            7 -> self.index = v & INDEX_BITS
+            _ -> ()
+
+    // ---- memory ----
+
+    // Physical memory, little-endian; `p` is below `MEMORY_SIZE`.
+    read8(self, p: u32) -> u32 = u32(self.mem[usize(p)])
+
+    read16(self, p: u32) -> u32 = self.read8(p) | self.read8(p + 1) << 8
+
+    read32(self, p: u32) -> u32 = self.read16(p) | self.read16(p + 2) << 16
+
+    write8(*self, p: u32, v: u32)
+        self.mem[usize(p)] = u8.wrap(v)
+
+    write16(*self, p: u32, v: u32)
+        self.write8(p, v)
+        self.write8(p + 1, v >> 8)
+
+    write32(*self, p: u32, v: u32)
+        self.write16(p, v)
+        self.write16(p + 2, v >> 16)
+
+    // The TLB slot matching virtual page `vpn` in the current address space, the lowest when
+    // several match.
+    lookup(self, vpn: u32) -> Option[usize]
+        val asid = self.entryhi & ASID
+
+        for i in 0..<TLB_SIZE
+            val hi = self.tlb_hi[i]
+
+            if hi >> 12 == vpn && (self.tlb_lo[i] & LO_G != 0 || hi & ASID == asid) then return Some(i)
+
+        None
+
+    // The physical address of virtual `va` (`docs/isa.md` § Priority, items 4 and 7): protection,
+    // then TLB miss, invalid and modified; then the bus error pin. A hosted user TLB miss is
+    // refilled here and the translation retried.
+    translate(*self, va: u32, write: bool, fetch: bool) -> Result[u32, Fault]
+        var p: u32 = 0
+
+        if va >= WINDOW
+            if !self.supervisor() || va >= WINDOW_END then return Err(mem_fault(EXC_PROTECTION, va, write, fetch))
+
+            p = va - WINDOW
+        else
+            val vpn = va >> 12
+            var slot = self.lookup(vpn)
+
+            if slot is None && self.hosted && !self.supervisor() && self.refill(va) then slot = self.lookup(vpn)
+
+            val i = slot match
+                Some(i) -> i
+                None -> return Err(mem_fault(EXC_TLB_MISS, va, write, fetch))
+            val lo = self.tlb_lo[i]
+
+            if lo & LO_V == 0 then return Err(mem_fault(EXC_TLB_INVALID, va, write, fetch))
+            if write && lo & LO_W == 0 then return Err(mem_fault(EXC_TLB_MODIFIED, va, write, fetch))
+
+            p = lo & LO_PFN | va & 0xFFF
+
+        if p >= self.berr_lo && p < self.berr_hi then return Err(mem_fault(EXC_BUS_ERROR, va, write, fetch))
+
+        Ok(p)
+    end translate
+
+    // Hosted: the identity mapping of `va`'s page, written into the slot RANDOM names as TLBWR
+    // would, valid and writable in the current address space. Page 0 and pages above physical
+    // memory are never mapped.
+    refill(*self, va: u32) -> bool
+        if va < HOSTED_LOW || va >= MEMORY_SIZE then return false
+
+        val page = va & ~u32(0xFFF)
+        val slot = usize(self.random)
+
+        self.tlb_hi[slot] = page | self.entryhi & ASID
+        self.tlb_lo[slot] = page | LO_V | LO_W
+        self.stats.refills += 1
+        true
+
+    // A data load of `size` bytes (1, 2 or 4) at `va`, unextended: misaligned first, then the
+    // translation's faults. Counts its bus cycles.
+    load(*self, va: u32, size: u32) -> Result[u32, Fault]
+        if va & (size - 1) != 0 then return Err(mem_fault(EXC_MISALIGNED, va, false, false))
+
+        val p = self.translate(va, false, false)?
+
+        if size == 4
+            self.stats.data += 2
+            return Ok(self.read32(p))
+
+        self.stats.data += 1
+        Ok(if size == 2 then self.read16(p) else self.read8(p))
+
+    // A data store of the low `size` bytes of `v` at `va`; nothing is written when it faults.
+    store(*self, va: u32, size: u32, v: u32) -> Result[unit, Fault]
+        if va & (size - 1) != 0 then return Err(mem_fault(EXC_MISALIGNED, va, true, false))
+
+        val p = self.translate(va, true, false)?
+
+        if size == 4
+            self.stats.data += 2
+            self.write32(p, v)
+        else
+            self.stats.data += 1
+            if size == 2 then self.write16(p, v) else self.write8(p, v)
+
+        Ok(())
+    end store
+
+    // ---- the instruction queue ----
+
+    // Whether the queue holds the halfword at `va`.
+    queued(self, va: u32) -> bool = self.q_len > 0 && va >= self.q_base && va -% self.q_base < 2 * self.q_len
+
+    discard(*self)
+        self.q_len = 0
+
+    // The instruction halfword at `va`: from the queue when it holds it (loop mode), else fetched
+    // over the bus and kept, the oldest dropped past `QUEUE`.
+    fetch(*self, va: u32) -> Result[u32, Fault]
+        if self.queued(va)
+            self.stats.replayed += 1
+            return Ok(u32(self.q[usize((va - self.q_base) / 2)]))
+
+        val p = self.translate(va, false, true)?
+        val v = self.read16(p)
+
+        self.stats.fetched += 1
+
+        if self.q_len > 0 && va == self.q_base +% 2 * self.q_len
+            if self.q_len == QUEUE
+                for i in 0..<usize(QUEUE) - 1 do self.q[i] = self.q[i + 1]
+
+                self.q_base +%= 2
+            else
+                self.q_len += 1
+        else
+            self.q_base = va
+            self.q_len = 1
+
+        self.q[usize(self.q_len - 1)] = u16.wrap(v)
+        Ok(v)
+    end fetch
+
+    // A jump: the queue is discarded.
+    jump(*self, target: u32)
+        self.discard()
+        self.pc = target
+
+    // A taken Bcc or DBNZ at `at`: to a lower address the queue still holds, it restarts from the
+    // queue (loop mode); anywhere else it discards the queue.
+    branch(*self, at: u32, target: u32)
+        if self.loop_mode && target < at && self.queued(target)
+            self.stats.restarts += 1
+            self.pc = target
+        else
+            self.jump(target)
+
+    // ---- interrupts ----
+
+    // Drives interrupt line `level` (1–7). Level 7 is edge-triggered: a rise latches one request.
+    set_irq(*self, level: u32, on: bool)
+        val bit = u32(1) << (level & 7)
+
+        if level == 7 && on && self.lines & bit == 0 then self.nmi = true
+
+        self.lines = if on then self.lines | bit else self.lines & ~bit
+
+    // The highest of levels 1–6 asserted, or 0.
+    pending(self) -> u32
+        var l: u32 = 6
+
+        while l > 0
+            if self.lines >> l & 1 != 0 then return l
+
+            l -= 1
+
+        0
+
+    // Whether an interrupt above the mask is pending, IE aside, or an NMI is latched.
+    wakes(self) -> bool = self.nmi || self.pending() > self.mask()
+
+    // Schedules `level` to be raised at step `at`.
+    raise_at(*self, at: u64, level: u32) = self.schedule.push(Irq(at, level))
+
+    private scheduled_later(self) -> bool
+        for i in 0..<self.schedule.len()
+            if self.schedule[i].at > self.steps then return true
+
+        false
+
+    // ---- exception entry (`docs/isa.md` § What entry does) ----
+
+    // Takes exception `code` with EPC `epc`: pushes the STATUS stack, writes CAUSE, and BADVADDR
+    // and ENTRYHI's VPN where the code writes them, discards the queue and goes to the vector.
+    enter(*self, code: u32, epc: u32, f: Fault, lvl: u32)
+        val user = !self.supervisor()
+        val cur = self.status & LEVEL
+        val prev = self.status >> 7 & LEVEL
+        val keep = self.status & ~u32(0x1F_FFFF)
+        val now = (cur | ST_S) & ~(ST_IE | ST_T)
+
+        self.epc = epc & ~u32(1)
+        self.status = keep | prev << 14 | cur << 7 | now
+        self.cause = code | (lvl & 7) << 5 | (if f.write then u32(0x100) else 0) | (if f.fetch then u32(0x200) else 0)
+
+        if f.has_addr then self.badvaddr = f.addr
+        if code >= EXC_TLB_MISS && code <= EXC_TLB_MODIFIED then self.entryhi = f.addr & ~u32(0xFFF) | self.entryhi & ASID
+
+        self.pair = 0
+        self.stats.exceptions += 1
+        self.jump(if code == EXC_TLB_MISS && user then REFILL_VECTOR else GENERAL_VECTOR)
+
+    // Takes the interrupt at `level`, acknowledging it: its line drops.
+    private interrupt(*self, level: u32)
+        if level == 7 then self.nmi = false
+
+        self.lines &= ~(u32(1) << level)
+        self.enter(EXC_INTERRUPT, self.pc, fault(EXC_INTERRUPT), level)
+        self.stats.interrupts += 1
+        self.stats.clocks += 2
+
+    // ---- one step ----
+
+    // One step: an interrupt entry, a step in WAIT, or one instruction issued — which completes,
+    // or raises its exception, taken at once (bare) or answered as an event (hosted).
+    step(*self) -> Event
+        self.steps += 1
+
+        for i in 0..<self.schedule.len()
+            if self.schedule[i].at == self.steps then self.set_irq(self.schedule[i].level, true)
+
+        if self.waiting
+            if !self.wakes()
+                if !self.scheduled_later() then return Halted
+
+                self.stats.waits += 1
+                return Waiting
+
+            self.waiting = false
+
+        if self.nmi
+            self.interrupt(7)
+            return Interrupted
+
+        val lvl = self.pending()
+
+        if lvl > self.mask() && self.flag(ST_IE)
+            self.interrupt(lvl)
+            return Interrupted
+
+        self.pair_prev = self.pair
+        self.pair_prev_rs = self.pair_rs
+        self.pair_prev_rt = self.pair_rt
+        self.pair = 0
+
+        val at = self.pc
+        val traced = self.flag(ST_T)
+        val fetched = self.stats.fetched
+        val data = self.stats.data
+        val first = self.fetch(at) match
+            Ok(h) -> h
+            Err(f) -> return self.raise(f, at, fetched, data)
+        var second: u32 = 0
+
+        if length(u16.wrap(first)) == 4
+            second = self.fetch(at +% 2) match
+                Ok(h) -> h
+                Err(f) -> return self.raise(f, at, fetched, data)
+
+        val d = decode(u16.wrap(first), u16.wrap(second)) match
+            Some(d) -> d
+            None -> return self.raise(fault(EXC_ILLEGAL), at, fetched, data)
+
+        self.last = Some(d)
+        self.last_at = at
+
+        if d.len() == 2 then self.stats.short += 1 else self.stats.long += 1
+
+        self.exec_clocks = 2
+
+        val done = self.execute(d.inst(), at, d.len())
+
+        self.random = if self.random == 0 then 31 else self.random - 1
+
+        done match
+            Err(f) -> return self.raise(f, at, fetched, data)
+            Ok(_) -> ()
+
+        self.charge(fetched, data, self.exec_clocks)
+
+        if traced
+            self.enter(EXC_TRACE, self.pc, fault(EXC_TRACE), 0)
+            self.stats.clocks += 2
+            return Excepted(EXC_TRACE)
+
+        Ran
+    end step
+
+    // Adds one instruction's clocks: its fetches overlapped with its execute, then its data
+    // cycles (`docs/timing.md`).
+    private charge(*self, fetched: u64, data: u64, exec: u64)
+        val f = 4 * (self.stats.fetched - fetched)
+        val d = 4 * (self.stats.data - data)
+
+        self.stats.clocks += (if f > exec then f else exec) + d
+
+    // The instruction at `at` raised `f`. Bare, it is taken; hosted, a SYSCALL is served and any
+    // other exception stops the run.
+    private raise(*self, f: Fault, at: u32, fetched: u64, data: u64) -> Event
+        self.charge(fetched, data, 0)
+
+        if self.hosted
+            if f.code == EXC_SYSCALL
+                self.stats.calls += 1
+                return self.service(at)
+
+            self.pc = at
+            return Faulted(f.code, at, f.addr)
+
+        self.enter(f.code, at, f, 0)
+        self.stats.clocks += 2
+        Excepted(f.code)
+
+    // Steps until something other than an instruction, an interrupt or an exception entry
+    // happens, or `limit` steps have run; answers what stopped it (`Ran` when the limit did).
+    run(*self, limit: u64) -> Event
+        var n: u64 = 0
+
+        while n < limit
+            val e = self.step()
+
+            e match
+                Ran | Interrupted | Excepted(_) | Waiting -> ()
+                _ -> return e
+
+            n += 1
+
+        Ran
+end Machine

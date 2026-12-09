@@ -1,0 +1,112 @@
+module sh.sysl.isa79.emu
+
+// The sandbox of `docs/abi.md` § "The sandbox": a program's paths name host files beneath one
+// directory, the root, and nothing else.
+//
+// A path is first taken apart on its own components — `.` and empty ones dropped, `..` taking away
+// the one before it and refused where there is none — and then the directory it names is resolved
+// on the host, every link followed, and must still lie beneath the root. `open` resolves the last
+// component too, since it opens what a link names; `unlink` and `rename` act on the name itself.
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{canonicalize, is_dir, link_metadata}
+import sysl.text.from_utf8
+
+// The longest path a program may name, its NUL included.
+val MAX_PATH: u32 = 128
+
+// Where a program's path is on the host: `host`, whether anything is there (a link included), and
+// whether it is the root itself.
+struct Place
+    host: string
+    exists: bool
+    is_root: bool
+
+// Whether the real path `p` is the root `root` or beneath it.
+private beneath(p: string, root: string) -> bool = p == root || root == "/" || p.starts_with(root + "/")
+
+impl Machine
+    // Serves file paths beneath `dir`, which must be a directory; its real path is kept, links
+    // resolved.
+    set_root(*self, dir: string) -> Result[unit, string]
+        val real = canonicalize(dir) match
+            Ok(r) -> r
+            Err(e) -> return Err(s"$dir: $e")
+
+        if !is_dir(real) then return Err(s"$dir is not a directory")
+
+        self.root = Some(real)
+        Ok(())
+    end set_root
+
+    // The NUL-terminated path at `at`, or the errno refusing it: outside the program's memory, no
+    // NUL within `MAX_PATH` bytes, or bytes that are not UTF-8.
+    guest_path(self, at: u32) -> Result[string, u32]
+        var bytes: Buf[u8] = buf()
+
+        for i in 0..<MAX_PATH
+            if !guest(at +% i, 1) then return Err(EFAULT)
+
+            val c = self.read8(at + i)
+
+            if c == 0
+                return from_utf8(bytes.view()) match
+                    Ok(s) -> Ok(s)
+                    Err(_) -> Err(EINVAL)
+
+            bytes.push(u8(c))
+
+        Err(ENAMETOOLONG)
+    end guest_path
+
+    // Where `path` is beneath the root, or the errno refusing it. With `follow`, a link as the last
+    // component is resolved and must lead beneath the root too.
+    resolve(self, path: string, follow: bool) -> Result[Place, u32]
+        val root = self.root match
+            Some(r) -> r
+            None -> return Err(EACCES)
+        val b = path.bytes
+
+        if b.len == 0 then return Err(ENOENT)
+        if b[0] == u8('/') then return Err(EACCES)
+
+        var parts: Buf[string] = buf()
+        var start: usize = 0
+
+        for i in 0..b.len
+            if i == b.len || b[i] == u8('/')
+                val part = path[start..<i]
+
+                if part == ".."
+                    if parts.len() == 0 then return Err(EACCES)
+
+                    parts.pop()
+                elif part != "" && part != "."
+                    parts.push(part)
+
+                start = i + 1
+
+        if parts.len() == 0 then return Ok(Place(root, true, true))
+
+        var parent = root
+
+        for i in 0..<parts.len() - 1 do parent = parent + "/" + parts[i]
+
+        val real_parent = canonicalize(parent) match
+            Ok(p) -> p
+            Err(e) -> return Err(errno_of(e))
+
+        if !beneath(real_parent, root) then return Err(EACCES)
+
+        val host = real_parent + "/" + parts[parts.len() - 1]
+
+        link_metadata(host) match
+            Err(_) -> Ok(Place(host, false, false))
+            Ok(meta) ->
+                if !follow || !meta.is_link() then return Ok(Place(host, true, false))
+
+                canonicalize(host) match
+                    Ok(real) -> if beneath(real, root) then Ok(Place(real, true, false)) else Err(EACCES)
+                    Err(_) -> Err(EACCES)
+    end resolve
+end Machine

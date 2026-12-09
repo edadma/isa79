@@ -1,0 +1,153 @@
+module sh.sysl.isa79.emu
+@tests
+
+// What every test file builds programs with: a machine over captured output, and programs built
+// from `isa`'s `Inst` and `Form` values with `encode` (and `compress`, as an assembler would pick
+// the 16-bit form).
+
+import isa.sh.sysl.isa79.isa.{Inst, Form, Reg, encode, compress}
+import sysl.buf.{Buf, buf}
+import sysl.io.{BytesReader, BytesWriter, bytes_reader, bytes_writer}
+import sysl.text.from_utf8_lossy
+
+// Where bare test programs are placed, physically; they run at `WINDOW + CODE`.
+val CODE: u32 = 0x2000
+
+// Where instructions executed one at a time sit (virtual, in the supervisor window).
+val AT: u32 = WINDOW + CODE
+
+// A data area: physical `DATA`, virtual `WINDOW + DATA`.
+val DATA: u32 = 0x4000
+val VDATA: u32 = WINDOW + DATA
+
+// Executes `i` as a 32-bit instruction at `AT`; it must complete.
+ex(m: *Machine, i: Inst) = assert_eq(m.execute(i, AT, 4), Ok(()))
+
+// Where hosted test programs are placed and start.
+val HOSTED_CODE: u32 = 0x1000
+
+// A program as halfwords, in fetch order.
+struct Code
+    h: Buf[u16]
+
+code() -> Code = Code(buf())
+
+impl Code
+    // The next instruction's position, in halfwords from the start.
+    pos(self) -> int = int(self.h.len())
+
+    // `i` as a 32-bit instruction.
+    long(*self, i: Inst)
+        val w = encode(i)
+
+        self.h.push(u16.wrap(w))
+        self.h.push(u16.wrap(w >> 16))
+
+    // The 16-bit form `f`.
+    form(*self, f: Form) = self.h.push(encode(f))
+
+    // `i` in 16 bits when a form stands for it, else in 32.
+    op(*self, i: Inst)
+        compress(i) match
+            Some(f) -> self.form(f)
+            None -> self.long(i)
+
+    // The halfword offset from the next instruction to position `target`.
+    to(self, target: int) -> int = target - self.pos()
+end Code
+
+// A test bench: a machine with its output and error output captured and its input given.
+struct Bench
+    out: BytesWriter
+    err: BytesWriter
+    input: BytesReader
+    m: Machine
+
+var no_input: BytesReader = bytes_reader([])
+
+// A bench that has not been set up.
+blank() -> Bench = Bench(bytes_writer(), bytes_writer(), bytes_reader([]), machine(stdout(), stderr(), &no_input))
+
+// Re-makes the machine over the bench's own captured streams. `bench` must stay where it is while
+// the machine runs, since the machine holds pointers into it.
+private fresh(bench: *Bench, input: []const u8)
+    bench.out = bytes_writer()
+    bench.err = bytes_writer()
+    bench.input = bytes_reader(input)
+    bench.m = machine(&bench.out, &bench.err, &bench.input)
+
+// Writes halfwords `h` at physical `at`.
+place(m: *Machine, at: u32, h: []const u16)
+    for i in 0..<h.len do m.write16(at + 2 * u32(i), u32(h[i]))
+
+// A bare machine after reset with `c` at physical `CODE` and PC there.
+bare(bench: *Bench, c: Code)
+    fresh(bench, [])
+    place(&bench.m, CODE, c.h.view())
+    bench.m.reset()
+    bench.m.pc = WINDOW + CODE
+
+// A hosted machine with `c` at `HOSTED_CODE`, started there, reading `input` on fd 0.
+hosted(bench: *Bench, c: Code, input: []const u8)
+    fresh(bench, input)
+    place(&bench.m, HOSTED_CODE, c.h.view())
+    bench.m.start(HOSTED_CODE)
+
+// Steps `n` times, each of which must just run an instruction.
+steps(m: *Machine, n: int)
+    for _ in 0..<n do assert_eq(m.step(), Ran)
+
+// Steps until something other than an executed instruction happens; answers it.
+until_event(m: *Machine) -> Event
+    for _ in 0..<1_000_000
+        val e = m.step()
+
+        if e != Ran then return e
+
+    Ran
+
+// The flag nibble of the current level: C 1, V 2, Z 4, N 8.
+flags(m: *Machine) -> u32 = m.status & 0xF
+
+// Sets the flag nibble.
+set_flags(m: *Machine, f: u32)
+    m.status = m.status & ~u32(0xF) | f & 0xF
+
+// The captured output as text.
+output(bench: *Bench) -> string = from_utf8_lossy(bench.out.view())
+
+errors(bench: *Bench) -> string = from_utf8_lossy(bench.err.view())
+
+@test
+reset_state_is_the_references()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.reset()
+    assert_eq(t.m.pc, 0x8000_0000)
+    // All three levels S = 1, IE = T = 0, flags 0; mask 7.
+    assert_eq(t.m.status, 0x40 | 0x40 << 7 | 0x40 << 14 | 7 << 21)
+    assert_eq(t.m.random, 31)
+    assert_eq(t.m.q_len, 0)
+
+    for i in 0..<32 do assert_eq(t.m.tlb_lo[i] & LO_V, 0)
+
+@test
+memory_is_little_endian()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.write32(0x100, 0x1122_3344)
+    assert_eq(t.m.read8(0x100), 0x44)
+    assert_eq(t.m.read8(0x103), 0x11)
+    assert_eq(t.m.read16(0x102), 0x1122)
+
+@test
+an_image_must_fit_physical_memory()
+    var t = blank()
+    val two: [2]u8 = [1, 2]
+
+    bare(&t, code())
+    assert(t.m.load_image(two[..], 0xFF_FFFE))
+    assert(!t.m.load_image(two[..], 0xFF_FFFF))
+    assert_eq(t.m.read8(0xFF_FFFF), 2)

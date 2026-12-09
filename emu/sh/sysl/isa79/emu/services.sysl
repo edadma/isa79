@@ -1,0 +1,412 @@
+module sh.sysl.isa79.emu
+
+// The hosted system calls (`docs/abi.md` § System calls): a SYSCALL with the call's number in r1
+// and its arguments in r2–r4 is served by the emulator, which answers in r1 — the result, ≥ 0, or
+// −errno — and resumes after the SYSCALL. Every other register and the flags are left as they were.
+// Program addresses are the identity mapping's: virtual is physical, from `HOSTED_LOW` to the top
+// of memory.
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{File, IoError, is_dir, link_metadata, open_options, open_with, remove_file, rename}
+import sysl.io.{ReadAt, WriteAt}
+import sysl.time.now
+
+// The calls, by the number in r1.
+const CALL_EXIT: u32 = 0
+const CALL_ABORT: u32 = 1
+const CALL_READ: u32 = 2
+const CALL_WRITE: u32 = 3
+const CALL_OPEN: u32 = 4
+const CALL_CLOSE: u32 = 5
+const CALL_LSEEK: u32 = 6
+const CALL_ISATTY: u32 = 7
+const CALL_UNLINK: u32 = 8
+const CALL_RENAME: u32 = 9
+const CALL_TIME: u32 = 10
+const CALL_CLOCK: u32 = 11
+
+// The errno values (`docs/abi.md`).
+val EPERM: u32 = 1
+val ENOENT: u32 = 2
+val EIO: u32 = 5
+val EBADF: u32 = 9
+val EACCES: u32 = 13
+val EFAULT: u32 = 14
+val EEXIST: u32 = 17
+val ENOTDIR: u32 = 20
+val EISDIR: u32 = 21
+val EINVAL: u32 = 22
+val EMFILE: u32 = 24
+val ENOTTY: u32 = 25
+val ENOSPC: u32 = 28
+val ESPIPE: u32 = 29
+val ENAMETOOLONG: u32 = 36
+val ENOTEMPTY: u32 = 39
+
+// The flags of `open`.
+val O_RDONLY: u32 = 0
+val O_WRONLY: u32 = 1
+val O_RDWR: u32 = 2
+val O_ACCMODE: u32 = 3
+val O_CREAT: u32 = 0x0004
+val O_TRUNC: u32 = 0x0008
+val O_APPEND: u32 = 0x0010
+val O_EXCL: u32 = 0x0020
+private val O_KNOWN: u32 = O_ACCMODE | O_CREAT | O_TRUNC | O_APPEND | O_EXCL
+
+val SEEK_SET: u32 = 0
+val SEEK_CUR: u32 = 1
+val SEEK_END: u32 = 2
+
+// The most descriptors open at once.
+val MAX_FDS: usize = 8
+
+// The most one read or write moves, so a count is never mistaken for an error.
+val MAX_TRANSFER: u32 = 0x7FFF_FFFF
+
+// The highest file position.
+private val MAX_POSITION: i64 = i32::Max
+
+// Bytes moved per host call.
+private const CHUNK: usize = 4096
+
+// One of the program's file descriptors.
+enum Handle
+    Closed
+    // A console stream: 0 reads the machine's `input`, 1 writes its `out`, 2 its `err`.
+    Console(stream: u8)
+    // A host file at the position the next read or write uses, and how it was opened.
+    Host(file: File, pos: i64, readable: bool, writable: bool, append: bool)
+end Handle
+
+// The descriptors a machine starts with: the console's three open, the rest closed.
+console_files() -> Buf[Handle]
+    var b: Buf[Handle] = buf()
+
+    for i in 0..<MAX_FDS do b.push(if i < 3 then Console(u8(i)) else Closed)
+
+    b
+
+// The errno a host failure is to the program.
+errno_of(e: IoError) -> u32
+    if e.refused_link() || e.escaped() then return EACCES
+
+    e match
+        NotFound -> ENOENT
+        PermissionDenied -> EACCES
+        AlreadyExists -> EEXIST
+        NotADirectory -> ENOTDIR
+        IsADirectory -> EISDIR
+        DirectoryNotEmpty -> ENOTEMPTY
+        TooManyOpenFiles -> EMFILE
+        NoSpaceLeft -> ENOSPC
+        NotPermitted -> EPERM
+        NotOpen -> EBADF
+        _ -> EIO
+end errno_of
+
+// Whether `n` bytes from program address `at` are all program memory.
+guest(at: u32, n: u32) -> bool = at >= HOSTED_LOW && u64(at) + u64(n) <= u64(MEMORY_SIZE)
+
+impl Machine
+    // A hosted system call: the SYSCALL at `at`. An unknown call leaves PC on the SYSCALL and
+    // changes nothing.
+    service(*self, at: u32) -> Event
+        val n = self.get(1)
+
+        if n > CALL_CLOCK then return UnknownCall(n, at)
+
+        self.jump(at +% 4)
+
+        if n == CALL_EXIT then return Exited(self.get(2))
+        if n == CALL_ABORT then return Aborted(at)
+
+        val answer = n match
+            CALL_READ -> self.sys_read()
+            CALL_WRITE -> self.sys_write()
+            CALL_OPEN -> self.sys_open()
+            CALL_CLOSE -> self.sys_close()
+            CALL_LSEEK -> self.sys_lseek()
+            CALL_ISATTY -> self.sys_isatty()
+            CALL_UNLINK -> self.sys_unlink()
+            CALL_RENAME -> self.sys_rename()
+            CALL_TIME -> self.sys_time()
+            _ -> self.sys_clock()
+
+        self.set(1, answer match
+            Ok(v) -> v
+            Err(e) -> 0 -% e)
+        Ran
+    end service
+
+    // The handle of the fd in r2, or EBADF for a number past the table.
+    private handle_arg(self) -> Result[Handle, u32]
+        val fd = self.get(2)
+
+        if usize(fd) >= MAX_FDS then Err(EBADF) else Ok(self.files[usize(fd)])
+
+    // The buffer in r3 and the count in r4, clamped to `MAX_TRANSFER`; EFAULT when the buffer is
+    // not program memory.
+    private buffer_arg(self) -> Result[u32, u32]
+        val n = if self.get(4) > MAX_TRANSFER then MAX_TRANSFER else self.get(4)
+
+        if n > 0 && !guest(self.get(3), n) then Err(EFAULT) else Ok(n)
+
+    // read: up to n bytes from fd into the buffer.
+    private sys_read(*self) -> Result[u32, u32]
+        val fd = usize(self.get(2))
+        val h = self.handle_arg()?
+        val to = self.get(3)
+        val n = self.buffer_arg()?
+
+        h match
+            Closed -> Err(EBADF)
+            Console(s) -> if s != 0 then Err(EBADF) else Ok(self.console_read(to, n))
+            Host(file, pos, readable, writable, append) ->
+                if !readable then return Err(EBADF)
+
+                var f = file
+                var chunk: [CHUNK]u8 = [0; CHUNK]
+                var got: u32 = 0
+
+                while got < n
+                    val want = chunk_of(n - got)
+                    val bytes = f.read_at(u64(pos + i64(got)), chunk[0..<want]) match
+                        Ok(b) -> b
+                        Err(e) -> if got > 0 then break else return Err(errno_of(e))
+
+                    for i in 0..<bytes.len do self.mem[usize(to + got) + i] = bytes[i]
+
+                    got += u32(bytes.len)
+
+                    if bytes.len < want then break
+
+                self.files[fd] = Host(file, pos + i64(got), readable, writable, append)
+                Ok(got)
+    end sys_read
+
+    // Up to n bytes of the console's input into memory at `to`: reads until n have come or one read
+    // answers short, so a terminal's line ends a read as the host's own `read` would.
+    private console_read(*self, to: u32, n: u32) -> u32
+        var chunk: [CHUNK]u8 = [0; CHUNK]
+        var got: u32 = 0
+
+        while got < n
+            val want = chunk_of(n - got)
+            val bytes = self.input.read(chunk[0..<want])
+
+            for i in 0..<bytes.len do self.mem[usize(to + got) + i] = bytes[i]
+
+            got += u32(bytes.len)
+
+            if bytes.len < want then break
+
+        got
+    end console_read
+
+    // write: n bytes from the buffer to fd.
+    private sys_write(*self) -> Result[u32, u32]
+        val fd = usize(self.get(2))
+        val h = self.handle_arg()?
+        val from = usize(self.get(3))
+        val n = self.buffer_arg()?
+
+        h match
+            Closed -> Err(EBADF)
+            Console(s) ->
+                if s == 0 then return Err(EBADF)
+
+                val bytes = self.mem.view()[from..<from + usize(n)]
+
+                if s == 1 then self.out.write(bytes) else self.err.write(bytes)
+
+                Ok(n)
+            Host(file, pos, readable, writable, append) ->
+                if !writable then return Err(EBADF)
+
+                var f = file
+                var at = pos
+
+                if append
+                    at = f.size() match
+                        Ok(size) -> size
+                        Err(e) -> return Err(errno_of(e))
+
+                var done: usize = 0
+                var failed: u32 = 0
+
+                while done < usize(n) && failed == 0
+                    f.write_at(u64(at + i64(done)), self.mem.view()[from + done..<from + usize(n)]) match
+                        Ok(m) -> done += m
+                        Err(e) -> failed = errno_of(e)
+
+                self.files[fd] = Host(file, at + i64(done), readable, writable, append)
+
+                if done == 0 && failed != 0 then Err(failed) else Ok(u32(done))
+    end sys_write
+
+    // open: the path, the flags and the mode; answers the lowest free fd.
+    private sys_open(*self) -> Result[u32, u32]
+        if self.root.is_none() then return Err(EACCES)
+
+        val flags = self.get(3)
+        val mode = self.get(4)
+        val access = flags & O_ACCMODE
+
+        if flags & ~O_KNOWN != 0 || access == O_ACCMODE then return Err(EINVAL)
+        if flags & O_TRUNC != 0 && access == O_RDONLY then return Err(EINVAL)
+        if flags & O_EXCL != 0 && flags & O_CREAT == 0 then return Err(EINVAL)
+
+        val path = self.guest_path(self.get(2))?
+        val fd = self.free_fd() match
+            Some(fd) -> fd
+            None -> return Err(EMFILE)
+        val exclusive = flags & O_CREAT != 0 && flags & O_EXCL != 0
+        // An exclusive open makes the name itself, so a link there is something there, not followed.
+        val place = self.resolve(path, !exclusive)?
+
+        if place.exists
+            if exclusive then return Err(EEXIST)
+            if is_dir(place.host) then return Err(EISDIR)
+        elif flags & O_CREAT == 0
+            return Err(ENOENT)
+
+        var how = open_options().nofollow().mode(mode & 0o777)
+
+        if access != O_WRONLY then how = how.read()
+        if access != O_RDONLY then how = how.write()
+        if flags & O_CREAT != 0 then how = if flags & O_EXCL != 0 then how.create_new() else how.create()
+        if flags & O_TRUNC != 0 then how = how.truncate()
+
+        val file = open_with(place.host, how) match
+            Ok(f) -> f
+            Err(e) -> return Err(errno_of(e))
+
+        self.files[fd] = Host(file, 0, access != O_WRONLY, access != O_RDONLY, flags & O_APPEND != 0)
+        Ok(u32(fd))
+    end sys_open
+
+    // The lowest closed fd.
+    private free_fd(self) -> Option[usize]
+        for i in 0..<MAX_FDS
+            self.files[i] match
+                Closed -> return Some(i)
+                _ -> ()
+
+        None
+
+    // close: the fd is free again. A host file's failure to close is answered, and it is closed all
+    // the same.
+    private sys_close(*self) -> Result[u32, u32]
+        val fd = usize(self.get(2))
+
+        self.handle_arg()? match
+            Closed -> Err(EBADF)
+            Console(_) ->
+                self.files[fd] = Closed
+                Ok(0)
+            Host(file, _, _, _, _) ->
+                var f = file
+
+                self.files[fd] = Closed
+
+                f.close() match
+                    Ok(_) -> Ok(0)
+                    Err(e) -> Err(errno_of(e))
+    end sys_close
+
+    // lseek: a new position from the start, the current position or the end; answers it.
+    private sys_lseek(*self) -> Result[u32, u32]
+        val fd = usize(self.get(2))
+        val offset = i64(i32.wrap(self.get(3)))
+        val whence = self.get(4)
+
+        self.handle_arg()? match
+            Closed -> Err(EBADF)
+            Console(_) -> Err(ESPIPE)
+            Host(file, pos, readable, writable, append) ->
+                var f = file
+                val base: i64 = if whence == SEEK_SET
+                    0
+                elif whence == SEEK_CUR
+                    pos
+                elif whence == SEEK_END
+                    f.size() match
+                        Ok(size) -> size
+                        Err(e) -> return Err(errno_of(e))
+                else
+                    return Err(EINVAL)
+                val to = base + offset
+
+                if to < 0 || to > MAX_POSITION then return Err(EINVAL)
+
+                self.files[fd] = Host(file, to, readable, writable, append)
+                Ok(u32(to))
+    end sys_lseek
+
+    // isatty: 1 for a console fd the host says is a terminal.
+    private sys_isatty(*self) -> Result[u32, u32]
+        self.handle_arg()? match
+            Closed -> Err(EBADF)
+            Console(s) -> if self.ttys & (u8(1) << s) != 0 then Ok(1) else Err(ENOTTY)
+            Host(_, _, _, _, _) -> Err(ENOTTY)
+
+    // unlink: the name removed, never a directory.
+    private sys_unlink(*self) -> Result[u32, u32]
+        if self.root.is_none() then return Err(EACCES)
+
+        val place = self.resolve(self.guest_path(self.get(2))?, false)?
+
+        if place.is_root then return Err(EACCES)
+
+        val meta = link_metadata(place.host) match
+            Ok(m) -> m
+            Err(e) -> return Err(errno_of(e))
+
+        if meta.is_dir() then return Err(EISDIR)
+
+        remove_file(place.host) match
+            Ok(_) -> Ok(0)
+            Err(e) -> Err(errno_of(e))
+    end sys_unlink
+
+    // rename: the old name moved to the new one.
+    private sys_rename(*self) -> Result[u32, u32]
+        if self.root.is_none() then return Err(EACCES)
+
+        val from = self.resolve(self.guest_path(self.get(2))?, false)?
+        val to = self.resolve(self.guest_path(self.get(3))?, false)?
+
+        if from.is_root || to.is_root then return Err(EACCES)
+
+        rename(from.host, to.host) match
+            Ok(_) -> Ok(0)
+            Err(e) -> Err(errno_of(e))
+    end sys_rename
+
+    // time: the host's calendar time in seconds since 1970-01-01 00:00:00 UTC, a signed 64-bit
+    // value written at r2.
+    private sys_time(*self) -> Result[u32, u32]
+        self.put64(self.get(2), u64.wrap(host_seconds()))
+
+    // clock: the estimated clocks since the run began, unsigned 64-bit, written at r2.
+    private sys_clock(*self) -> Result[u32, u32] = self.put64(self.get(2), self.stats.clocks)
+
+    // Eight bytes at `at`, little-endian; EFAULT outside program memory.
+    private put64(*self, at: u32, v: u64) -> Result[u32, u32]
+        if !guest(at, 8) then return Err(EFAULT)
+
+        self.write32(at, u32.wrap(v))
+        self.write32(at + 4, u32.wrap(v >> 32))
+        Ok(0)
+end Machine
+
+// The host's clock in whole seconds since 1970-01-01 00:00:00 UTC, rounded down.
+private host_seconds() -> i64
+    val us = now().us
+    val s = us / 1_000_000
+
+    if us % 1_000_000 < 0 then s - 1 else s
+
+// The bytes of one chunk when `left` remain.
+private chunk_of(left: u32) -> usize = if usize(left) < CHUNK then usize(left) else CHUNK

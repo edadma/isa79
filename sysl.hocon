@@ -7,5 +7,12 @@
 //   and one for every 16-bit form, and `decode`, `encode`, `expand`, `compress`, `format` and
 //   `length` over them. It is the one source of truth the assembler, the disassembler and the
 //   emulator all read, so the encodings in `docs/isa.md` are written down exactly once.
+// - **`emu/`**, the library `emu` (module `sh.sysl.isa79.emu`): the machine — registers, system
+//   registers, the TLB, 16 MB of memory, the instruction queue and its loop mode, interrupts —
+//   executing `isa`'s instructions with precise exceptions, and counting bus cycles, replayed
+//   halfwords and estimated clocks (`docs/timing.md`). Hosted, it serves the ABI's system calls and
+//   user TLB misses itself (`docs/abi.md`). Its command is `bin/k48emu.sysl`: `k48emu prog.bin
+//   [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats] [--no-loop]
+//   [--max-steps N]`.
 
-workspace = ["isa"]
+workspace = ["isa", "emu"]
