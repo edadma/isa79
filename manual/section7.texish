@@ -1,12 +1,279 @@
 // Section 7 — Instruction Execution Times. Included by manual.texish.
 
+// A row of an execution-time table. \trow: instruction, short F+D, short clocks, long F+D, long
+// clocks, loop-mode clocks. \qrow: instruction, F+D, clocks, loop-mode clocks.
+\def nf {\textemdash{}}
+\def trow p q r s t u {\p&\q&\r&\s&\t&\u\cr}
+\def qrow p q r s {\p&\q&\r&\s\cr}
+
 \section{7}{Instruction Execution Times}
 \def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{7}{Instruction Execution Times}
 
-// To be written.
+This section gives the time every instruction takes. Paragraph 7.1 defines the bus cycle and the
+unit in which the times are counted, paragraph 7.2 describes loop mode, and paragraph 7.3 gives
+the times in tables, with the rules for reading them.
+
+\para{7.1}{Bus Cycles and the Instruction Queue}
+The processor has a 16-bit data bus. A transfer of one halfword or one byte is a \italic{bus cycle},
+and a bus cycle takes 4 clocks when the device answers DTACK in time. At the clock rate of 8 MHz a
+clock is 125 ns and a bus cycle 500 ns. A device that does not answer in time adds whole clocks
+until it does; the times in this section are for a bus that never makes the processor wait.
+
+The bus is the processor's bottleneck, and the number of bus cycles an instruction uses is the
+measure of its time. The bus cycles of an instruction are of two kinds:
+
+\medskip
+\italic{Fetch.} Every halfword of an instruction that does not come from the instruction queue is
+one bus cycle. A 16-bit instruction costs one fetch cycle and a 32-bit instruction two. The number
+of fetch cycles of an instruction is written F, and F is 0 for an instruction issued from the
+queue in loop mode.
+
+\italic{Data.} A byte or halfword access is one bus cycle and a word access two, because the bus is
+16 bits wide. The number of data cycles of an instruction is written D. MOVEM moves 2 data cycles
+for each word. LINK and UNLK use 2. SWAP uses 4, a word read and a word written in one locked
+sequence. CAS uses 2, and 2 more when it stores. An access that faults never reaches the bus and is
+not counted. A MOVEM that faults partway counts the words before the faulting one, which did move.
+
+\medskip
+The \italic{instruction queue} holds the last 12 halfwords issued from consecutive addresses, with
+their values as fetched. Issuing the halfword at the address just past the queue appends it, and
+the oldest halfword drops out beyond 12. Issuing any other halfword that the queue does not hold
+starts the queue afresh with that halfword. A store into an address the queue holds changes memory
+but not the queue, so a running loop keeps executing its old instructions until the queue is
+discarded.
+
+J, JAL, JALR, ERET, MTSR, XSR, a MOVEM that loads pc, every exception and interrupt, and every
+taken branch other than the loop branch of paragraph 7.2, discard the queue. The next halfword
+issued is fetched from the target or from the vector.
+
+Each instruction has an execute time E, in clocks. Fetching overlaps executing: the execute of one
+instruction runs while the next halfword is fetched. The time of an instruction is
+
+\medskip
+\centerline{\tt{clocks = max(4 × F, E) + 4 × D}}
+\medskip
+
+and Table 7-1 gives E. A 16-bit instruction expands to exactly one 32-bit instruction, so a 16-bit
+form and the 32-bit form it expands to differ in time only in F.
+
+\medskip
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7}INSTRUCTION}&{\sansbold{7}E (CLOCKS)}\cr
+\noalign{\hrule height:0.6}
+Every instruction with no data access&2\cr
+Loads, stores, LINK, UNLK, MOVEM, SWAP, CAS&0\cr
+MUL, MULH, MULHU&18\cr
+DIV, DIVU, REM, REMU&34\cr
+MULH or MULHU after a MUL of the same rs and rt&2\cr
+REM or REMU after a DIV or DIVU of the same sign, rs and rt&2\cr
+Entry to an exception or interrupt&2\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 7-1. Execute Time E}
+
+An instruction with no data access has an E of 2 clocks, the length of the 68000's microcycle. It
+overlaps its own fetch, so that a straight run of instructions of this kind costs 4 clocks for each
+bus cycle and no more. The execute stage of a load, a store and the other instructions that
+access data is the data access itself, which is already counted in 4 × D, so E is 0.
+
+\def headline {\headrule}
+
+\para{7.2}{Loop Mode}
+A taken Bcc or DBNZ to a lower address that the queue holds restarts from the queue. The halfwords
+the queue holds from the target onward are issued again, and the first halfword past them is
+fetched. A halfword issued again from the queue is \italic{replayed}: it costs no bus cycle, so
+F is 0 for it. A loop of up to 12 halfwords, its closing branch included, therefore fetches nothing
+after its first pass.
+
+In loop mode only the execute time is left. A replayed instruction with no data access costs
+max(0, 2) = 2 clocks, half a bus cycle. A replayed load or store costs 4 × D clocks, the time of
+its data accesses. The last column of Tables 7-3 to 7-6 gives these times.
+
+A loop that is longer than the queue, or contains an instruction that discards the queue, is not
+held, and each pass fetches in full. A backward branch to an address the queue no longer holds
+discards the queue as any other taken branch does.
+
+Table 7-2 gives six loops, each pass counted as the sum of the bus cycles of its instructions, each
+instruction in its 16-bit form where there is one. The third column is the number of bus cycles a
+pass takes when loop mode is not used, and the fifth the number it takes in loop mode. The fourth
+column is the time of a pass in loop mode, in bus cycles (clocks divided by 4).
+
+\medskip
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7}LOOP (PER PASS)}&{\sansbold{7}HALFWORDS}&{\sansbold{7}BUS CYCLES}&{\sansbold{7}TIME}&{\sansbold{7}BUS CYCLES}\cr
+{}&{}&{\sansbold{7}NO LOOP MODE}&{\sansbold{7}LOOP MODE}&{\sansbold{7}LOOP MODE}\cr
+\noalign{\hrule height:0.6}
+strlen&2&3&1.5&1\cr
+Word copy&3&7&4.5&4\cr
+Sum an int array&3&5&3&2\cr
+Linked-list search&5&9&5.5&4\cr
+strcmp&5&7&3.5&2\cr
+Kernel wakeup scan&7&9&4.5&2\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 7-2. Loops With and Without Loop Mode}
+
+The wakeup scan's load of a word at an offset from a register is a 16-bit instruction: the
+5-bit word offset of quadrant 0 reaches bytes 0 through 124.
+
+\para{7.3}{Execution Times}
+Tables 7-3 to 7-6 give the time of every instruction. Each row names the instructions that share a
+time. The columns are:
+
+\medskip
+\italic{Short} and \italic{long}: the 16-bit and the 32-bit form of the instruction. A dash means
+the instruction has no form of that length.
+
+\italic{F+D}: the fetch cycles and the data cycles, the bus cycles of the instruction.
+
+\italic{Clocks}: max(4 × F, E) + 4 × D, from Table 7-1.
+
+\italic{Loop mode}: the clocks when the instruction is replayed from the queue, with F equal to 0.
+A dash means that the instruction discards the queue, so that a loop holding it is not held.
+
+\medskip
+A branch costs the same whether it is taken or not. A taken branch costs no refill time beyond
+the fetches of the instructions at its target, which are counted as the fetches of those
+instructions. A taken branch discards the queue unless it is the loop branch of paragraph 7.2.
+
+MV, CMP, LI and TST are forms of ADD, SUB, ADDI and OR and take their times. J, JR, CALL and RET
+are forms of JAL and JALR. The indexed and auto-modify loads and stores take the times of the
+load or store of the same width, in the short form where Section 4 gives one.
+
+\medskip
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
+\noalign{\hrule height:0.6}
+\trow{ADD, ADDC, SUB, SUBC}{1+0}{4}{2+0}{8}{2}
+\trow{AND, OR, XOR}{1+0}{4}{2+0}{8}{2}
+\trow{SLL, SRL, SRA}{1+0}{4}{2+0}{8}{2}
+\trow{ADDI, CMPI}{1+0}{4}{2+0}{8}{2}
+\trow{SLLI, SRLI, SRAI}{1+0}{4}{2+0}{8}{2}
+\trow{SEXTB, SEXTH, ZEXTB, ZEXTH}{1+0}{4}{2+0}{8}{2}
+\trow{SLT, SLTU, CLZ}{\nf}{\nf}{2+0}{8}{2}
+\trow{SLTI, SLTIU}{\nf}{\nf}{2+0}{8}{2}
+\trow{ANDI, ORI, XORI}{\nf}{\nf}{2+0}{8}{2}
+\trow{LUI, ADDPC}{\nf}{\nf}{2+0}{8}{2}
+\trow{Bcc, taken or not}{1+0}{4}{2+0}{8}{2}
+\trow{DBNZ, taken or not}{1+0}{4}{2+0}{8}{2}
+\trow{J, JAL}{1+0}{4}{2+0}{8}{\nf}
+\trow{JR, JALR}{1+0}{4}{2+0}{8}{\nf}
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 7-3. Arithmetic, Logical, Shift, Branch and Jump Instructions}
+
+\medskip
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
+\noalign{\hrule height:0.6}
+\trow{LBU, SB}{1+1}{8}{2+1}{12}{4}
+\trow{LB, LH, LHU, SH}{\nf}{\nf}{2+1}{12}{4}
+\trow{LW, SW}{1+2}{12}{2+2}{16}{8}
+\trow{LINK}{\nf}{\nf}{2+2}{16}{8}
+\trow{UNLK}{1+2}{12}{2+2}{16}{8}
+\trow{MOVEM, n words}{\nf}{\nf}{2+2n}{8 + 8n}{8n}
+\trow{MOVEM, n words, loading pc}{\nf}{\nf}{2+2n}{8 + 8n}{\nf}
+\trow{SWAP}{\nf}{\nf}{2+4}{24}{16}
+\trow{CAS, not stored}{\nf}{\nf}{2+2}{16}{8}
+\trow{CAS, stored}{\nf}{\nf}{2+4}{24}{16}
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 7-4. Load, Store and Multiple-Word Instructions}
+
+A MOVEM that moves no register, an empty mask, makes no access and costs the fetches only: 8 clocks.
+A MOVEM moves at most 16 words, so that with its own fetch it uses at most 34 bus cycles, 136 clocks
+or 17 µs at 8 MHz, and it is not interrupted. A load of a word at a misaligned address, or
+an access whose translation faults, makes no data cycle: the instruction is charged its fetches
+and the entry to the exception it raises, described after Table 7-6.
+
+\medskip
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7}INSTRUCTION}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
+\noalign{\hrule height:0.6}
+\qrow{MUL}{2+0}{26}{18}
+\qrow{MULH, MULHU}{2+0}{26}{18}
+\qrow{MULH, MULHU, directly after a MUL of the same rs and rt}{2+0}{8}{2}
+\qrow{DIV, DIVU, REM, REMU}{2+0}{34}{34}
+\qrow{REM, REMU, directly after a DIV or DIVU of the same sign, rs and rt}{2+0}{8}{2}
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 7-5. Multiply and Divide Instructions}
+
+MUL, MULH, MULHU, DIV, DIVU, REM and REMU have no 16-bit form. A multiply produces 2 bits a
+clock with Booth recoding, and its 18 clocks exceed the 8 clocks of its fetch, so the time of the
+instruction is its E. A divide produces 1 bit a clock and takes 34 clocks, about 8.5 bus cycles.
+The unit is not overlapped with the instructions that follow, so the next instruction is fetched
+after the multiply or divide ends. The paired forms apply only when the DIV has written neither of
+the registers rs and rt; the results are the same either way and only the time differs. A
+long multiply or divide that an interrupt abandons is run again in full after the handler.
+
+\medskip
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
+\noalign{\hrule height:0.6}
+\trow{MFSR, TLBP, TLBWI, TLBWR, WAIT}{\nf}{\nf}{2+0}{8}{2}
+\trow{MTSR, XSR, ERET}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{SYSCALL \#n, plus entry}{1+0}{4}{2+0}{8}{\nf}
+\trow{BREAK, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{COP, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 7-6. System Control Instructions}
+
+SYSCALL, BREAK and COP are charged their fetches and, because each raises an exception, the entry
+described below. An instruction with an unassigned encoding is charged its fetches and the entry
+of the illegal instruction exception. WAIT is charged its fetches and its E like any instruction
+with no data access; the time the processor then stands idle is the time until an interrupt above
+the mask is pending, and is not an instruction time.
+
+The entry to an exception or interrupt costs 2 clocks, added to whatever the faulting or
+interrupted instruction was charged. It makes no bus cycle and writes nothing to memory: it saves EPC,
+pushes the STATUS stack, writes CAUSE, discards the queue and fetches from the vector. The
+instructions of the handler are charged as any others. An instruction that faults has changed
+nothing and is run again after the handler returns, so its fetches are charged again.
+
+Table 7-7 gives the time of the trap layer of the supervisor, from the first instruction at the
+vector through its ERET, plus the 2 clocks of entry. The times are in clocks, and in microseconds
+at 8 MHz, which are the clocks divided by 8.
+
+\medskip
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7}PATH}&{\sansbold{7}INSTRUCTIONS}&{\sansbold{7}BUS CYCLES (F+D)}&{\sansbold{7}CLOCKS}&{\sansbold{7}µS}\cr
+\noalign{\hrule height:0.6}
+User TLB refill (vector 0x40)&14&34 (26+8)&138&17.25\cr
+System call round trip, a call that does nothing&49&162&650&81.25\cr
+System call round trip, numbered: SYSCALL \#12&48&159&638&79.75\cr
+Clock interrupt, entry to exit&33&126&506&63.25\cr
+TLB miss in supervisor mode, nested in a system call&33&130&522&65.25\cr
+Write of 13 bytes, its nested miss included&155&374&1,524&190.5\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 7-7. Exception Paths}
+
+The refill takes 14 instructions, of which 12 are 32-bit, and 4 of them move data. The faulting
+instruction's own fetch is not in the figure; it is fetched again after the ERET. The general
+vector's fixed cost is 24 instructions and 66 data cycles: 15 instructions to get a stack, push
+r1 to r14, the interrupted r15 and EPC and dispatch on CAUSE, and 9 to pop them and return. The
+pushes and pops are 64 of the 66 data cycles. A SYSCALL's own fetch comes on top of the round trip:
+1 cycle for the 16-bit form and 2 for the 32-bit form.
+
+\medskip
+\italic{Examples.} A 32-bit load of a word, \tt{LW r1, [r2 + 4]}, is F+D = 2+2 and takes
+max(8, 0) + 8 = 16 clocks, 2 µs at 8 MHz. The 16-bit \tt{LW r1, [r2 + 4]} takes 1+2 and
+12 clocks. \tt{MOVEM \{r9-r13, pc\}, [r15]+} moves 6 words, so it is 2+12 bus cycles and takes
+8 + 48 = 56 clocks, 7 µs. A 16-bit \tt{ADD} followed by a 32-bit \tt{ADDI} take 4 + 8 = 12
+clocks.
+
 \vfill\eject
 
 \def headline {\headrule}
