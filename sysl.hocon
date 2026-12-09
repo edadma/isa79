@@ -19,9 +19,11 @@
 //   registers, the TLB, 16 MB of memory, the instruction queue and its loop mode, interrupts —
 //   executing `isa`'s instructions with precise exceptions, and counting bus cycles, replayed
 //   halfwords and estimated clocks (`docs/timing.md`). Hosted, it serves the ABI's system calls and
-//   user TLB misses itself (`docs/abi.md`). Its command is `bin/k48emu.sysl`: `k48emu prog.bin
+//   user TLB misses itself (`docs/abi.md`). Bare, it is Studio 48 (`docs/machine.md`): the device
+//   page with the video, palette, vertical blank, timer, keyboard and mouse, and the screen
+//   rendered to RGB and written as a PNG. Its command is `bin/k48emu.sysl`: `k48emu prog.bin
 //   [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats] [--no-loop]
-//   [--max-steps N]`.
+//   [--max-steps N] [--snapshot-at FRAME:FILE.png]`.
 // - **`ld/`**, the library `ld` (module `sh.sysl.isa79.ld`): the linker — objects and archives to a
 //   flat memory image, a map file and a symbol file, placed by a memory map: the hosted layout at
 //   `k48emu`'s base by default, the kernel layout (run at 0x8000_0000, stored at physical 0) with
@@ -43,5 +45,14 @@
 //   user program under `kern/user/` by `ld`, and run bare on `emu` in-process: each program's exit
 //   status and console checked, and each kernel path held to its measured instructions, bus cycles
 //   and clocks (`docs/kernel.md`, `docs/timing.md` § Kernel paths).
+// - **`mcheck/`**, the test member `mcheck` (module `sh.sysl.isa79.mcheck`): Studio 48, the desktop
+//   machine around the 48K (`docs/machine.md`), checked by running bare assembly on `emu`
+//   in-process — the demo under `demo/` and programs that count vertical blanks and take keyboard
+//   and mouse interrupts — its screens checked pixel for pixel, as `k48emu --snapshot-at` writes
+//   them too, and each frame interrupt against the clock.
+// - **`display/`**, the library `display` (module `sh.sysl.isa79.display`): the machine in a
+//   window through the org's `sdl3` package, in real time at 8 MHz, with the host's keyboard and
+//   mouse fed to its devices. A member of its own so that `emu` never links SDL. Its command is
+//   `bin/k48display.sysl`: `k48display prog.bin [--base ADDR] [--fast] [--zoom N]`.
 
-workspace = ["isa", "obj", "asm", "emu", "ld", "ar", "objdump", "kcheck"]
+workspace = ["isa", "obj", "asm", "emu", "ld", "ar", "objdump", "kcheck", "mcheck", "display"]

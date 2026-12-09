@@ -68,15 +68,16 @@ val HOSTED_BASE: u32 = 0x1000
 // The bare map (§ Memory map): a kernel running in the supervisor's unmapped window, whose
 // address 0x8000_0000 + k is physical k, so the image is loaded at physical 0 and reset starts it at
 // its first byte. `.vectors`, when an input has one, holds the reset, refill and general entry points
-// at 0x8000_0000, 0x8000_0040 and 0x8000_0080.
+// at 0x8000_0000, 0x8000_0040 and 0x8000_0080. The region and the stack stop below the device page,
+// physical 0xFF_0000 (`docs/machine.md`), which is not RAM in bare mode.
 val bare_map_text =
-    "region kernel 0x80000000 0x01000000 phys 0x00000000\n" +
+    "region kernel 0x80000000 0x00FF0000 phys 0x00000000\n" +
     "place  .vectors kernel\n" +
     "place  .text    kernel\n" +
     "place  .rodata  kernel\n" +
     "place  .data    kernel\n" +
     "place  .bss     kernel\n" +
-    "symbol __stack_top = 0x81000000\n"
+    "symbol __stack_top = 0x80FF0000\n"
 
 // The hosted map at `base`, parsed.
 hosted_map(base: u32) -> MemoryMap = parse_map(hosted_map_text(base)).unwrap()

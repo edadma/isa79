@@ -37,6 +37,16 @@ counters.
   handler, system calls, a clock interrupt, faults) with user programs that drive each path, walked
   through in [docs/kernel.md](docs/kernel.md); `kcheck/` runs each on the emulator and holds every
   path to its measured cost ([docs/timing.md](docs/timing.md) § Kernel paths, measured).
+- [docs/machine.md](docs/machine.md) — **Studio 48**, a desktop machine around the 48K with the
+  capabilities of a 1985 68000 desktop: a 32,000-byte screen at 320 × 200 × 16 colours, 640 × 200 × 4
+  or 640 × 400 mono, a 512-colour palette, a vertical-blank interrupt, a timer, a keyboard and a
+  mouse, all on a device page at physical 0xFF_0000. `k48emu --bare` runs it, and
+  `--snapshot-at FRAME:file.png` writes its screen as a PNG.
+- `display/` — `k48display prog.bin [--fast] [--zoom N]`: the machine in a window (SDL3), in real
+  time at 8 MHz, with the host's keyboard and mouse.
+- `demo/` — `bars.s`, colour bars and then a monochrome checkerboard; `mcheck/` runs it and test
+  programs for the vertical blank, keyboard and mouse on the emulator and checks their screens and
+  timing.
 
 ```
 sysl test .
@@ -46,5 +56,14 @@ ld/k48ld -o hello.bin --entry _start hello.k48o
 emu/k48emu hello.bin --stats
 ```
 
-`sysl build .` writes `asm/k48as`, `emu/k48emu`, `ld/k48ld`, `ar/k48ar` and
-`objdump/k48objdump`.
+The demo, as a snapshot and in a window:
+
+```
+asm/k48as demo/bars.s -o bars.k48o
+ld/k48ld --bare -o bars.bin bars.k48o
+emu/k48emu bars.bin --bare --snapshot-at 10:bars.png --snapshot-at 40:checks.png
+display/k48display bars.bin
+```
+
+`sysl build .` writes `asm/k48as`, `emu/k48emu`, `ld/k48ld`, `ar/k48ar`, `objdump/k48objdump`
+and `display/k48display` (which needs SDL3: `brew install sdl3`).

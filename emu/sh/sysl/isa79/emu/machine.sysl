@@ -232,6 +232,12 @@ struct Machine
     ttys: u8
     // The program's file descriptors, `MAX_FDS` of them.
     files: Buf[Handle]
+
+    // Whether the device page is mapped (bare mode), and the devices (`docs/machine.md`).
+    io: bool = false
+    dev: Devices = Devices()
+    // Whether a host front end feeds the keyboard and mouse, so that a WAIT for them is not a halt.
+    host_input: bool = false
 end Machine
 
 // A machine with zeroed memory and registers, its console writing to `out` and `err` and reading
@@ -256,6 +262,8 @@ impl Machine
         self.waiting = false
         self.nmi = false
         self.hosted = false
+        self.io = true
+        self.dev = devices(self.stats.clocks)
 
     // Every TLB entry invalid. Their VPNs are distinct pages of the unmapped window, which no
     // translation looks up, so after reset every user access misses rather than finding an
@@ -270,6 +278,7 @@ impl Machine
     start(*self, entry: u32)
         self.reset()
         self.hosted = true
+        self.io = false
         self.status = ST_S << 7 | ST_S << 14 | u32(7) << MASK_SHIFT
         self.pc = entry
         self.r[15] = HOSTED_STACK
@@ -395,9 +404,48 @@ impl Machine
             p = lo & LO_PFN | va & 0xFFF
 
         if p >= self.berr_lo && p < self.berr_hi then return Err(mem_fault(EXC_BUS_ERROR, va, write, fetch))
+        if fetch && self.device(p) then return Err(mem_fault(EXC_BUS_ERROR, va, write, fetch))
 
         Ok(p)
     end translate
+
+    // ---- the device page (`docs/machine.md` § How the device page answers) ----
+
+    // Whether physical `p` is in the device page, and the page is mapped.
+    device(self, p: u32) -> bool = self.io && p >= IO_BASE
+
+    // Whether a data access of `size` bytes at physical `p` in the device page reaches registers:
+    // halfwords and words only, every halfword of it assigned.
+    private device_ok(self, p: u32, size: u32) -> bool =
+        size != 1 && self.dev.assigned(p - IO_BASE) && (size == 2 || self.dev.assigned(p + 2 - IO_BASE))
+
+    // The word at physical `p`, from memory or as two device halfwords, the lower first.
+    word_at(*self, p: u32) -> u32
+        if !self.device(p) then return self.read32(p)
+
+        val lo = self.dev.read(p - IO_BASE)
+
+        lo | self.dev.read(p + 2 - IO_BASE) << 16
+
+    // Writes the word `v` at physical `p`, to memory or as two device halfwords, the lower first.
+    put_word(*self, p: u32, v: u32)
+        if !self.device(p) then return self.write32(p, v)
+
+        self.dev.write(p - IO_BASE, v, self.stats.clocks)
+        self.dev.write(p + 2 - IO_BASE, v >> 16, self.stats.clocks)
+
+    // Feeds a key event to the keyboard: `code` pressed, or released.
+    key(*self, code: u8, released: bool) = self.dev.key(code, released)
+
+    // Feeds mouse motion.
+    mouse_move(*self, dx: i32, dy: i32) = self.dev.mouse_move(dx, dy)
+
+    // Feeds a mouse button: bit 0 left, 1 right, 2 middle.
+    mouse_button(*self, bit: u32, down: bool) = self.dev.mouse_button(bit, down)
+
+    // The screen as the video shows it now (`video.sysl`).
+    screen(self) -> Screen =
+        render(self.mem.view(), self.dev.shown, self.dev.mode, self.dev.palette[..], if self.io then IO_BASE else MEMORY_SIZE)
 
     // Hosted: the identity mapping of `va`'s page, written into the slot RANDOM names as TLBWR
     // would, valid and writable in the current address space; RANDOM then counts on by one, as
@@ -423,11 +471,16 @@ impl Machine
 
         val p = self.translate(va, false, false)?
 
+        if self.device(p) && !self.device_ok(p, size) then return Err(mem_fault(EXC_BUS_ERROR, va, false, false))
+
         if size == 4
             self.stats.data += 2
-            return Ok(self.read32(p))
+            return Ok(self.word_at(p))
 
         self.stats.data += 1
+
+        if self.device(p) then return Ok(self.dev.read(p - IO_BASE))
+
         Ok(if size == 2 then self.read16(p) else self.read8(p))
 
     // A data store of the low `size` bytes of `v` at `va`; nothing is written when it faults.
@@ -436,9 +489,14 @@ impl Machine
 
         val p = self.translate(va, true, false)?
 
+        if self.device(p) && !self.device_ok(p, size) then return Err(mem_fault(EXC_BUS_ERROR, va, true, false))
+
         if size == 4
             self.stats.data += 2
-            self.write32(p, v)
+            self.put_word(p, v)
+        elif self.device(p)
+            self.stats.data += 1
+            self.dev.write(p - IO_BASE, v, self.stats.clocks)
         else
             self.stats.data += 1
             if size == 2 then self.write16(p, v) else self.write8(p, v)
@@ -505,12 +563,17 @@ impl Machine
 
         self.lines = if on then self.lines | bit else self.lines & ~bit
 
+    // The interrupt lines asserted: those raised by `set_irq`, which taking the interrupt drops, and
+    // the devices', which stay asserted until the device is acknowledged.
+    asserted(self) -> u32 = if self.io then self.lines | self.dev.lines() else self.lines
+
     // The highest of levels 1–6 asserted, or 0.
     pending(self) -> u32
+        val lines = self.asserted()
         var l: u32 = 6
 
         while l > 0
-            if self.lines >> l & 1 != 0 then return l
+            if lines >> l & 1 != 0 then return l
 
             l -= 1
 
@@ -563,8 +626,17 @@ impl Machine
     // ---- one step ----
 
     // One step: an interrupt entry, a step in WAIT, or one instruction issued — which completes,
-    // or raises its exception, taken at once (bare) or answered as an event (hosted).
+    // or raises its exception, taken at once (bare) or answered as an event (hosted). The devices
+    // are then brought up to the clock the step ended at.
     step(*self) -> Event
+        val e = self.issue()
+
+        if self.io then self.dev.advance(self.stats.clocks)
+
+        e
+
+    // The step itself.
+    private issue(*self) -> Event
         self.steps += 1
 
         for i in 0..<self.schedule.len()
@@ -572,6 +644,15 @@ impl Machine
 
         if self.waiting
             if !self.wakes()
+                // Idle time: the clock runs on to the devices' next event when one could end the WAIT.
+                if self.io && self.dev.could_wake(self.mask(), self.host_input)
+                    val next = self.dev.next_event()
+
+                    if next > self.stats.clocks then self.stats.clocks = next
+
+                    self.stats.waits += 1
+                    return Waiting
+
                 if !self.scheduled_later() then return Halted
 
                 self.stats.waits += 1
@@ -635,7 +716,7 @@ impl Machine
             return Excepted(EXC_TRACE)
 
         Ran
-    end step
+    end issue
 
     // Adds one instruction's clocks: its fetches overlapped with its execute, then its data
     // cycles (`docs/timing.md`).

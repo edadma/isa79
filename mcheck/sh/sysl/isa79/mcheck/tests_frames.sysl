@@ -1,0 +1,137 @@
+module sh.sysl.isa79.mcheck
+@tests
+
+// The vertical blank delivered to a bare program that counts frames (`docs/machine.md` § Vertical
+// blank): each interrupt taken at the first instruction boundary at or after its frame's end clock,
+// whether the program spins or WAITs, and the program's count matching the hardware's.
+
+import sysl.buf.{Buf, buf}
+import emu.sh.sysl.isa79.emu.{Event, FRAME_60, FRAME_71, FRAME_50}
+import ld.sh.sysl.isa79.ld.Linked
+
+// Counts frames in a level-4 handler, recording VFRAME as each interrupt finds it, until `LIMIT`
+// have gone by; then masks every level and WAITs, which halts the machine with r1 = the count.
+// `mode` is the VMODE the program sets first; `idle` chooses WAIT over a spin loop.
+private program(mode: int, idle: bool) -> string
+    val wait = if idle then "WAIT" else "NOP"
+
+    s"""
+DEV     .equ 0x80FF0000
+LIMIT   .equ 5
+
+        .section .vectors, text
+reset:  J    start
+        .align 128
+general:
+        SW   r1, [save]
+        SW   r2, [save + 4]
+        SW   r3, [save + 8]
+        LI   r1, DEV
+        LI   r2, 1
+        SH   r2, [r1 + 8]
+        LHU  r3, [r1 + 12]
+        LW   r2, [count]
+        LA   r1, seen
+        SLLI r2, r2, 2
+        ADD  r1, r1, r2
+        SW   r3, [r1]
+        LW   r2, [count]
+        ADDI r2, r2, 1
+        SW   r2, [count]
+        LW   r1, [save]
+        LW   r2, [save + 4]
+        LW   r3, [save + 8]
+        ERET
+
+        .text
+start:  LI   r10, DEV
+        LI   r1, ${mode}
+        SH   r1, [r10 + 4]
+        LI   r1, 1
+        SH   r1, [r10 + 6]
+        LI   r1, 0x40 | 0x20 | 0x40 << 7 | 0x40 << 14
+        MTSR STATUS, r1
+1:      ${wait}
+        LW   r1, [count]
+        CMPI r1, LIMIT
+        BLO  1b
+        LI   r2, 0x40 | 7 << 21
+        MTSR STATUS, r2
+        WAIT
+
+        .data
+        .align 4
+count:  .word 0
+save:   .word 0, 0, 0
+seen:   .space 4 * LIMIT
+"""
+
+// Runs the program `l` on `r` to its halt; answers the clock just before each interrupt's entry.
+private run(r: *Rig, l: Linked) -> Buf[u64]
+    var entries: Buf[u64] = buf()
+
+    load(r, l)
+
+    for _ in 0..<10_000_000
+        val before = r.m.stats.clocks
+
+        r.m.step() match
+            Event.Halted -> return entries
+            Event.Interrupted -> entries.push(before)
+            Event.Excepted(c) -> panic(s"exception ${c} in the frame counter")
+            _ -> ()
+
+    panic("the frame counter did not halt")
+
+// The clock frame `k` ends at, from reset, with every frame `length` long except the first, which is
+// 60 Hz because the program sets its mode during it.
+private frame_end(k: u64, length: u64) -> u64 = FRAME_60 + (k - 1) * length
+
+private check(mode: int, idle: bool, length: u64)
+    val l = linked("frames.s", program(mode, idle))
+    var r = rig()
+    val entries = run(&r, l)
+    val seen = address_of(l, "seen")
+
+    assert_eq(r.m.get(1), 5)
+    assert_eq(entries.len(), 5)
+    assert_eq(r.m.dev.frame, 5)
+
+    for i in 0..<5
+        val k = u64(i + 1)
+        val due = frame_end(k, length)
+
+        // Taken at the first boundary at or after the frame's end: the step before it ended there
+        // or later, by less than one instruction's clocks (spinning) or exactly (WAIT's idle time).
+        assert(entries[i] >= due)
+
+        if idle then assert_eq(entries[i], due) else assert(entries[i] < due + 40)
+
+        // The handler saw the hardware's count already advanced to this frame.
+        assert_eq(word(&r.m, seen + 4 * u32(i)), u32(k))
+
+@test
+a_spinning_program_counts_60hz_frames_on_time()
+    check(0, false, FRAME_60)
+
+@test
+a_waiting_program_counts_60hz_frames_on_time()
+    check(0, true, FRAME_60)
+
+@test
+the_50hz_bit_lengthens_the_frames()
+    check(0 | 4, false, FRAME_50)
+
+@test
+monochrome_frames_are_71hz()
+    check(2, true, FRAME_71)
+
+@test
+a_waiting_program_spends_its_time_idle()
+    var r = rig()
+
+    run(&r, linked("frames.s", program(0, true)))
+    // Five frames' clocks went by, nearly all of them in WAIT.
+    assert(r.m.stats.clocks >= frame_end(5, FRAME_60))
+    assert(r.m.stats.instructions() < 200)
+    assert(r.m.stats.waits >= 5)

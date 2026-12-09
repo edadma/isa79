@@ -1,0 +1,250 @@
+module sh.sysl.isa79.emu
+
+// Studio 48's device page (`docs/machine.md`): the video registers and palette, the vertical blank
+// and frame counter, the interval timer, and the keyboard queue and mouse, at physical
+// 0xFF_0000–0xFF_FFFF. Registers are 16 bits; `Machine.load` and `Machine.store` route an access
+// there and turn an unassigned offset or a byte access into a bus error. Time is the machine's
+// clock count: `advance` is called after every step with it.
+
+// The device page.
+val IO_BASE: u32 = 0x00FF_0000
+
+// Register offsets within the page.
+const R_VBASE_LO: u32 = 0x000
+const R_VBASE_HI: u32 = 0x002
+const R_VMODE: u32 = 0x004
+const R_VCTRL: u32 = 0x006
+const R_VSTAT: u32 = 0x008
+const R_VFRAME_LO: u32 = 0x00C
+const R_VFRAME_HI: u32 = 0x00E
+const R_PALETTE: u32 = 0x040
+const R_TPERIOD: u32 = 0x100
+const R_TCTRL: u32 = 0x102
+const R_TSTAT: u32 = 0x104
+const R_ISTAT: u32 = 0x200
+const R_ICTRL: u32 = 0x202
+const R_KEY: u32 = 0x204
+const R_MBUTTONS: u32 = 0x206
+const R_MDX: u32 = 0x208
+const R_MDY: u32 = 0x20A
+
+// The interrupt levels.
+val VBLANK_LEVEL: u32 = 4
+val TIMER_LEVEL: u32 = 5
+val INPUT_LEVEL: u32 = 6
+
+// The modes, VMODE bits 1:0, and the 50 Hz bit.
+const MODE_LOW: u32 = 0
+const MODE_MEDIUM: u32 = 1
+const MODE_MONO: u32 = 2
+val VMODE_50HZ: u32 = 0x4
+
+// Clocks per frame at 8 MHz: 60 Hz, 50 Hz, and the monochrome 71 Hz.
+val FRAME_60: u64 = 133_333
+val FRAME_50: u64 = 160_000
+val FRAME_71: u64 = 112_676
+
+// The timer counts in units of this many clocks (8 µs at 8 MHz).
+val TIMER_UNIT: u64 = 64
+
+// The key queue's depth.
+val KEY_QUEUE: u32 = 32
+
+// ISTAT's bits.
+val IS_KEY: u32 = 0x1
+val IS_OVERRUN: u32 = 0x2
+val IS_MOUSE: u32 = 0x4
+
+// The palette at reset: white, black, then the primaries, the secondaries, two greys and six tints.
+val RESET_PALETTE: [16]u16 = [0x777, 0x000, 0x700, 0x070, 0x007, 0x770, 0x077, 0x707, 0x555, 0x333, 0x733,
+    0x373, 0x337, 0x773, 0x377, 0x737]
+
+// The devices' state.
+struct Devices
+    // VBASE as written, bits 23:8 of an address; `shown` is the base latched at the last vertical
+    // blank, which the screen is drawn from.
+    base: u32 = 0
+    shown: u32 = 0
+    mode: u32 = 0
+    vctrl: u32 = 0
+    vblank: bool = false
+    frame: u32 = 0
+    // The clock at which the current frame ends.
+    frame_end: u64 = FRAME_60
+    palette: [16]u16 = RESET_PALETTE
+
+    period: u32 = 0
+    tctrl: u32 = 0
+    expired: bool = false
+    // The clock of the timer's next expiry, while `period` is not 0.
+    expiry: u64 = 0
+
+    ictrl: u32 = 0
+    // ISTAT's sticky bits, 1 and 2.
+    istat: u32 = 0
+    // The key queue: `keys_len` events from `keys_head`, each bit 8 released and bits 7:0 the code.
+    keys: [32]u16 = [0; 32]
+    keys_head: u32 = 0
+    keys_len: u32 = 0
+    buttons: u32 = 0
+    dx: i32 = 0
+    dy: i32 = 0
+end Devices
+
+// The devices at reset, at clock `now`.
+devices(now: u64) -> Devices
+    var d = Devices()
+
+    d.frame_end = now + FRAME_60
+    d
+end devices
+
+// Clocks in a frame of mode register value `mode`.
+frame_clocks(mode: u32) -> u64 =
+    if mode & 3 == MODE_MONO then FRAME_71 elif mode & VMODE_50HZ != 0 then FRAME_50 else FRAME_60
+
+// `v` plus `d`, held within ±32,767.
+private saturate(v: i32, d: i32) -> i32
+    val s = i64(v) + i64(d)
+
+    if s > 32767 then 32767 elif s < -32767 then -32767 else i32(s)
+
+impl Devices
+    // Whether `offset` within the page is a register.
+    assigned(self, offset: u32) -> bool
+        if offset >= R_PALETTE && offset < R_PALETTE + 32 then return offset & 1 == 0
+
+        offset match
+            R_VBASE_LO | R_VBASE_HI | R_VMODE | R_VCTRL | R_VSTAT | R_VFRAME_LO | R_VFRAME_HI -> true
+            R_TPERIOD | R_TCTRL | R_TSTAT -> true
+            R_ISTAT | R_ICTRL | R_KEY | R_MBUTTONS | R_MDX | R_MDY -> true
+            _ -> false
+
+    // The interrupt lines the devices assert, bit L for level L.
+    lines(self) -> u32
+        var l: u32 = 0
+
+        if self.vctrl & 1 != 0 && self.vblank then l |= u32(1) << VBLANK_LEVEL
+        if self.tctrl & 1 != 0 && self.expired then l |= u32(1) << TIMER_LEVEL
+        if self.ictrl & 1 != 0 && self.keys_len > 0 || self.ictrl & 2 != 0 && self.istat & IS_MOUSE != 0
+            l |= u32(1) << INPUT_LEVEL
+
+        l
+    end lines
+
+    // Whether an enabled device could ever raise a level above `mask`, counting the keyboard and
+    // mouse only when `host_input` says something feeds them.
+    could_wake(self, mask: u32, host_input: bool) -> bool =
+        self.vctrl & 1 != 0 && VBLANK_LEVEL > mask || self.tctrl & 1 != 0 && self.period != 0 && TIMER_LEVEL > mask ||
+            host_input && self.ictrl & 3 != 0 && INPUT_LEVEL > mask
+
+    // The clock of the next timed event: the frame's end, or the timer's expiry if sooner.
+    next_event(self) -> u64 =
+        if self.period != 0 && self.expiry < self.frame_end then self.expiry else self.frame_end
+
+    // Brings the devices up to clock `now`: every frame that has ended counts, latches the base and
+    // flags its vertical blank; every expiry of the timer flags it.
+    advance(*self, now: u64)
+        while now >= self.frame_end
+            self.frame +%= 1
+            self.shown = self.base
+            self.vblank = true
+            self.frame_end += frame_clocks(self.mode)
+
+        if self.period != 0
+            while now >= self.expiry
+                self.expired = true
+                self.expiry += TIMER_UNIT * u64(self.period)
+    end advance
+
+    // The register at `offset`, read; a read of KEY, MDX or MDY consumes what it answers.
+    read(*self, offset: u32) -> u32
+        if offset >= R_PALETTE && offset < R_PALETTE + 32 then return u32(self.palette[usize((offset - R_PALETTE) / 2)])
+
+        offset match
+            R_VBASE_LO -> self.base & 0xFF00
+            R_VBASE_HI -> self.base >> 16 & 0xFF
+            R_VMODE -> self.mode
+            R_VCTRL -> self.vctrl
+            R_VSTAT -> if self.vblank then 1 else 0
+            R_VFRAME_LO -> self.frame & 0xFFFF
+            R_VFRAME_HI -> self.frame >> 16
+            R_TPERIOD -> self.period
+            R_TCTRL -> self.tctrl
+            R_TSTAT -> if self.expired then 1 else 0
+            R_ISTAT -> self.istat | (if self.keys_len > 0 then IS_KEY else 0)
+            R_ICTRL -> self.ictrl
+            R_KEY ->
+                if self.keys_len == 0 then return 0
+
+                val e = self.keys[usize(self.keys_head)]
+
+                self.keys_head = (self.keys_head + 1) % KEY_QUEUE
+                self.keys_len -= 1
+                0x8000 | u32(e)
+            R_MBUTTONS -> self.buttons
+            R_MDX ->
+                val v = self.dx
+
+                self.dx = 0
+                u32.wrap(v) & 0xFFFF
+            R_MDY ->
+                val v = self.dy
+
+                self.dy = 0
+                u32.wrap(v) & 0xFFFF
+            _ -> 0
+    end read
+
+    // Writes the low 16 bits of `v` to the register at `offset`, at clock `now`.
+    write(*self, offset: u32, v: u32, now: u64)
+        val h = v & 0xFFFF
+
+        if offset >= R_PALETTE && offset < R_PALETTE + 32
+            self.palette[usize((offset - R_PALETTE) / 2)] = u16.wrap(h & 0x777)
+            return
+
+        offset match
+            R_VBASE_LO -> self.base = self.base & 0xFF_0000 | h & 0xFF00
+            R_VBASE_HI -> self.base = self.base & 0xFF00 | (h & 0xFF) << 16
+            R_VMODE -> if h & 3 != 3 then self.mode = h & 7 else self.mode = self.mode & 3 | h & VMODE_50HZ
+            R_VCTRL -> self.vctrl = h & 1
+            R_VSTAT -> if h & 1 != 0 then self.vblank = false
+            R_TPERIOD ->
+                self.period = h
+                self.expiry = now + TIMER_UNIT * u64(h)
+            R_TCTRL -> self.tctrl = h & 1
+            R_TSTAT -> if h & 1 != 0 then self.expired = false
+            R_ISTAT -> self.istat &= ~(h & (IS_OVERRUN | IS_MOUSE))
+            R_ICTRL -> self.ictrl = h & 3
+            _ -> ()
+    end write
+
+    // A key event from the host: key `code` pressed, or released when `released`. A full queue
+    // drops it and records the loss.
+    key(*self, code: u8, released: bool)
+        if self.keys_len == KEY_QUEUE
+            self.istat |= IS_OVERRUN
+            return
+
+        self.keys[usize((self.keys_head + self.keys_len) % KEY_QUEUE)] = u16(code) | (if released then 0x100 else 0)
+        self.keys_len += 1
+
+    // Mouse motion from the host.
+    mouse_move(*self, dx: i32, dy: i32)
+        if dx == 0 && dy == 0 then return
+
+        self.dx = saturate(self.dx, dx)
+        self.dy = saturate(self.dy, dy)
+        self.istat |= IS_MOUSE
+
+    // Mouse button `bit` (0 left, 1 right, 2 middle) pressed or released.
+    mouse_button(*self, bit: u32, down: bool)
+        val b = u32(1) << (bit & 3)
+        val now = if down then self.buttons | b else self.buttons & ~b
+
+        if now == self.buttons then return
+
+        self.buttons = now
+        self.istat |= IS_MOUSE
+end Devices

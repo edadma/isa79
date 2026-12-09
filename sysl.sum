@@ -1,1 +1,5 @@
+github.com/sysl-lang/kairos v0.1.20 sha256:00931f9a73d8cac4c1cdbdadd1b5e534deeb1d67112f237a45fcfb59edfcf3b8
+github.com/sysl-lang/libuv v0.1.22 sha256:559fcca3844edc1fffd4032c97b3fe9dd8e1cda26178d94f277b4f7dae78fe9f
 github.com/sysl-lang/parsing v0.15.2 sha256:ffed125118d7433935c738fd1a169ea16d98623b30a6c4e25328070e561109e6
+github.com/sysl-lang/png v0.2.4 sha256:5cc0bad5b1aebba8e4a2c6a6a3523d9262843e21d45672a426826406ca1cb63b
+github.com/sysl-lang/sdl3 v0.3.28 sha256:64fd563dd1c1398bb10cc653aa5eaf75c5308ef44f1cc7962402ca0603db4821

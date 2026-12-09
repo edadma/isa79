@@ -21,7 +21,9 @@ the_default_maps_parse()
     assert_eq(b.regions[0].start, 0x8000_0000)
     assert_eq(b.regions[0].phys, 0)
     assert_eq(b.places[0].section, ".vectors")
-    assert_eq(b.symbols[0].value, 0x8100_0000)
+    // RAM and the stack stop below the device page at physical 0xFF_0000.
+    assert_eq(b.regions[0].size, 0xFF_0000)
+    assert_eq(b.symbols[0].value, 0x80FF_0000)
     assert_eq(hosted_map(0x20000).regions[0].size, 0xFE_0000)
 
 @test

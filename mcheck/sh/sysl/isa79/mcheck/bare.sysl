@@ -1,0 +1,72 @@
+module sh.sysl.isa79.mcheck
+
+// A bare program as the toolchain builds it: assembly text assembled by `asm`, linked by `ld`'s bare
+// map (run at 0x8000_0000, stored at physical 0), and a machine reset with it loaded, ready to step.
+
+import sysl.buf.{Buf, buf}
+import sysl.io.{BytesReader, BytesWriter, bytes_reader, bytes_writer}
+import sysl.text.{from_utf8_lossy, str_builder}
+import asm.sh.sysl.isa79.asm.assemble
+import ld.sh.sysl.isa79.ld.{Input, Linked, bare_map, link, link_options}
+import emu.sh.sysl.isa79.emu.{Machine, machine}
+import sh.sysl.parsing.source_of
+
+// Every file under `demo/`, read while compiling.
+val DEMO = embed_dir("../../../../../demo")
+
+// The text of `demo/<name>`.
+demo_text(name: string) -> string = DEMO.find(name) match
+    Some(b) -> from_utf8_lossy(b)
+    None -> panic(s"there is no file 'demo/${name}'")
+
+// `text`, assembled as file `name` and linked alone by the bare map; an error panics with its report.
+linked(name: string, text: string) -> Linked
+    val src = source_of(name, text)
+    val r = assemble(src)
+
+    if r.report.has_errors() then panic(s"${name} does not assemble:\n${r.report.render(src)}")
+
+    var inputs: Buf[Input] = buf()
+
+    inputs.push(Input.ObjectInput(name, r.object))
+
+    link(inputs, bare_map(), link_options()) match
+        Ok(l) -> l
+        Err(es) ->
+            var all = str_builder()
+
+            for i in 0..<es.len() do all.push(s"\n${es[i]}")
+
+            panic(s"${name} does not link:${all.finish()}")
+end linked
+
+// The address the link gave `name`.
+address_of(l: Linked, name: string) -> u32
+    for i in 0..<l.symbols.len()
+        if l.symbols[i].name == name then return l.symbols[i].address
+
+    panic(s"the link defines no symbol '${name}'")
+
+// A machine with its console streams, which a bare program never uses.
+struct Rig
+    out: BytesWriter
+    err: BytesWriter
+    input: BytesReader
+    m: Machine
+
+private var no_input: BytesReader = bytes_reader([])
+
+// A rig not yet loaded.
+rig() -> Rig = Rig(bytes_writer(), bytes_writer(), bytes_reader([]), machine(stdout(), stderr(), &no_input))
+
+// Loads `l` at physical 0 into a fresh machine on `r`, and resets it. `r` must stay where it is while
+// the machine runs.
+load(r: *Rig, l: Linked)
+    r.m = machine(&r.out, &r.err, &r.input)
+
+    if !r.m.load_image(l.image.view(), 0) then panic("the image does not fit in memory")
+
+    r.m.reset()
+
+// The word at kernel virtual address `va`, read from memory as it stands.
+word(m: *Machine, va: u32) -> u32 = m.read32(va - 0x8000_0000)

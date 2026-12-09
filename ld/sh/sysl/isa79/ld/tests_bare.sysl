@@ -19,7 +19,7 @@ answer: .word 7
 
     assert_eq(l.base, 0)
     assert_eq(address_of(l, "_start"), 0x8000_0000)
-    assert_eq(address_of(l, "__stack_top"), 0x8100_0000)
+    assert_eq(address_of(l, "__stack_top"), 0x80FF_0000)
     assert_has(map_text(l), "section .text 0x80000000 size 0x00000008 in kernel stored 0x00000000\n")
     assert_eq(run(l, true).status, 7)
 

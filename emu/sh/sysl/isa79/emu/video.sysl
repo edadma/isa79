@@ -1,0 +1,81 @@
+module sh.sysl.isa79.emu
+
+// Studio 48's picture (`docs/machine.md` § Video): screen memory, a mode and a palette turned into
+// RGB at the mode's own resolution, and that written as a PNG. Scaling to a window is the front
+// end's business, not this one's.
+
+import sysl.buf.{Buf, buf_filled}
+import sh.sysl.png
+
+// Bytes of screen memory in every mode.
+val SCREEN_BYTES: u32 = 32_000
+
+// A rendered screen: `width` × `height` pixels, three bytes each (red, green, blue), rows top to
+// bottom.
+struct Screen
+    width: usize
+    height: usize
+    rgb: Buf[u8]
+
+impl Screen
+    // The pixel at (`x`, `y`) as 0xRRGGBB.
+    at(self, x: usize, y: usize) -> u32
+        val i = 3 * (y * self.width + x)
+
+        u32(self.rgb[i]) << 16 | u32(self.rgb[i + 1]) << 8 | u32(self.rgb[i + 2])
+
+// The width, height and bits per pixel of mode `mode` (VMODE bits 1:0).
+mode_shape(mode: u32) -> (usize, usize, u32) = mode & 3 match
+    MODE_LOW -> (320, 200, 4)
+    MODE_MEDIUM -> (640, 200, 2)
+    _ -> (640, 400, 1)
+
+// A palette entry, 0x0RGB with three bits a channel, as 0xRRGGBB.
+rgb_of(entry: u16) -> u32
+    val e = u32(entry)
+
+    level(e >> 8 & 7) << 16 | level(e >> 4 & 7) << 8 | level(e & 7)
+
+// A 3-bit channel level as 8 bits, its bits repeated: 0 is 0, 7 is 255.
+private level(v: u32) -> u32 = v << 5 | v << 2 | v >> 1
+
+// The screen of `mode` stored in `mem` (physical memory) from `base`, coloured by `palette`.
+// Bytes at or past `limit` (the device page, or the end of memory) read as 0.
+render(mem: []const u8, base: u32, mode: u32, palette: []const u16, limit: u32) -> Screen
+    val shape = mode_shape(mode)
+    val width = shape.0
+    val height = shape.1
+    val bpp = shape.2
+    val per_byte = 8 / bpp
+    val pixel_mask = (u32(1) << bpp) - 1
+    val line = u32(width) * bpp / 8
+    var rgb = buf_filled(3 * width * height, u8(0))
+    var colours: [16]u32 = [0; 16]
+
+    for i in 0..<16 do colours[i] = rgb_of(palette[i])
+
+    for y in 0..<height
+        for x in 0..<width
+            val at = base + u32(y) * line + u32(x) / per_byte
+            val byte = if at < limit then u32(mem[usize(at)]) else 0
+            val v = byte >> (u32(x) % per_byte * bpp) & pixel_mask
+            val c = colours[usize(v)]
+            val i = 3 * (y * width + x)
+
+            rgb[i] = u8.wrap(c >> 16)
+            rgb[i + 1] = u8.wrap(c >> 8)
+            rgb[i + 2] = u8.wrap(c)
+
+    Screen(width, height, rgb)
+end render
+
+// `s` as the bytes of a PNG file: 8-bit RGB.
+screen_png(s: *Screen) -> Buf[u8]
+    val img = png.image(s.width, s.height, 2, 8, s.rgb.view_mut()) match
+        Ok(i) -> i
+        Err(f) -> panic(s"a screen is not an image: ${png.describe(f)}")
+
+    png.encode(img) match
+        Ok(b) -> b
+        Err(f) -> panic(s"a screen does not encode: ${png.describe(f)}")
+end screen_png

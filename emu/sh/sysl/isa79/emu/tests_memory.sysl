@@ -363,6 +363,8 @@ a_movem_fault_partway_reports_the_first_word_and_changes_nothing()
 
     bare(&t, code())
     numbered(&t.m)
+    // The CPU with RAM to the top of physical memory, no device page there.
+    t.m.io = false
     // Four words from 0x80FF_FFF8: the third is at 0x8100_0000, which faults.
     t.m.r[15] = WINDOW_END - 8
     t.m.write32(MEMORY_SIZE - 8, 0xAAAA)

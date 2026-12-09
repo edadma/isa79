@@ -181,14 +181,17 @@ address 0x8000_0000 + k is physical k, so the image is loaded at physical 0 and 
 its first byte (`abi.md` § Bare mode):
 
 ```
-region kernel 0x80000000 0x01000000 phys 0x00000000
+region kernel 0x80000000 0x00FF0000 phys 0x00000000
 place  .vectors kernel
 place  .text    kernel
 place  .rodata  kernel
 place  .data    kernel
 place  .bss     kernel
-symbol __stack_top = 0x81000000
+symbol __stack_top = 0x80FF0000
 ```
+
+The region and the stack stop at physical 0xFF_0000, where bare mode's device page begins
+([machine.md](machine.md) § Memory map).
 
 `.vectors`, when an input has one (`.section .vectors, text`), holds the reset, refill and general
 entry points at 0x8000_0000, 0x8000_0040 and 0x8000_0080 (`.align 64`, `.align 128` between them).

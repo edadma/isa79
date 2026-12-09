@@ -1,0 +1,137 @@
+module sh.sysl.isa79.mcheck
+@tests
+
+// The keyboard queue and the mouse through an interrupt handler (`docs/machine.md` § Keyboard and
+// mouse): a bare program takes level 6, drains KEY into a table, adds up MDX and MDY, keeps
+// MBUTTONS, and acknowledges the mouse; the host's events are fed in between steps as a front end
+// feeds them.
+
+import emu.sh.sysl.isa79.emu.{Event, key_code}
+
+private val PROGRAM = """
+DEV     .equ 0x80FF0000
+ISTAT   .equ 0x200
+ICTRL   .equ 0x202
+KEY     .equ 0x204
+MBUTTONS .equ 0x206
+MDX     .equ 0x208
+MDY     .equ 0x20A
+WANTED  .equ 4
+
+        .section .vectors, text
+reset:  J    start
+        .align 128
+general:
+        SW   r1, [save]
+        SW   r2, [save + 4]
+        SW   r3, [save + 8]
+        SW   r4, [save + 12]
+        LI   r1, DEV
+1:      LHU  r2, [r1 + KEY]
+        BEQ  2f
+        LW   r3, [nkeys]
+        LA   r4, keys
+        SLLI r3, r3, 2
+        ADD  r4, r4, r3
+        SW   r2, [r4]
+        LW   r3, [nkeys]
+        ADDI r3, r3, 1
+        SW   r3, [nkeys]
+        BRA  1b
+2:      LHU  r2, [r1 + ISTAT]
+        ANDI r2, r2, 4
+        BEQ  3f
+        SH   r2, [r1 + ISTAT]
+        LH   r2, [r1 + MDX]
+        LW   r3, [mx]
+        ADD  r3, r3, r2
+        SW   r3, [mx]
+        LH   r2, [r1 + MDY]
+        LW   r3, [my]
+        ADD  r3, r3, r2
+        SW   r3, [my]
+        LHU  r2, [r1 + MBUTTONS]
+        SW   r2, [mb]
+        LW   r3, [mevents]
+        ADDI r3, r3, 1
+        SW   r3, [mevents]
+3:      LW   r1, [save]
+        LW   r2, [save + 4]
+        LW   r3, [save + 8]
+        LW   r4, [save + 12]
+        ERET
+
+        .text
+start:  LI   r10, DEV
+        LI   r1, 3
+        SH   r1, [r10 + ICTRL]
+        LI   r1, 0x40 | 0x20 | 0x40 << 7 | 0x40 << 14
+        MTSR STATUS, r1
+1:      WAIT
+        LW   r1, [nkeys]
+        CMPI r1, WANTED
+        BLO  1b
+        LI   r2, 0x40 | 7 << 21
+        MTSR STATUS, r2
+        WAIT
+
+        .data
+        .align 4
+nkeys:  .word 0
+mx:     .word 0
+my:     .word 0
+mb:     .word 0
+mevents: .word 0
+save:   .word 0, 0, 0, 0
+keys:   .space 4 * 8
+"""
+
+@test
+keys_and_the_mouse_reach_an_interrupt_handler()
+    val l = linked("input.s", PROGRAM)
+    var r = rig()
+
+    load(&r, l)
+    r.m.host_input = true
+
+    var interrupts = 0
+    var halted = false
+
+    for step in 1..<100_000
+        // The host's events, in two bursts while the program waits.
+        if step == 100
+            r.m.key(key_code(4).unwrap(), false)
+            r.m.key(key_code(4).unwrap(), true)
+            r.m.mouse_move(3, -2)
+        if step == 200
+            r.m.mouse_move(4, 1)
+            r.m.mouse_button(0, true)
+            r.m.key(key_code(40).unwrap(), false)
+            r.m.key(key_code(40).unwrap(), true)
+
+        r.m.step() match
+            Event.Halted ->
+                halted = true
+                break
+            Event.Interrupted -> interrupts += 1
+            Event.Excepted(c) -> panic(s"exception ${c} in the input handler")
+            _ -> ()
+
+    assert(halted)
+    assert_eq(interrupts, 2)
+    assert_eq(word(&r.m, address_of(l, "nkeys")), 4)
+
+    val keys = address_of(l, "keys")
+
+    // A down, A up, Return down, Return up: bit 15 there, bit 8 released, the set-1 code.
+    assert_eq(word(&r.m, keys), 0x801E)
+    assert_eq(word(&r.m, keys + 4), 0x811E)
+    assert_eq(word(&r.m, keys + 8), 0x801C)
+    assert_eq(word(&r.m, keys + 12), 0x811C)
+    assert_eq(word(&r.m, address_of(l, "mx")), 7)
+    assert_eq(word(&r.m, address_of(l, "my")), u32.wrap(-1))
+    assert_eq(word(&r.m, address_of(l, "mb")), 1)
+    assert_eq(word(&r.m, address_of(l, "mevents")), 2)
+    // Everything was taken and acknowledged.
+    assert_eq(r.m.dev.keys_len, 0)
+    assert_eq(r.m.dev.lines(), 0)

@@ -1,0 +1,52 @@
+module sh.sysl.isa79.emu
+
+// The host's keys as Studio 48's key codes (`docs/machine.md` § Keyboard and mouse): a host names a
+// physical key by its USB HID usage (what SDL calls a scancode), and the machine by the PC/XT set-1
+// scan code of the same key.
+
+// Set-1 codes of the letters A–Z, in HID order (usages 4–29).
+private val LETTERS: [26]u8 = [0x1E, 0x30, 0x2E, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17, 0x24, 0x25, 0x26, 0x32,
+    0x31, 0x18, 0x19, 0x10, 0x13, 0x1F, 0x14, 0x16, 0x2F, 0x11, 0x2D, 0x15, 0x2C]
+
+// The key code of HID usage `usage`, or none for a key the machine does not have.
+key_code(usage: u32) -> Option[u8]
+    if usage >= 4 && usage <= 29 then return Some(LETTERS[usize(usage - 4)])
+    // 1–9 then 0.
+    if usage >= 30 && usage <= 39 then return Some(u8(usage - 30 + 2))
+    // F1–F10.
+    if usage >= 58 && usage <= 67 then return Some(u8(usage - 58 + 0x3B))
+
+    val c: u8 = usage match
+        40 -> 0x1C
+        41 -> 0x01
+        42 -> 0x0E
+        43 -> 0x0F
+        44 -> 0x39
+        45 -> 0x0C
+        46 -> 0x0D
+        47 -> 0x1A
+        48 -> 0x1B
+        49 -> 0x2B
+        51 -> 0x27
+        52 -> 0x28
+        53 -> 0x29
+        54 -> 0x33
+        55 -> 0x34
+        56 -> 0x35
+        57 -> 0x3A
+        73 -> 0x52
+        74 -> 0x47
+        76 -> 0x53
+        79 -> 0x4D
+        80 -> 0x4B
+        81 -> 0x50
+        82 -> 0x48
+        // Left and right Control, left Shift, left and right Alt, right Shift.
+        224 | 228 -> 0x1D
+        225 -> 0x2A
+        226 | 230 -> 0x38
+        229 -> 0x36
+        _ -> return None
+
+    Some(c)
+end key_code
