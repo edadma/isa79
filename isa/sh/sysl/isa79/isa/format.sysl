@@ -167,7 +167,7 @@ format(i: Inst) -> string = i match
     Dbnz(rd, off) -> s"DBNZ ${r(rd)}, ${rel(int(off))}"
     Jal(rd, off) -> s"JAL ${r(rd)}, ${rel(int(off))}"
     Jalr(rd, rs, imm) -> s"JALR ${r(rd)}, ${mem(rs, int(imm))}"
-    Syscall -> "SYSCALL"
+    Syscall(n) -> if n == 0 then "SYSCALL" else s"SYSCALL #$n"
     Break -> "BREAK"
     Eret -> "ERET"
     Wait -> "WAIT"

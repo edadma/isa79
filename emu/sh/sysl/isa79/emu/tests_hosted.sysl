@@ -18,7 +18,7 @@ private neg(e: u32) -> u32 = 0 -% e
 
 // One SYSCALL at `HOSTED_CODE` with r1–r4 given; it must just run. Answers r1.
 private call(t: *Bench, n: u32, a: u32, b: u32, c: u32) -> u32
-    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall))
+    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall(0)))
     t.m.pc = HOSTED_CODE
     t.m.r[1] = n
     t.m.r[2] = a
@@ -103,19 +103,56 @@ exit_abort_and_an_unknown_call_end_the_run()
     var t = blank()
 
     bench(&t, [])
-    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall))
+    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall(0)))
     t.m.r[1] = CALL_EXIT
     t.m.r[2] = 0x1_0203
     assert_eq(t.m.step(), Exited(0x1_0203))
     bench(&t, [])
-    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall))
+    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall(0)))
     t.m.r[1] = CALL_ABORT
     assert_eq(t.m.step(), Aborted(HOSTED_CODE))
     bench(&t, [])
-    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall))
+    t.m.write32(HOSTED_CODE, encode_word(Inst.Syscall(0)))
     t.m.r[1] = 12
     assert_eq(t.m.step(), UnknownCall(12, HOSTED_CODE))
     assert_eq(t.m.pc, HOSTED_CODE)
+
+// The 16-bit `SYSCALL` is served like the 32-bit one and resumes 2 bytes on.
+@test
+a_16_bit_syscall_resumes_after_its_halfword()
+    var t = blank()
+    var c = code()
+
+    c.form(Form.SyscallShort(0))
+    c.form(Form.SyscallShort(0))
+    bench(&t, [])
+    place(&t.m, HOSTED_CODE, c.h.view())
+    t.m.r[1] = CALL_CLOCK
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.pc, HOSTED_CODE + 2)
+    t.m.r[1] = CALL_EXIT
+    t.m.r[2] = 3
+    assert_eq(t.m.step(), Exited(3))
+    assert_eq(t.m.stats.calls, 2)
+
+// The hosted ABI is `SYSCALL #0`; a numbered SYSCALL, of either length, stops the run with the
+// number, PC on the SYSCALL, and r1 untouched.
+@test
+a_numbered_syscall_stops_a_hosted_run()
+    var t = blank()
+
+    for n in [1, 4095]
+        for wide in [false, true]
+            var c = code()
+
+            if wide then c.long(Inst.Syscall(u12(n))) else c.form(Form.SyscallShort(u12(n)))
+            bench(&t, [])
+            place(&t.m, HOSTED_CODE, c.h.view())
+            t.m.r[1] = CALL_EXIT
+            assert_eq(t.m.step(), Faulted(EXC_SYSCALL, HOSTED_CODE, u32(n)))
+            assert_eq(t.m.pc, HOSTED_CODE)
+            assert_eq(t.m.r[1], CALL_EXIT)
+            assert_eq(t.m.stats.calls, 0)
 
 @test
 files_open_write_seek_read_and_close_beneath_the_root()
@@ -291,10 +328,10 @@ private hello() -> Buf[u8]
     c.op(AluImm(ImmOp.Addi, Reg.R2, Reg.R0, 1))
     c.op(AluImm(ImmOp.Addi, Reg.R3, Reg.R0, i17(HOSTED_CODE + 32)))
     c.op(AluImm(ImmOp.Addi, Reg.R4, Reg.R0, 6))
-    c.long(Inst.Syscall)
+    c.long(Inst.Syscall(0))
     c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, i17(CALL_EXIT)))
     c.op(AluImm(ImmOp.Addi, Reg.R2, Reg.R0, 7))
-    c.long(Inst.Syscall)
+    c.long(Inst.Syscall(0))
 
     while c.pos() < 16 do c.h.push(0)
 
@@ -340,6 +377,17 @@ trace_prints_each_instruction()
     assert(o.err.starts_with("00001000  LI r1, 3\n00001002  LI r2, 1\n"))
     assert(o.err.contains("0000100A  SYSCALL\n"))
     assert_eq(o.out, "hello\n")
+
+@test
+k48emu_names_a_numbered_syscall()
+    var c = code()
+
+    c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, 1))
+    c.op(Inst.Syscall(5))
+    val o = run(image(c).view(), ["k48emu", "n.bin"])
+
+    assert_eq(o.status, STATUS_FAULT)
+    assert_eq(o.err, "k48emu: SYSCALL #5 at 0x00001002; a hosted program makes its calls with SYSCALL #0\n")
 
 @test
 bare_runs_from_reset_and_a_halt_exits_with_r1()

@@ -8,6 +8,11 @@
 ;   r1 = the call number, r2-r4 = the arguments; the result comes back in r1,
 ;   a negative result is -errno, and every other register is preserved.
 ;
+; SYSCALL can also carry a number of its own, 0-4095: SYSCALL #n. The hardware puts n in BADVADDR,
+; so the kernel learns it without reading the instruction. This kernel takes a nonzero n as the
+; call number, so SYSCALL #3 is write with no LI r1 first; plain SYSCALL is SYSCALL #0, which says
+; "the number is in r1". (Call 0, exit, is therefore always made the r1 way.)
+;
 ; This kernel has three calls; the numbers are the hosted ABI's where it has them:
 ;
 ;   0   exit(status)          stop, with this exit status
@@ -37,16 +42,26 @@ ENOSYS      .equ 38                         ; no such system call
 ; the user's r1.
 ;
 ; EPC names the SYSCALL itself; ERET would run it again, for ever. So the return address is moved
-; on by 4, the length of SYSCALL (it has no 16-bit form): the "return to a different instruction"
-; that every system call needs.
+; on past it: the "return to a different instruction" that every system call needs. SYSCALL is 2
+; bytes or 4 (the assembler picks the 16-bit form unless told SYSCALL.W), and CAUSE's L bit says
+; which: 1 for 32 bits.
+;
+; CAUSE and BADVADDR still hold this exception's values: nothing has trapped since the general
+; vector read CAUSE. (copyin's TLB miss, later, overwrites both.)
 ; ---------------------------------------------------------------------------------------------
 syscall_trap:
         SW   r14, -[r15]                    ; save the return address: this routine calls another
         LW   r1, [r13 + FRAME_EPC]          ; r1 = the address of the SYSCALL
-        ADDI r1, 4                          ; the instruction after it
+        MFSR r2, CAUSE                      ; r2 = CAUSE; its bit 10, L, is 1 when the SYSCALL was 32 bits
+        SRLI r2, 9                          ; r2 = L x 2, so 2 or 0 (bits 31:11 read 0; F and W are 0 for a system call)
+        ADD  r1, r2                         ; past the second halfword, when there is one
+        ADDI r1, 2                          ; and past the first: the instruction after the SYSCALL
         SW   r1, [r13 + FRAME_EPC]          ; is where the program resumes
-        LW   r4, [r13 + FRAME_R1]           ; r4 = the call number
-        CMPI r4, NCALLS                     ; a number in the table? (unsigned: a negative one is huge)
+        MFSR r4, BADVADDR                   ; r4 = n, the SYSCALL's own number
+        CMPI r4, 0                          ; plain SYSCALL (#0)?
+        BNE  2f                             ; no: n is the call number
+        LW   r4, [r13 + FRAME_R1]           ; yes: the call number is in the user's r1
+2:      CMPI r4, NCALLS                     ; a number in the table? (unsigned: a negative one is huge)
         BHS  1f                             ; no
         LA   r5, sys_table
         LW   r5, [r5 + r4*4]                ; r5 = the routine for this call

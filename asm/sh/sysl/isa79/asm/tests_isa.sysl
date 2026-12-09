@@ -107,8 +107,11 @@ private sample() -> Buf[Inst]
         for off in OFF21
             out.push(Inst.Bcc(cond(u32(c)), i21.wrap(off)))
 
-    for i in [Inst.Syscall, Inst.Break, Inst.Eret, Inst.Wait, Inst.Tlbp, Inst.Tlbwi, Inst.Tlbwr]
+    for i in [Inst.Break, Inst.Eret, Inst.Wait, Inst.Tlbp, Inst.Tlbwi, Inst.Tlbwr]
         out.push(i)
+
+    for n in [0, 1, 15, 16, 255, 256, 0x123, 0x200, 4095]
+        out.push(Inst.Syscall(u12(n)))
 
     for b in [0, 1, 0x1FF_FFFF, 0x0AA_AAAA]
         out.push(Inst.Cop(u25.wrap(b)))
@@ -240,7 +243,23 @@ every_legal_halfword_reassembles()
                 want.push(u8.wrap(e >> 8))
 
     // The counts `isa`'s own tests derive from the reference: every legal form, and the twins.
-    assert_eq(lines.len(), 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920) + 12288)
+    assert_eq(lines.len(), 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920) + 12288 + 4096)
     assert_eq(lines.len() - same, 16 + 16 + 64 + 1024)
     check_lines(lines, lens, want)
 end every_legal_halfword_reassembles
+
+// `SYSCALL #n` takes any constant expression from 0 to 4095, and is 16 bits unless `.W` says 32;
+// plain `SYSCALL` is `SYSCALL #0`.
+@test
+syscall_numbers_assemble_to_both_lengths()
+    assert_eq(text_hex("SYSCALL"), half_hex(0x0062))
+    assert_eq(text_hex("SYSCALL #0"), half_hex(0x0062))
+    assert_eq(text_hex("SYSCALL #1"), half_hex(0x00E2))
+    assert_eq(text_hex("SYSCALL #4095"), half_hex(0xFFFE))
+    assert_eq(text_hex("SYSCALL #0xFFF"), half_hex(0xFFFE))
+    assert_eq(text_hex("N .equ 0x120\nSYSCALL #N + 3"), half_hex(0x91E2))
+    assert_eq(text_hex("SYSCALL.W"), word_hex(0x0000_006F))
+    assert_eq(text_hex("SYSCALL.W #1"), word_hex(0x0000_00EF))
+    assert_eq(text_hex("SYSCALL.W #4095"), word_hex(0x0007_FFEF))
+    assert_eq(text_hex("syscall #7"), half_hex(encode(Form.SyscallShort(7))))
+end syscall_numbers_assemble_to_both_lengths

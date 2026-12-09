@@ -67,6 +67,7 @@ val USER = """
 ustart: LW   r1, [answer]
         SYSCALL
         .section .udata, data
+        .align 4
 answer: .word 42
 """
 
@@ -94,7 +95,7 @@ a_kernel_maps_a_user_page_and_drops_to_user_mode()
     assert_eq(address_of(l, "ustart"), 0x0040_0000)
     assert_eq(address_of(l, "general"), 0x8000_0080)
     // The user's code is stored at physical 0x10000, so the image runs to there and past it.
-    assert_has(map_text(l), "section .utext 0x00400000 size 0x00000008 in user stored 0x00010000\n")
+    assert_has(map_text(l), "section .utext 0x00400000 size 0x00000006 in user stored 0x00010000\n")
     assert_eq(l.image.len(), 0x1_000C)
 
 @test

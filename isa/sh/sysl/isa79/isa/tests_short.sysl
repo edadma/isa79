@@ -44,8 +44,8 @@ every_halfword()
     // Counted from the tables: quadrant 0 is all 16,384 but 0x0000; quadrant 1 has op5 0–5 whole
     // (3,072), the one-register group's 108 (15 + 15 + 14 + 4 × 16), op5 8–16 whole (4,608), 18–21
     // whole (2,048), DBNZ without d = 0 (960) and the four auto-modify slots without s = 0 (4 × 480);
-    // quadrant 2 has op5 0–23 whole (12,288).
-    assert_eq(legal_forms, 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920) + 12288)
+    // quadrant 2 is all 16,384: op5 0–23 (12,288) and SYSCALL #n in 24–31 (4,096).
+    assert_eq(legal_forms, 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920) + 12288 + 4096)
     // 16 `ADD rd, r0`, 16 `CMP r0, rs`, 64 `LI r0`, and 2 × 16 × 32 `LW`/`SW rd, [r15 + 0–124]`.
     assert_eq(twins, 16 + 16 + 64 + 1024)
 end every_halfword
@@ -66,8 +66,6 @@ reserved_slots_are_illegal()
         val fields = x << 15 | s << 11 | d << 7
         for op5 in [7, 17, 28, 29, 30, 31]
             assert_eq(decode_form(u16(fields | u32(op5) << 2 | 1)), None)
-        for op5 in 24..31
-            assert_eq(decode_form(u16(fields | u32(op5) << 2 | 2)), None)
         // op5 6 with x = 1.
         assert_eq(decode_form(u16(0x8000 | s << 11 | d << 7 | 6 << 2 | 1)), None)
 
@@ -140,7 +138,7 @@ compress_refuses_what_has_no_form()
     assert_eq(compress(Jalr(R0, R1, 4)), None)
     assert_eq(compress(Jalr(R1, R2, 0)), None)
     assert_eq(compress(Movem(true, true, R15, 0x3E01)), None)
-    assert_eq(compress(Syscall), None)
+    assert_eq(compress(Break), None)
     // 0x0000 is LW r0, [pc + 0], whose 16-bit form is illegal.
     assert_eq(compress(Load(Lw, R0, R0, 0)), None)
 end compress_refuses_what_has_no_form
@@ -194,4 +192,20 @@ expand_follows_the_tables()
     assert_eq(expand(JShort(-2048)), Jal(R0, -2048))
     assert_eq(expand(LbuOff(R1, R2, 7)), Load(Lbu, R1, R2, 7))
     assert_eq(expand(SbOff(R1, R2, 3)), Store(Sb, R1, R2, 3))
+    assert_eq(expand(SyscallShort(0)), Syscall(0))
+    assert_eq(expand(SyscallShort(4095)), Syscall(4095))
 end expand_follows_the_tables
+
+// Every SYSCALL #n has a 16-bit form, and its expansion is a copy: bits 15:7 of the halfword are
+// bits 15:7 of the word, and op5[2:0] (bits 4:2) become bits 18:16.
+@test
+every_syscall_number_has_a_16_bit_form_that_copies_its_bits()
+    for k in 0..<4096
+        val n = u12(k)
+        assert_eq(compress(Syscall(n)), Some(SyscallShort(n)))
+        val h = u32(encode(SyscallShort(n)))
+        val w = encode(Syscall(n))
+        assert_eq(h & 0xFF80, w & 0xFF80)
+        assert_eq(h >> 2 & 7, w >> 16 & 7)
+        assert_eq(h >> 2 & 31 >= 24, true)
+        assert_eq(w >> 7 & 0xFFF, u32(k))

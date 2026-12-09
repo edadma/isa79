@@ -395,8 +395,9 @@ impl Machine
                 self.set(rd.num(), next)
                 self.jump(target)
                 return Ok(())
-            Syscall -> return Err(fault(EXC_SYSCALL))
-            Break -> return Err(fault(EXC_BREAKPOINT))
+            // Both name their own length in CAUSE's L bit; SYSCALL's number goes to BADVADDR.
+            Syscall(n) -> return Err(Fault(EXC_SYSCALL, u32(n), true, wide = len == 4))
+            Break -> return Err(Fault(EXC_BREAKPOINT, wide = len == 4))
             Eret ->
                 self.privileged()?
                 self.eret()

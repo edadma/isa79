@@ -147,7 +147,8 @@ private sys_inst(func: u32, d: u32, s: u32, t: u32) -> Option[Inst]
     val rs = reg(s)
     val none = d == 0 && s == 0 && t == 0
     func match
-        0 -> if none then Some(Syscall) else None
+        // SYSCALL's trap number fills all three register fields, rt:rs:rd.
+        0 -> Some(Syscall(u12.wrap(t << 8 | s << 4 | d)))
         1 -> if none then Some(Break) else None
         2 -> if none then Some(Eret) else None
         3 -> if none then Some(Wait) else None
@@ -262,7 +263,7 @@ decode_form(h16: u16) -> Option[Form]
             8..15 -> Some(JShort(i12.wrap((op5 & 7) << 9 | d << 5 | x << 4 | s)))
             16..19 -> Some(LbuOff(rd, rs, u3.wrap((op5 & 3) << 1 | x)))
             20..23 -> Some(SbOff(rd, rs, u3.wrap((op5 & 3) << 1 | x)))
-            _ -> None
+            _ -> Some(SyscallShort(u12.wrap((op5 & 7) << 9 | x << 8 | s << 4 | d)))
 
     None
 end decode_form

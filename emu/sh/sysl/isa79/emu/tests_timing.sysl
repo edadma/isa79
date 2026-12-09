@@ -175,7 +175,7 @@ an_exception_entry_costs_one_execute()
     var t = blank()
     var c = code()
 
-    c.long(Inst.Syscall)
+    c.long(Inst.Syscall(0))
     bare(&t, c)
     assert_eq(t.m.step(), Excepted(EXC_SYSCALL))
     assert_eq(t.m.stats.clocks, 8 + 2)

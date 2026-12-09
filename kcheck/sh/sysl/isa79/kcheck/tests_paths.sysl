@@ -44,9 +44,10 @@ the_refill_handler_fits_before_the_general_vector()
     assert_eq(at, 0x40 + 52)
 
 // A system call that does nothing (ticks): in through the general vector, every register saved,
-// dispatched twice (on CAUSE, then on the call number), every register restored, out. 43
-// instructions, 154 bus cycles, 618 clocks — 77.25 µs. The SYSCALL instruction's own 2 fetch
-// cycles come on top.
+// dispatched twice (on CAUSE, then on the call number), every register restored, out. 49
+// instructions, 162 bus cycles, 650 clocks — 81.25 µs. Six of the instructions read SYSCALL's
+// length from CAUSE and its number from BADVADDR. The SYSCALL instruction's own fetch comes on top:
+// 1 bus cycle for the 16-bit form the assembler emits, 2 for SYSCALL.W.
 @test
 a_system_call_round_trip()
     val calls = run_program("hello").of(Path.Syscall)
@@ -56,7 +57,7 @@ a_system_call_round_trip()
 
     for i in 1..<calls.len() do ticks.push(calls[i])
 
-    all_cost(ticks, Cost(43, 154, 618))
+    all_cost(ticks, Cost(49, 162, 650))
 
 // The clock interrupt from user mode: 33 instructions, 126 bus cycles, 506 clocks — 63.25 µs.
 @test
@@ -74,8 +75,19 @@ a_clock_interrupt()
 a_kernel_mode_tlb_miss()
     all_cost(run_program("hello").of(Path.KernelMiss), Cost(33, 130, 522))
 
-// The whole write of the 13-byte "hello, world\n", the nested miss included: 149 instructions, 366
-// bus cycles, 1,492 clocks. copyin's 3-instruction loop runs from the instruction queue.
+// The whole write of the 13-byte "hello, world\n", the nested miss included: 155 instructions, 374
+// bus cycles, 1,524 clocks. copyin's 3-instruction loop runs from the instruction queue.
 @test
 a_write_of_13_bytes()
-    assert_eq(run_program("hello").of(Path.Syscall)[0].cost, Cost(149, 366, 1492))
+    assert_eq(run_program("hello").of(Path.Syscall)[0].cost, Cost(155, 374, 1524))
+
+// The numbered round trip (ticks as `SYSCALL #12`) skips the frame load of r1 but takes the branch
+// around it: 48 instructions, 159 bus cycles, 638 clocks — 79.75 µs. A 32-bit SYSCALL costs the
+// handler the same as a 16-bit one.
+@test
+a_numbered_system_call_round_trip()
+    val calls = run_program("numbered").of(Path.Syscall)
+
+    // The second is `SYSCALL.W #12`, the third `SYSCALL.W` with r1 = 12.
+    assert_eq(calls[1].cost, Cost(48, 159, 638))
+    assert_eq(calls[2].cost, Cost(49, 162, 650))

@@ -235,6 +235,10 @@ private run_machine(m: *Machine, opts: Options, err: *Writer) -> int
                 return STATUS_ABORTED
             Halted -> return int(m.get(1) & 0xFF)
             Faulted(c, at, addr) ->
+                if c == EXC_SYSCALL
+                    err.write(f"k48emu: SYSCALL #${addr} at 0x${at}%08X; a hosted program makes its calls with SYSCALL #0\n".bytes)
+                    return STATUS_FAULT
+
                 val where = if c >= EXC_TLB_MISS && c <= EXC_BUS_ERROR then f", address 0x${addr}%08X" else ""
 
                 err.write(f"k48emu: ${exception_name(c)} at 0x${at}%08X${where}\n".bytes)

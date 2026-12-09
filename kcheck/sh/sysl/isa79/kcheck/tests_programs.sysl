@@ -70,6 +70,17 @@ bad_system_calls_are_refused_with_the_right_errno()
     // None of them touched user memory: the range check refused the bad buffers first.
     assert_eq(o.of(Path.KernelMiss).len(), 0)
 
+// SYSCALL #n names its call in the instruction, in both lengths, and the kernel resumes after each.
+@test
+numbered_system_calls_ignore_r1_and_resume_after_either_length()
+    val o = run_program("numbered")
+
+    assert_eq(o.status, 0)
+    assert_eq(o.console, "numbered\n")
+    // write, ticks twice, the refused #4095; exit did not return.
+    assert_eq(o.of(Path.Syscall).len(), 4)
+    assert_eq(o.unfinished.len(), 1)
+
 @test
 a_buffer_on_a_missing_page_kills_the_caller()
     val l = kernel_with("badbuf")

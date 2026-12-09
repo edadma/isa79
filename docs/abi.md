@@ -18,11 +18,14 @@ no kernel:
   ASID); RANDOM then counts on by one, as the handler's own instructions would have moved it. The
   refill is not charged to the program's bus cycles (`docs/timing.md`). **Page 0 is never mapped**,
   so a null pointer faults, and nor is anything at or above 0x0100_0000.
-- **SYSCALL is served by the emulator** (below), which resumes after it. Every register but r1 and
-  the flags are left as they were.
+- **SYSCALL is served by the emulator** (below), which resumes after it, 2 or 4 bytes on as the
+  SYSCALL is 16 or 32 bits. Every register but r1 and the flags are left as they were.
 - **Any other exception stops the run**: an unmapped page, protection, misaligned, illegal or
   privileged instruction, BREAK, divide by zero, coprocessor. `k48emu` names it, the instruction's
-  address and, for a memory fault, the address, and exits 3.
+  address and, for a memory fault, the address, and exits 3. **A numbered `SYSCALL #n`, n ≠ 0,**
+  stops the run the same way, `k48emu` naming n: the hosted calls are `SYSCALL` (`#0`) with the
+  number in r1, and the numbers in the instruction are left to a kernel's own use (`docs/kernel.md`
+  § System calls).
 
 ## System calls
 

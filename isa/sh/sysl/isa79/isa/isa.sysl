@@ -232,7 +232,8 @@ enum Inst derives Eq, Display
     // `JALR rd, [rs + simm17]` — major 26.
     Jalr(rd: Reg, rs: Reg, imm: i17)
     // SYS functions (major 27), each with only the fields it uses.
-    Syscall
+    // `SYSCALL #n` — the trap number in rt:rs:rd (bits 18:7); plain `SYSCALL` is `#0`.
+    Syscall(n: u12)
     Break
     Eret
     Wait
@@ -320,6 +321,8 @@ enum Form derives Eq, Display
     LbuOff(rd: Reg, rs: Reg, uimm: u3)
     // Quadrant 2, op5 20–23: `SB rd, [rs + uimm3]`.
     SbOff(rd: Reg, rs: Reg, uimm: u3)
+    // Quadrant 2, op5 24–31: `SYSCALL #n`, n = {op5[2:0], x, s, d}.
+    SyscallShort(n: u12)
 end Form
 
 // What `decode` answers: a 32-bit instruction or a 16-bit form.

@@ -18,7 +18,7 @@ _start: CALL put7
 
 // `put7` sets the exit status through `seven`, which another member defines.
 val PUT7 = ".globl put7\n.text\nput7: LW r2, [seven]\nRET\n"
-val SEVEN = ".globl seven\n.rodata\nseven: .word 7\n"
+val SEVEN = ".globl seven\n.rodata\n.align 4\nseven: .word 7\n"
 val UNUSED = ".globl unused\n.text\nunused: BREAK\n"
 
 @test
@@ -70,7 +70,7 @@ archives_are_swept_again_until_nothing_is_added()
 @test
 the_first_archive_defining_a_symbol_gives_it()
     val a = lib_input("a.k48a", ["seven.k48o"], [SEVEN])
-    val b = lib_input("b.k48a", ["seven.k48o"], [".globl seven\n.rodata\nseven: .word 8\n"])
+    val b = lib_input("b.k48a", ["seven.k48o"], [".globl seven\n.rodata\n.align 4\nseven: .word 8\n"])
     val l = linked([obj_input("caller.k48o", CALLER), obj_input("put7.k48o", PUT7), b, a])
 
     assert_eq(run(l, false).status, 8)
@@ -80,7 +80,7 @@ the_first_archive_defining_a_symbol_gives_it()
 @test
 an_objects_definition_keeps_a_member_out_and_an_archive_named_twice_gives_once()
     val lib = lib_input("libt.k48a", ["put7.k48o", "seven.k48o"], [PUT7, SEVEN])
-    val mine = obj_input("mine.k48o", ".globl seven\n.rodata\nseven: .word 5\n")
+    val mine = obj_input("mine.k48o", ".globl seven\n.rodata\n.align 4\nseven: .word 5\n")
     val l = linked([obj_input("caller.k48o", CALLER), lib, mine, lib])
 
     // `seven` is the object's, so only `put7` is pulled, once.

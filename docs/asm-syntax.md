@@ -40,7 +40,12 @@ LW r5, [r15 + 8]
 | system registers | `MFSR rd, SR`, `MTSR SR, rs`, `XSR rd, SR` | `MTSR STATUS, r3` |
 | atomics | `SWAP rd, [rs]`, `CAS rd, rt, [rs]` | `CAS r1, r2, [r3]` |
 | no operands | `SYSCALL`, `BREAK`, `ERET`, `WAIT`, `TLBP`, `TLBWI`, `TLBWR` | |
+| system call with a number | `SYSCALL #n`, n a constant from 0 to 4095 | `SYSCALL #12`, `SYSCALL #N + 1` |
 | coprocessor | `COP 0xhex` (instruction bits 31:7) | `COP 0x1FFFFFF` |
+
+`SYSCALL` is `SYSCALL #0`. The trap number is the only operand written with `#`; any constant
+expression may follow it, and a number outside 0–4095 or an address is refused. Every `SYSCALL #n`
+has a 16-bit form, so it is 2 bytes unless written `SYSCALL.W`.
 
 The branch mnemonics are the sixteen of `isa.md` § Conditions: `BRA BRN BHI BLS BHS BLO BNE BEQ BVC
 BVS BPL BMI BGE BLT BGT BLE`.

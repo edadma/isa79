@@ -281,7 +281,7 @@ A fault on the push or pop changes no register.
 
 | func | Mnemonic | Fields used | Operation | Flags | Privileged |
 | --- | --- | --- | --- | --- | --- |
-| 0 | SYSCALL | — | raise *system call* | — | no |
+| 0 | SYSCALL #n | rt:rs:rd = n | BADVADDR ← n; raise *system call* | — | no |
 | 1 | BREAK | — | raise *breakpoint* | — | no |
 | 2 | ERET | — | pop the STATUS stack; PC ← EPC | restored | yes |
 | 3 | WAIT | — | stop issuing until an interrupt is pending | — | yes |
@@ -298,8 +298,14 @@ A fault on the push or pop changes no register.
 All others are illegal.
 
 - **Privileged** functions raise *privileged instruction* in user mode.
-- **SYSCALL and BREAK** leave EPC naming themselves; the handler adds 4 before ERET to continue
-  after them.
+- **SYSCALL #n** carries a 12-bit trap number, 0–4095, in its three register fields: bits 18:7
+  are n, so rd = n[3:0], rs = n[7:4] and rt = n[11:8]. Plain `SYSCALL` is `SYSCALL #0`. On the
+  trap, BADVADDR receives n zero-extended, so a handler reads the number with one MFSR and never
+  reads the instruction back from memory. Every n has a 16-bit form (quadrant 2, op5 24–31). The
+  68000's `TRAP #n` and its line-A traps did the same job in 1979.
+- **SYSCALL and BREAK** leave EPC naming themselves and set CAUSE's L bit when they are 32 bits
+  long; the handler adds 2, plus 2 more when L is set, before ERET to continue after them. BREAK
+  has no 16-bit form, so its L is always 1.
 - **ERET** in user mode is privileged. ERET to an address the restored mode cannot reach faults on
   the fetch at that address.
 - **MTSR and XSR** to a read-only register write nothing and are not illegal; an unassigned
@@ -403,7 +409,11 @@ JR r0 and JALR r0 (which would jump to themselves) are illegal.
 | 8–15 | J simm12 | simm12 {op5[2:0], d, x, s} | JAL r0, simm12 (±4 KB) |
 | 16–19 | LBU rd, [rs + uimm3] | d, s, uimm3 {op5[1:0], x} | LBU rd, [rs + uimm3] |
 | 20–23 | SB rd, [rs + uimm3] | d, s, uimm3 | SB rd, [rs + uimm3] |
-| 24–31 | reserved | | |
+| 24–31 | SYSCALL #n | n {op5[2:0], x, s, d} | SYSCALL #n (0–4095) |
+
+`SYSCALL #n` takes all eight slots, and its fields sit where the 32-bit SYSCALL keeps them: bits
+15:7 of the halfword are bits 15:7 of the word (x is rt's low bit), and op5[2:0] becomes bits
+18:16. Every halfword of quadrant 2 is therefore legal.
 
 ### Forms with the same expansion
 
@@ -420,9 +430,9 @@ either.
 
 ### Space used
 
-Of the 96 op5 slots in the three quadrants (512 encodings each), 82 are assigned and 14 are
-reserved: 7,168 encodings kept for forms a larger corpus may earn, such as LH/SH short forms or a
-wider byte offset. Word loads and stores got their 5-bit offset (0–124 bytes) by taking all of
+Of the 96 op5 slots in the three quadrants (512 encodings each), 90 are assigned and 6 are
+reserved, all in quadrant 1: 3,072 encodings kept for forms a larger corpus may earn, such as
+LH/SH short forms or a wider byte offset. Word loads and stores got their 5-bit offset (0–124 bytes) by taking all of
 quadrant 0, which settles the last encoding question round 2 left open.
 
 ## System registers
@@ -432,7 +442,7 @@ quadrant 0, which settles the last encoding question round 2 left open.
 | 0 | STATUS | read/write | Flags, mode and enable stack, interrupt mask |
 | 1 | EPC | read/write | Address of the instruction to resume |
 | 2 | CAUSE | read-only | Why the last exception happened |
-| 3 | BADVADDR | read-only | Faulting virtual address |
+| 3 | BADVADDR | read-only | Faulting virtual address, or a system call's number |
 | 4 | SCRATCH | read/write | Kernel stack pointer, swapped with r15 by XSR |
 | 5 | ENTRYHI | read/write | VPN and the current ASID |
 | 6 | ENTRYLO | read/write | PFN and the page bits |
@@ -472,8 +482,8 @@ with the interrupted flags kept at each level.
 ### CAUSE
 
 ```
- 31            10  9   8  7   5 4     0
-|       0        | F | W | lvl | code  |
+ 31          11  10  9   8  7   5 4     0
+|      0       | L | F | W | lvl | code  |
 ```
 
 | Field | Meaning |
@@ -482,6 +492,11 @@ with the interrupted flags kept at each level.
 | lvl | Interrupt level, for code 0 |
 | W | The faulting access was a write |
 | F | The fault was on an instruction fetch |
+| L | The SYSCALL or BREAK that raised a code 9 or 10 is 32 bits long (0: 16 bits); 0 for every other code |
+
+L lets a system call or breakpoint handler step over the instruction without decoding it: the
+resume address is EPC + 2 + 2 × L. Bits 31:11 read as 0, and F and W are 0 for codes 9 and 10,
+so `CAUSE >> 9` is 2 × L there.
 
 ### ENTRYHI, ENTRYLO, INDEX, RANDOM, SID
 
@@ -522,7 +537,7 @@ SID       |          0 (31:16)         | 0x48 (15:8) | revision (7:0) |
 | 6 | Bus error | The bus error pin during the access | written |
 | 7 | Illegal instruction | An unassigned encoding or a nonzero must-be-zero field | — |
 | 8 | Privileged instruction | A privileged instruction in user mode | — |
-| 9 | System call | SYSCALL | — |
+| 9 | System call | SYSCALL #n | n, zero-extended |
 | 10 | Breakpoint | BREAK | — |
 | 11 | Divide by zero | DIV, DIVU, REM, REMU with rt = 0 | — |
 | 12 | Trace | Completing an instruction that began with T = 1 | — |

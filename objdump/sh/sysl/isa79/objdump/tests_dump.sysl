@@ -30,7 +30,7 @@ _start: LI   r1, 3
         SYSCALL
         LI   r1, 0
         LI   r2, 0
-        SYSCALL
+        SYSCALL.W #5
         .rodata
 msg:    .ascii "hello, world\\n"
 msg.end:
@@ -44,7 +44,7 @@ an_object_dump_shows_every_table_and_its_text_disassembled()
         "hello.k48o: 3 sections, 6 symbols, 2 relocations\n" +
         "\n" +
         "sections\n" +
-        "    0  .text        text    align 2     size 0000001A\n" +
+        "    0  .text        text    align 2     size 00000018\n" +
         "    1  .rodata      rodata  align 1     size 0000000D\n" +
         "    2  .bss         bss     align 1     size 00000008\n" +
         "\n" +
@@ -67,10 +67,10 @@ an_object_dump_shows_every_table_and_its_text_disassembled()
         "  00000004  000001AB  ADDPC r3, 0  ; PCHI21 .rodata+0\n" +
         "  00000008  00001987  ADDI r3, r3, 0  ; PCLO11 .rodata+4\n" +
         "  0000000C  6A29      LI r4, 13\n" +
-        "  0000000E  0000006F  SYSCALL\n" +
-        "  00000012  00A9      LI r1, 0\n" +
-        "  00000014  0129      LI r2, 0\n" +
-        "  00000016  0000006F  SYSCALL\n" +
+        "  0000000E  0062      SYSCALL\n" +
+        "  00000010  00A9      LI r1, 0\n" +
+        "  00000012  0129      LI r2, 0\n" +
+        "  00000014  000002EF  SYSCALL #5\n" +
         "\n" +
         "contents of .rodata\n" +
         "  00000000  68 65 6C 6C 6F 2C 20 77 6F 72 6C 64 0A           hello, world.\n")
@@ -135,7 +135,7 @@ an_image_dump_labels_the_linked_addresses()
     val t = dump_image("hello.bin", l.image.view(), l.base, syms)
 
     assert(t.starts_with(
-        "hello.bin: 39 bytes from 00001000\n" +
+        "hello.bin: 37 bytes from 00001000\n" +
         "\n" +
         "disassembly\n" +
         "__text_start:\n" +
@@ -143,8 +143,8 @@ an_image_dump_labels_the_linked_addresses()
         "  00001000  18A9      LI r1, 3\n" +
         "  00001002  0929      LI r2, 1\n" +
         "  00001004  000001AB  ADDPC r3, 0\n" +
-        "  00001008  000B1987  ADDI r3, r3, 22\n"))
-    assert(t.contains("__rodata_start:\n__text_end:\nmsg:\n  0000101A  "))
+        "  00001008  000A1987  ADDI r3, r3, 20\n"))
+    assert(t.contains("__rodata_start:\n__text_end:\nmsg:\n  00001018  "))
 
 @test
 a_bare_image_runs_from_its_base()

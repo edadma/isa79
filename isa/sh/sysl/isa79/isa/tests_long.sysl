@@ -120,8 +120,10 @@ every_movem_round_trips()
 
 @test
 every_sys_function_round_trips()
-    for i in [Syscall, Break, Eret, Wait, Tlbp, Tlbwi, Tlbwr]
+    for i in [Break, Eret, Wait, Tlbp, Tlbwi, Tlbwr]
         check(i)
+    for n in 0..<4096
+        check(Syscall(u12(n)))
     for d in 0..<16
         for sr in SYS_REG_ALL
             check(Mfsr(reg(d), sr))
@@ -169,8 +171,9 @@ every_word_that_decodes_encodes_back()
     assert_eq(legal_words[21], 6 * 240)
     // DBNZ: rd ≠ 0.
     assert_eq(legal_words[24], 524288 / 16 * 15)
-    // SYS: seven field-free functions; MFSR, MTSR, XSR 16 × 10 each; SWAP 256; CAS 15 × 256; UNLK 14.
-    assert_eq(legal_words[27], 7 + 3 * 160 + 256 + 15 * 256 + 14)
+    // SYS: SYSCALL's 4096 trap numbers; six field-free functions; MFSR, MTSR, XSR 16 × 10 each;
+    // SWAP 256; CAS 15 × 256; UNLK 14.
+    assert_eq(legal_words[27], 4096 + 6 + 3 * 160 + 256 + 15 * 256 + 14)
     assert_eq(legal_words[28], 524288)
 end every_word_that_decodes_encodes_back
 
@@ -205,8 +208,11 @@ every_must_be_zero_bit_is_checked()
     for load in [false, true]
         for wb in [false, true]
             must_be_zero(Movem(load, wb, R15, 0x3E00), 0x700)
-    for i in [Syscall, Break, Eret, Wait, Tlbp, Tlbwi, Tlbwr]
+    for i in [Break, Eret, Wait, Tlbp, Tlbwi, Tlbwr]
         must_be_zero(i, func_hi | rd | rs | rt)
+    // SYSCALL's register fields are its trap number, so only bits 31:24 must be zero.
+    for n in [0, 1, 0x5A5, 4095]
+        must_be_zero(Syscall(u12(n)), func_hi)
     must_be_zero(Mfsr(R1, Sid), func_hi | rs)
     must_be_zero(Mtsr(Status, R1), func_hi | rd)
     must_be_zero(Xsr(R15, Scratch), func_hi | rs)
@@ -347,7 +353,8 @@ decode_reads_the_second_halfword_only_for_32_bits()
     assert_eq(length(0xFFFC), 2)
     assert_eq(length(0x0001), 2)
     assert_eq(length(0x0002), 2)
-    assert_eq(Long(Syscall).len(), 4)
+    assert_eq(Long(Syscall(0)).len(), 4)
+    assert_eq(Narrow(SyscallShort(0)).len(), 2)
     assert_eq(Narrow(JShort(0)).len(), 2)
     assert_eq(encode(Long(Load(Lw, R5, R15, 8))), Encoded(4, u16(w & 0xFFFF), u16(w >> 16)))
     assert_eq(encode(Narrow(RegReg(Mv, R0, R0))), Encoded(2, 0x0001, 0))

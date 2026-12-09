@@ -18,7 +18,7 @@ are at the end, and in [timing.md](timing.md) § Kernel paths, measured.
 | `kern/syscall.s` | The system calls: `exit`, `write`, `ticks` |
 | `kern/console.s` | The console buffer, `copyin`, printing, and halting the machine |
 | `kern/kernel.map` | The memory map the linker places everything by |
-| `kern/user/*.s` | Nine user programs, each driving one path |
+| `kern/user/*.s` | Ten user programs, each driving one path |
 
 The kernel and one user program are linked into one image: `k48ld -T kern/kernel.map` with the five
 kernel objects and one user object. `k48emu --bare` runs it from reset. The `kcheck` member does the
@@ -216,14 +216,21 @@ into SCRATCH), ERET. To the kernel (a nested trap): pop r1–r14 and ERET; SCRAT
 ### A system call
 
 The user program puts the call number in r1 and arguments in r2–r4 and executes SYSCALL
-(`kern/user/hello.s`). `syscall_trap`:
+(`kern/user/hello.s`). Or it names the call in the instruction, `SYSCALL #n`, and leaves r1 alone
+(`kern/user/numbered.s`): the hardware writes n into BADVADDR, and this kernel takes a nonzero n as
+the call number. Plain SYSCALL is `SYSCALL #0`, which means "the number is in r1", so exit (call 0)
+is always made the r1 way. `syscall_trap`:
 
-1. Adds 4 to the frame's EPC. EPC names the SYSCALL itself; resuming there would make the call again,
-   for ever. The program must resume at the next instruction.
-2. Checks the number against the table (an unsigned compare, so a negative number is refused too) and
+1. Moves the frame's EPC past the SYSCALL. EPC names the SYSCALL itself; resuming there would make the
+   call again, for ever. SYSCALL is 2 bytes or 4 (the assembler emits the 16-bit form unless told
+   `SYSCALL.W`), and CAUSE's L bit says which, so the new EPC is EPC + 2 + 2 × L: `CAUSE >> 9` is
+   2 × L for a system call, and one ADD and one ADDI finish it.
+2. Takes the call number from BADVADDR, or from the frame's r1 slot when BADVADDR is 0. CAUSE and
+   BADVADDR are still this exception's: nothing has trapped since the general vector.
+3. Checks the number against the table (an unsigned compare, so a negative number is refused too) and
    answers −ENOSYS for one it does not know.
-3. Loads the user's r2–r4 from the frame into r1–r3 and calls the routine, C-style.
-4. Stores the routine's answer in the frame's r1 slot, which trap_return loads into the user's r1.
+4. Loads the user's r2–r4 from the frame into r1–r3 and calls the routine, C-style.
+5. Stores the routine's answer in the frame's r1 slot, which trap_return loads into the user's r1.
    Every other register comes back as it was, and so do the flags (the program checks both).
 
 `write(fd, buf, n)` must not trust `buf`: the kernel can read its own memory, so a program passing
@@ -297,7 +304,8 @@ the ERET, with the 2 clocks of entry ([timing.md](timing.md) explains the counte
 | Path | Instructions | Bus cycles | Clocks | µs at 8 MHz |
 | --- | --- | --- | --- | --- |
 | User TLB refill | 14 | 34 | 138 | 17.25 |
-| System call that does nothing, round trip | 43 | 154 | 618 | 77.25 |
+| System call that does nothing, round trip | 49 | 162 | 650 | 81.25 |
+| The same, numbered (`SYSCALL #12`) | 48 | 159 | 638 | 79.75 |
 | Clock interrupt | 33 | 126 | 506 | 63.25 |
 | TLB miss in the kernel (copyin) | 33 | 130 | 522 | 65.25 |
 
@@ -308,7 +316,7 @@ What the numbers say:
   register the handler would save and restore another word.
 - **Hardware entry is as cheap as the spec says** (2 clocks, no bus traffic), but a handler that calls
   ordinary code must save what that code might change. Saving and restoring sixteen words is 64 of a
-  null system call's 154 bus cycles. A kernel could save only the registers the C ABI lets a callee
+  null system call's 162 bus cycles. A kernel could save only the registers the C ABI lets a callee
   change (r1–r8, r14) on the system call and interrupt paths, and the rest only on a context switch.
 - **A TLB miss in the kernel costs nearly four refills**, because the chip sends it to the general
   vector, where it pays for the full save. A `write` of a buffer spanning several untouched pages pays

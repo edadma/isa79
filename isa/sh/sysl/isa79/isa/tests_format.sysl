@@ -79,7 +79,9 @@ every_condition()
 
 @test
 sys_and_cop()
-    assert_eq(format(Syscall), "SYSCALL")
+    assert_eq(format(Syscall(0)), "SYSCALL")
+    assert_eq(format(Syscall(1)), "SYSCALL #1")
+    assert_eq(format(Syscall(4095)), "SYSCALL #4095")
     assert_eq(format(Break), "BREAK")
     assert_eq(format(Eret), "ERET")
     assert_eq(format(Wait), "WAIT")
@@ -132,6 +134,8 @@ sixteen_bit_forms()
     assert_eq(format(JShort(-2048)), "J .-4096")
     assert_eq(format(LbuOff(R1, R2, 5)), "LBU r1, [r2 + 5]")
     assert_eq(format(SbOff(R1, R2, 0)), "SB r1, [r2]")
+    assert_eq(format(SyscallShort(0)), "SYSCALL")
+    assert_eq(format(SyscallShort(4095)), "SYSCALL #4095")
 end sixteen_bit_forms
 
 @test

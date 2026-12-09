@@ -60,6 +60,8 @@ enum Operand
     Mem(m: Mem)
     // `{…}`: mask bit i is ri, bit 0 is pc.
     List(mask: u16)
+    // `#e`: a trap number, which only `SYSCALL #n` takes.
+    Trap(e: usize)
 end Operand
 
 // One statement.
@@ -484,6 +486,12 @@ private operand(p: *Parser) -> Spanned[Operand]
                 return list(p) match
                     Some(mask) -> Spanned(Operand.List(mask), start.to(p.previous()))
                     None -> Spanned(Operand.Value(p.node(Node.Bad, start)), start)
+
+            if c == u8('#') then
+                p.bump()
+
+                val n = expression(p)
+                return Spanned(Operand.Trap(n), start.to(p.span_of(n)))
         _ -> ()
 
     val e = expression(p)

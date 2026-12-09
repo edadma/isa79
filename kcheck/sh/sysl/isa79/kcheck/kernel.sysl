@@ -23,7 +23,7 @@ val KERN = embed_dir("../../../../../kern")
 val KERNEL_FILES = ["vectors.s", "boot.s", "trap.s", "syscall.s", "console.s"]
 
 // The user programs, each `kern/user/<name>.s`.
-val PROGRAMS = ["hello", "badcall", "badbuf", "pages", "spin", "protect", "readonly", "absent", "privileged"]
+val PROGRAMS = ["hello", "badcall", "numbered", "badbuf", "pages", "spin", "protect", "readonly", "absent", "privileged"]
 
 // Where the kernel window starts: virtual 0x8000_0000 + k is physical k.
 val WINDOW: u32 = 0x8000_0000

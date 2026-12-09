@@ -61,14 +61,56 @@ syscall_break_and_coprocessor_name_themselves()
     var t = blank()
 
     for k in 0..<3
-        val i = if k == 0 then Inst.Syscall elif k == 1 then Inst.Break else Inst.Cop(0x12345)
+        val i = if k == 0 then Inst.Syscall(0) elif k == 1 then Inst.Break else Inst.Cop(0x12345)
         val want = if k == 0 then EXC_SYSCALL elif k == 1 then EXC_BREAKPOINT else EXC_COPROCESSOR
 
         one_user(&t, i)
+        t.m.badvaddr = 0xDEAD_BEEF
         assert_eq(t.m.step(), Excepted(want))
         assert_eq(t.m.epc, UPC)
-        assert_eq(t.m.cause, want)
+        // SYSCALL and BREAK say they were 32 bits; COP's CAUSE is its code alone.
+        assert_eq(t.m.cause, if k < 2 then want | CAUSE_L else want)
+        // SYSCALL #0 writes its number to BADVADDR; BREAK and COP leave it.
+        assert_eq(t.m.badvaddr, if k == 0 then 0 else 0xDEAD_BEEF)
         assert(t.m.supervisor())
+
+// `SYSCALL #n` in both lengths: BADVADDR receives n zero-extended, CAUSE is code 9 with L telling
+// the handler the instruction's length, and EPC names the SYSCALL itself.
+@test
+syscall_writes_its_number_to_badvaddr_and_its_length_to_cause()
+    var t = blank()
+
+    for n in [0, 1, 0x5A5, 4095]
+        for wide in [false, true]
+            var c = code()
+
+            if wide then c.long(Inst.Syscall(u12(n))) else c.form(Form.SyscallShort(u12(n)))
+            bare(&t, c)
+            to_user(&t.m)
+            t.m.badvaddr = 0xFFFF_FFFF
+            assert_eq(t.m.step(), Excepted(EXC_SYSCALL))
+            assert_eq(t.m.badvaddr, u32(n))
+            assert_eq(t.m.cause, if wide then EXC_SYSCALL | CAUSE_L else EXC_SYSCALL)
+            assert_eq(t.m.epc, UPC)
+            assert_eq(t.m.pc, GENERAL_VECTOR)
+            // The 16-bit form fetched one halfword, the 32-bit two.
+            assert_eq(t.m.stats.fetched, if wide then 2 else 1)
+end syscall_writes_its_number_to_badvaddr_and_its_length_to_cause
+
+// A handler resumes after either length by adding 2, plus 2 more when L is set: the sequence the
+// kernel uses (`kern/syscall.s`), run on the machine.
+@test
+a_handler_resumes_after_either_length_using_l()
+    var t = blank()
+
+    for wide in [false, true]
+        var c = code()
+
+        if wide then c.long(Inst.Syscall(7)) else c.form(Form.SyscallShort(7))
+        bare(&t, c)
+        assert_eq(t.m.step(), Excepted(EXC_SYSCALL))
+        val resume = t.m.epc + 2 + (t.m.cause >> 9 & 2)
+        assert_eq(resume, AT + (if wide then 4 else 2))
 
 @test
 divide_by_zero_is_raised_by_the_divide()
@@ -277,7 +319,7 @@ a_fetch_fault_beats_decoding_and_sets_f()
     var t = blank()
 
     // User mode at an unmapped page whose bytes are 0x0000 (illegal): the miss wins.
-    one_user(&t, Inst.Syscall)
+    one_user(&t, Inst.Syscall(0))
     t.m.pc = 0x0030_0000
     assert_eq(t.m.step(), Excepted(EXC_TLB_MISS))
     assert_eq(t.m.cause, EXC_TLB_MISS | 0x200)
@@ -285,7 +327,7 @@ a_fetch_fault_beats_decoding_and_sets_f()
     assert_eq(t.m.badvaddr, 0x0030_0000)
     assert_eq(t.m.pc, REFILL_VECTOR)
     // A user fetch from the window is protection.
-    one_user(&t, Inst.Syscall)
+    one_user(&t, Inst.Syscall(0))
     t.m.pc = WINDOW + CODE
     assert_eq(t.m.step(), Excepted(EXC_PROTECTION))
     assert_eq(t.m.cause, EXC_PROTECTION | 0x200)
@@ -325,7 +367,7 @@ a_16_bit_instruction_at_the_end_of_a_page_never_faults_on_what_follows()
 an_interrupt_beats_a_fetch_fault()
     var t = blank()
 
-    one_user(&t, Inst.Syscall)
+    one_user(&t, Inst.Syscall(0))
     t.m.pc = 0x0030_0000
     t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | ST_IE
     t.m.set_irq(4, true)

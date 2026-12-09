@@ -46,6 +46,9 @@ const EXC_DIVIDE: u32 = 11
 const EXC_TRACE: u32 = 12
 const EXC_COPROCESSOR: u32 = 13
 
+// CAUSE's L bit: the SYSCALL or BREAK that raised the exception is 32 bits long, not 16.
+const CAUSE_L: u32 = 0x400
+
 // The bits of one 7-bit STATUS level (`docs/isa.md` § STATUS).
 val ST_C: u32 = 0x01
 val ST_V: u32 = 0x02
@@ -87,14 +90,17 @@ val HOSTED_STACK: u32 = MEMORY_SIZE
 // The lowest address a hosted program may reach: page 0 is never mapped, so a null pointer faults.
 val HOSTED_LOW: u32 = 0x1000
 
-// An exception an instruction raised, before it is taken: the code, and for a memory fault the
-// address, whether it was a write, and whether it was an instruction fetch.
+// An exception an instruction raised, before it is taken: the code; the address for a memory fault,
+// or the trap number for a system call (BADVADDR's value either way); whether a memory fault was a
+// write and whether it was an instruction fetch; and, for SYSCALL and BREAK, whether the instruction
+// was 32 bits (CAUSE's L bit).
 struct Fault derives Eq, Display
     code: u32
     addr: u32 = 0
     has_addr: bool = false
     write: bool = false
     fetch: bool = false
+    wide: bool = false
 
 // An exception with no address.
 fault(code: u32) -> Fault = Fault(code)
@@ -535,7 +541,8 @@ impl Machine
 
         self.epc = epc & ~u32(1)
         self.status = keep | prev << 14 | cur << 7 | now
-        self.cause = code | (lvl & 7) << 5 | (if f.write then u32(0x100) else 0) | (if f.fetch then u32(0x200) else 0)
+        self.cause = code | (lvl & 7) << 5 | (if f.write then u32(0x100) else 0) | (if f.fetch then u32(0x200) else 0) |
+            (if f.wide then CAUSE_L else 0)
 
         if f.has_addr then self.badvaddr = f.addr
         if code >= EXC_TLB_MISS && code <= EXC_TLB_MODIFIED then self.entryhi = f.addr & ~u32(0xFFF) | self.entryhi & ASID
@@ -638,15 +645,15 @@ impl Machine
 
         self.stats.clocks += (if f > exec then f else exec) + d
 
-    // The instruction at `at` raised `f`. Bare, it is taken; hosted, a SYSCALL is served and any
-    // other exception stops the run.
+    // The instruction at `at` raised `f`. Bare, it is taken; hosted, a `SYSCALL #0` is served and
+    // any other exception, a numbered SYSCALL included, stops the run.
     private raise(*self, f: Fault, at: u32, fetched: u64, data: u64) -> Event
         self.charge(fetched, data, 0)
 
         if self.hosted
-            if f.code == EXC_SYSCALL
+            if f.code == EXC_SYSCALL && f.addr == 0
                 self.stats.calls += 1
-                return self.service(at)
+                return self.service(at, if f.wide then 4 else 2)
 
             self.pc = at
             return Faulted(f.code, at, f.addr)

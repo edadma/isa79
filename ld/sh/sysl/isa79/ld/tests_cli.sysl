@@ -33,8 +33,8 @@ k48ld_writes_the_image_map_and_symbols_beside_each_other()
 
     assert_eq(err, "")
     assert_eq(status, 0)
-    assert_eq(read_bytes(s"${dir}/hello.bin").unwrap().len, 0x27)
-    assert(read_text(s"${dir}/hello.map").unwrap().starts_with("image 0x00001000 size 0x00000027\nentry 0x00001000 _start\n"))
+    assert_eq(read_bytes(s"${dir}/hello.bin").unwrap().len, 0x23)
+    assert(read_text(s"${dir}/hello.map").unwrap().starts_with("image 0x00001000 size 0x00000023\nentry 0x00001000 _start\n"))
     assert(read_text(s"${dir}/hello.sym").unwrap().contains("00001000 _start\n"))
     remove_dir_all(dir).unwrap()
 

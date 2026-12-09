@@ -85,6 +85,7 @@ private syntax(mn: string) -> string
     if mn == "SWAP" then return "'SWAP rd, [rs]'"
     if mn == "CAS" then return "'CAS rd, rt, [rs]'"
     if mn == "COP" then return "'COP imm25'"
+    if mn == "SYSCALL" then return "'SYSCALL' or 'SYSCALL #n'"
     if mn == "MV" then return "'MV rd, rs'"
     if mn == "CMP" then return "'CMP rs, rt'"
     if mn == "TST" then return "'TST rs'"
@@ -175,12 +176,11 @@ known(mn: string) -> bool =
         mn == "CMPI" || mn == "LUI" || mn == "ADDPC" || mn == "LINK" || mn == "UNLK" || mn == "MOVEM" || mn == "DBNZ" ||
         mn == "JAL" || mn == "JALR" || mn == "MFSR" || mn == "MTSR" || mn == "XSR" || mn == "SWAP" || mn == "CAS" ||
         mn == "COP" || mn == "MV" || mn == "CMP" || mn == "TST" || mn == "J" || mn == "CALL" || mn == "JR" ||
-        mn == "LI" || mn == "LA"
+        mn == "LI" || mn == "LA" || mn == "SYSCALL"
 
 // The instructions and aliases with no operands.
 private nullary(mn: string) -> Option[Inst] =
-    if mn == "SYSCALL" then Some(Inst.Syscall)
-    elif mn == "BREAK" then Some(Inst.Break)
+    if mn == "BREAK" then Some(Inst.Break)
     elif mn == "ERET" then Some(Inst.Eret)
     elif mn == "WAIT" then Some(Inst.Wait)
     elif mn == "TLBP" then Some(Inst.Tlbp)
@@ -219,9 +219,15 @@ private struct Ops
         _ -> Err(error(self.span(i), s"expected a memory operand in brackets (${self.mn} is written ${syntax(self.mn)})"))
 
     // A constant from `lo` to `hi`, called `what` in the message.
-    constant(self, i: usize, lo: long, hi: long, what: string) -> Result[long, Diagnostic]
-        val v = self.value(i)?
+    constant(self, i: usize, lo: long, hi: long, what: string) -> Result[long, Diagnostic] =
+        self.ranged(i, self.value(i)?, lo, hi, what)
 
+    // The same for expression `e`, written as operand `i` after a mark such as `#`.
+    constant_of(self, e: usize, i: usize, lo: long, hi: long, what: string) -> Result[long, Diagnostic] =
+        self.ranged(i, eval(self.a, e)?, lo, hi, what)
+
+    // Value `v` of operand `i` as a constant from `lo` to `hi`.
+    ranged(self, i: usize, v: Value, lo: long, hi: long, what: string) -> Result[long, Diagnostic]
         v match
             Const(k) ->
                 if k < lo || k > hi then
@@ -229,7 +235,7 @@ private struct Ops
                 else
                     Ok(k)
             _ -> Err(error(self.span(i), s"${what} must be a constant; an address is not known until the program is linked"))
-    end constant
+    end ranged
 
     // A 17-bit signed immediate: a constant, or `%lo(address)`.
     imm17(self, i: usize) -> Result[Field17, Diagnostic] = self.ops[i].value match
@@ -486,6 +492,17 @@ build(a: *Asm, mn: string, ops: Buf[Spanned[Operand]], head: Span) -> Result[Buf
         if n != 0 then return Err(error(head, s"${mn} takes no operands"))
 
         return Ok(one(i))
+
+    // `SYSCALL` is `SYSCALL #0`; the number is a constant from 0 to 4095.
+    if mn == "SYSCALL" then
+        if n == 0 then return Ok(one(Inst.Syscall(0)))
+        if n != 1 then return Err(o.shape())
+
+        return ops[0].value match
+            Trap(e) ->
+                val k = o.constant_of(e, 0, 0, 4095, "a trap number")?
+                Ok(one(Inst.Syscall(u12(k))))
+            _ -> Err(error(o.span(0), "a trap number is written with '#': 'SYSCALL #n'"))
 
     if alu_named(mn) is Some(op) then
         if n == 3 then return Ok(one(Inst.Op(op, o.reg(0)?, o.reg(1)?, o.reg(2)?)))

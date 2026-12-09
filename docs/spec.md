@@ -295,7 +295,7 @@ Every bit of every encoding, flag rule, edge case, system register layout, excep
 
 ### 16-bit forms
 
-The 16-bit set was chosen by measuring hand-compiled C (rounds 1 and 2). Word loads and stores fill a whole quadrant, which buys them a 5-bit offset; 14 of the 96 opcode slots stay reserved for forms a larger corpus may earn.
+The 16-bit set was chosen by measuring hand-compiled C (rounds 1 and 2). Word loads and stores fill a whole quadrant, which buys them a 5-bit offset; SYSCALL #n takes 8 slots, and 6 of the 96 stay reserved for forms a larger corpus may earn.
 
 | Form | Instructions | Fields |
 | --- | --- | --- |
@@ -307,6 +307,7 @@ The 16-bit set was chosen by measuring hand-compiled C (rounds 1 and 2). Word lo
 | Conditional branch | Bcc simm8×2 (±256 B) | 4-bit condition, 8-bit offset |
 | Loop | DBNZ rd, label (up to 128 B back) | rd, 6-bit offset |
 | Jump | J simm12×2 (±4 KB) | 12-bit offset |
+| Trap | SYSCALL #n (0–4095) | 12-bit trap number |
 
 LINK is 32-bit (I format: rd and a 17-bit frame size).
 
@@ -329,7 +330,7 @@ The 32-bit instruction set has 63 instructions (Bcc counted once; CMP is SUB wit
 | Loops | DBNZ | Counted loops: decrement and branch if not zero |
 | Jumps | JAL, JALR | Calls, returns, function pointers, switch tables |
 | Multiply/divide | MUL, MULH, MULHU, DIV, DIVU, REM, REMU | C's `*`, `/`, `%`; 64-bit multiply |
-| Traps and atomics | SYSCALL, BREAK, SWAP, CAS | System calls; debugger breakpoints; locks (SWAP, an atomic register–memory exchange); lock-free structures (CAS rd, rt, \[rs\]: if memory equals rd, store rt; rd receives the old value and Z says whether it stored). Both use a locked read-modify-write bus cycle |
+| Traps and atomics | SYSCALL #n, BREAK, SWAP, CAS | System calls (n, 0–4095, arrives in BADVADDR; plain SYSCALL is #0, with the call number in r1); debugger breakpoints; locks (SWAP, an atomic register–memory exchange); lock-free structures (CAS rd, rt, \[rs\]: if memory equals rd, store rt; rd receives the old value and Z says whether it stored). Both use a locked read-modify-write bus cycle |
 | Privileged | ERET, MFSR, MTSR, XSR, TLBP, TLBWI, TLBWR, WAIT | Return from exception; system registers; TLB; idle until interrupt |
 
 **Multiply and divide** run in a hardwired iterative unit. Multiply retires 2 bits per cycle with modified Booth recoding, about 18 cycles; divide retires 1 bit per cycle, about 34. The 68000 takes \~70 for a 16×16 MULU. An interrupt abandons the operation and restarts it afterwards, so no hidden partial state exists and exceptions stay precise. **Paired results:** a REM or REMU that directly follows a DIV or DIVU with the same source registers takes the remainder the divide left in the unit, in one cycle. A MULH or MULHU directly after a MUL takes the high half the same way. Any other order runs the full operation, so the pairing is a speed-up the compiler arranges, not a rule software must follow. Two 4-bit comparators and a valid bit, cleared by any exception or write to either source, cost about 0.1k sites.
@@ -362,7 +363,7 @@ Nothing is saved to memory by hardware, so entry costs a few cycles and no bus t
 
 ### Causes
 
-Interrupt (level 1–7, recorded in CAUSE), TLB miss, TLB invalid, write to a read-only page, misaligned access, protection (user touching supervisor space, or any unimplemented address), bus error, illegal instruction, privileged instruction, SYSCALL, BREAK, divide by zero, trace, coprocessor. CAUSE also says whether the access was a write and whether it was an instruction fetch; the codes and their priority are in [isa.md](isa.md).
+Interrupt (level 1–7, recorded in CAUSE), TLB miss, TLB invalid, write to a read-only page, misaligned access, protection (user touching supervisor space, or any unimplemented address), bus error, illegal instruction, privileged instruction, SYSCALL, BREAK, divide by zero, trace, coprocessor. CAUSE also says whether the access was a write, whether it was an instruction fetch, and whether a SYSCALL or BREAK was 32 bits long (so its handler can step over it); the codes and their priority are in [isa.md](isa.md).
 
 ### Interrupts
 
@@ -553,6 +554,7 @@ Every circuit in the 48K had run in a machine by 1979; what is new is only the c
 | User/supervisor modes, privileged instructions | IBM System/360 |
 | Trace bit for single-stepping | DEC PDP-11; Motorola 68000 |
 | Trap on coprocessor opcodes | Motorola 68000 line-F |
+| A trap number in the instruction (SYSCALL #n), with a 16-bit form | Motorola 68000 `TRAP #n` and line-A (1979) |
 | Precise, restartable page faults | IBM System/360 Model 67 (1967); VAX-11/780 (1977) |
 | Associative TLB | System/360 Model 67 (8 entries); VAX-11/780 (128 entries) |
 | TLB entries tagged by address space | IBM System/370 Model 168 (1972) |

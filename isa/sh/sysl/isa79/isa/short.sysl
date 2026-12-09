@@ -50,6 +50,7 @@ expand(f: Form) -> Inst = f match
     JShort(off) -> Jal(R0, i21(off))
     LbuOff(rd, rs, uimm) -> Load(Lbu, rd, rs, i17(uimm))
     SbOff(rd, rs, uimm) -> Store(Sb, rd, rs, i17(uimm))
+    SyscallShort(n) -> Syscall(n)
 end expand
 
 // The 16-bit form `i` has, if any: the one the assembler emits for it.
@@ -128,5 +129,6 @@ private candidate(i: Inst) -> Option[Form] = i match
     Jalr(R0, rs, 0) -> Some(OneReg(Jr, rs))
     Jalr(R14, rs, 0) -> Some(OneReg(OneOp.Jalr, rs))
     Unlk(rd) -> Some(OneReg(OneOp.Unlk, rd))
+    Syscall(n) -> Some(SyscallShort(n))
     _ -> None
 end candidate

@@ -109,10 +109,11 @@ through its ERET, plus the 2 clocks of entry. Microseconds are clocks ÷ 8 at 8 
 | Path | Instructions | Bus cycles (fetch + data) | Clocks | µs at 8 MHz |
 | --- | --- | --- | --- | --- |
 | User TLB refill (vector 0x40) | 14 | 34 (26 + 8) | 138 | 17.25 |
-| System call round trip, a call that does nothing (`ticks`) | 43 | 154 | 618 | 77.25 |
+| System call round trip, a call that does nothing (`ticks`) | 49 | 162 | 650 | 81.25 |
+| The same, numbered: `SYSCALL #12` | 48 | 159 | 638 | 79.75 |
 | Clock interrupt, entry to exit | 33 | 126 | 506 | 63.25 |
 | TLB miss in supervisor mode (copyin), nested in a system call | 33 | 130 | 522 | 65.25 |
-| `write` of 13 bytes, its nested miss included | 149 | 366 | 1,492 | 186.5 |
+| `write` of 13 bytes, its nested miss included | 155 | 374 | 1,524 | 190.5 |
 
 - **The refill is the spec's "about 14 instructions" exactly**, and the same for every miss, on a
   fetch or a data access: 12 of its instructions are 32-bit (7 are system instructions, which have no
@@ -123,9 +124,12 @@ through its ERET, plus the 2 clocks of entry. Microseconds are clocks ÷ 8 at 8 
   stack, push r1–r14, the interrupted r15 and EPC, and dispatch on CAUSE; 9 to pop them and return.
   The pushes and pops are 64 of the 66 data cycles: hardware entry costs 2 clocks and no bus traffic,
   as the spec says, but a handler that calls ordinary code pays about 260 clocks to save and restore
-  what it might touch. An interrupt adds 9 instructions to count the tick; a null system call adds 19
-  (step EPC past the SYSCALL, check and dispatch the call number, move the arguments, store the
-  answer). The SYSCALL instruction's own 2 fetch cycles come on top of the round trip.
+  what it might touch. An interrupt adds 9 instructions to count the tick; a null system call adds 25
+  (step EPC past the SYSCALL by the length CAUSE's L bit gives, take the call number from BADVADDR or
+  r1, check and dispatch it, move the arguments, store the answer). A numbered call skips the load
+  of r1 and takes the branch around it, one instruction and 3 bus cycles fewer. The SYSCALL
+  instruction's own fetch comes on top of the round trip: 1 cycle for the 16-bit form the assembler
+  emits, 2 for `SYSCALL.W`, so the user's side saves the 4 clocks of a halfword on every call.
 - **A supervisor-mode TLB miss costs 3.8 times a user one** (522 against 138 clocks) because the
   hardware sends it to the general vector, where the walk (10 instructions) pays the full save and
   restore. copyin pays it once per user page the TLB does not hold.

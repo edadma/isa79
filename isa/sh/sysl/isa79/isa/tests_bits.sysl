@@ -84,7 +84,12 @@ j_format()
 
 @test
 sys_fields()
-    long(Syscall, 0x0000_006F)
+    long(Syscall(0), 0x0000_006F)
+    // SYSCALL #n: n in rt:rs:rd, bits 18:7. #1 is rd 1; #0x123 is rt 1, rs 2, rd 3; #0x200 is rt 2.
+    long(Syscall(1), 0x0000_00EF)
+    long(Syscall(0x123), 0x0000_91EF)
+    long(Syscall(0x200), 0x0001_006F)
+    long(Syscall(4095), 0x0007_FFEF)
     long(Break, 0x0008_006F)
     long(Wait, 0x0018_006F)
     // MFSR r1, CAUSE: func 4, rt = sr 2.
@@ -137,3 +142,10 @@ quadrant_2()
     short(LbuOff(R1, R2, 5), 0x90CA)
     // SB r1, [r2]: op5 20.
     short(SbOff(R1, R2, 0), 0x10D2)
+    // SYSCALL #n: n = {op5[2:0], x, s, d} over op5 24. #0 is op5 24 alone; #1 is d 1; #0x123 is
+    // x 1, s 2, d 3, the same bits 15:7 as its 32-bit expansion; #0x200 is op5 25; #4095 is all ones.
+    short(SyscallShort(0), 0x0062)
+    short(SyscallShort(1), 0x00E2)
+    short(SyscallShort(0x123), 0x91E2)
+    short(SyscallShort(0x200), 0x0066)
+    short(SyscallShort(4095), 0xFFFE)

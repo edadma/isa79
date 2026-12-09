@@ -109,14 +109,14 @@ end errno_of
 guest(at: u32, n: u32) -> bool = at >= HOSTED_LOW && u64(at) + u64(n) <= u64(MEMORY_SIZE)
 
 impl Machine
-    // A hosted system call: the SYSCALL at `at`. An unknown call leaves PC on the SYSCALL and
-    // changes nothing.
-    service(*self, at: u32) -> Event
+    // A hosted system call: the SYSCALL at `at`, `len` bytes long. An unknown call leaves PC on the
+    // SYSCALL and changes nothing.
+    service(*self, at: u32, len: u32) -> Event
         val n = self.get(1)
 
         if n > CALL_CLOCK then return UnknownCall(n, at)
 
-        self.jump(at +% 4)
+        self.jump(at +% len)
 
         if n == CALL_EXIT then return Exited(self.get(2))
         if n == CALL_ABORT then return Aborted(at)
