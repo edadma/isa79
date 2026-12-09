@@ -1,0 +1,374 @@
+module sh.sysl.isa79.emu
+@tests
+
+// The counters (`docs/timing.md`): bus cycles hand-counted for straight-line code, loop mode on a
+// loop that fits the queue and one that does not, the multiply/divide clocks and the paired
+// results, and the hand-compiled loops of `docs/spec.md` (rounds 1–3) measured per iteration
+// against the spec's own counts.
+
+import isa.sh.sysl.isa79.isa.{Inst, Form, Reg, Cond, LoadWidth, StoreWidth, ImmOp, AluOp, PairOp, Auto, SysReg}
+
+// Runs to the BREAK that ends every program here; answers the counters, the BREAK's own fetch
+// (two halfwords, one execute) taken off.
+private measure(m: *Machine) -> Stats
+    assert_eq(until_event(m), Excepted(EXC_BREAKPOINT))
+
+    var s = m.stats
+
+    s.fetched -= 2
+    s.long -= 1
+    s.clocks -= 8 + 2
+    s.exceptions -= 1
+    s
+
+@test
+straight_line_code_costs_its_halfwords_and_data_cycles()
+    var t = blank()
+    var c = code()
+
+    // 1 hw; 2 hw; 1 hw + a word (2); 2 hw + a byte (1); 1 hw + a halfword-free 16-bit store of a
+    // word (2); 2 hw + a halfword (1).
+    c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, 5))
+    c.op(AluImm(ImmOp.Addi, Reg.R2, Reg.R0, 1000))
+    c.op(Load(LoadWidth.Lw, Reg.R3, Reg.R15, 4))
+    c.op(Store(StoreWidth.Sb, Reg.R1, Reg.R15, 200))
+    c.op(Store(StoreWidth.Sw, Reg.R1, Reg.R15, 8))
+    c.op(Load(LoadWidth.Lh, Reg.R4, Reg.R15, 2))
+    c.long(Inst.Break)
+    bare(&t, c)
+    t.m.r[15] = VDATA
+
+    val s = measure(&t.m)
+
+    assert_eq(s.fetched, 9)
+    assert_eq(s.data, 6)
+    assert_eq(s.bus(), 15)
+    assert_eq(s.short, 3)
+    assert_eq(s.long, 3)
+    assert_eq(s.replayed, 0)
+    // Each instruction: max(4 × halfwords, 2) + 4 × data cycles.
+    assert_eq(s.clocks, 4 + 8 + (4 + 8) + (8 + 4) + (4 + 8) + (8 + 4))
+
+// A counted loop of `body` no-ops closed by a 16-bit DBNZ, run `n` times.
+private nop_loop(t: *Bench, body: int, n: u32)
+    var c = code()
+
+    c.long(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, i17(n)))
+    val top = c.pos()
+
+    for _ in 0..<body do c.form(RegReg(PairOp.Mv, Reg.R0, Reg.R0))
+
+    c.form(DbnzBack(Reg.R1, u6(c.pos() - top - 1)))
+    c.long(Inst.Break)
+    bare(t, c)
+
+@test
+a_loop_of_twelve_halfwords_replays_from_the_queue()
+    var t = blank()
+
+    nop_loop(&t, 11, 10)
+
+    val s = measure(&t.m)
+
+    // The first pass and the ADDI fetch; nine passes replay all twelve halfwords.
+    assert_eq(s.fetched, 2 + 12)
+    assert_eq(s.replayed, 9 * 12)
+    assert_eq(s.restarts, 9)
+    // ADDI 8; first pass 12 × 4; each later pass twelve executes of 2 clocks.
+    assert_eq(s.clocks, 8 + 48 + 9 * 24)
+
+@test
+a_loop_of_thirteen_halfwords_fetches_every_pass()
+    var t = blank()
+
+    nop_loop(&t, 12, 10)
+
+    val s = measure(&t.m)
+
+    assert_eq(s.fetched, 2 + 10 * 13)
+    assert_eq(s.replayed, 0)
+    assert_eq(s.restarts, 0)
+    assert_eq(s.clocks, 8 + 10 * 13 * 4)
+
+@test
+no_loop_mode_fetches_every_pass()
+    var t = blank()
+
+    nop_loop(&t, 11, 10)
+    t.m.loop_mode = false
+
+    val s = measure(&t.m)
+
+    assert_eq(s.fetched, 2 + 10 * 12)
+    assert_eq(s.replayed, 0)
+
+@test
+a_forward_branch_or_a_jump_never_replays()
+    var t = blank()
+    var c = code()
+
+    // A backward J is a jump: it discards the queue even though its target is held.
+    c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R0, 3))
+    val top = c.pos()
+    c.op(AluImm(ImmOp.Addi, Reg.R1, Reg.R1, -1))
+    c.form(BccShort(Cond.Beq, 2))
+    c.form(JShort(i12(c.to(top))))
+    c.long(Inst.Break)
+    bare(&t, c)
+
+    val s = measure(&t.m)
+
+    // LI; two passes of three halfwords; the last pass leaves by the BEQ before the J.
+    assert_eq(s.replayed, 0)
+    assert_eq(s.fetched, 1 + 3 + 3 + 2)
+
+@test
+multiply_and_divide_take_their_clocks_and_pairs_take_two()
+    var t = blank()
+    var c = code()
+
+    c.form(Li(Reg.R1, 7))
+    c.form(Li(Reg.R2, 3))
+    // DIVU then REMU of the same operands: paired. MUL then MULH: paired.
+    c.long(Op(AluOp.Divu, Reg.R3, Reg.R1, Reg.R2))
+    c.long(Op(AluOp.Remu, Reg.R4, Reg.R1, Reg.R2))
+    c.long(Op(AluOp.Mul, Reg.R5, Reg.R1, Reg.R2))
+    c.long(Op(AluOp.Mulh, Reg.R6, Reg.R1, Reg.R2))
+    c.long(Inst.Break)
+    bare(&t, c)
+
+    val s = measure(&t.m)
+
+    assert_eq(t.m.r[3], 2)
+    assert_eq(t.m.r[4], 1)
+    assert_eq(t.m.r[5], 21)
+    assert_eq(t.m.r[6], 0)
+    assert_eq(s.clocks, 4 + 4 + DIV_CLOCKS + 8 + MUL_CLOCKS + 8)
+
+@test
+a_divide_that_breaks_the_pair_runs_in_full()
+    var t = blank()
+    var c = code()
+
+    c.form(Li(Reg.R1, 7))
+    c.form(Li(Reg.R2, 3))
+    // Signedness differs; then the operands are swapped; then the DIV wrote its own source;
+    // then an instruction comes between.
+    c.long(Op(AluOp.Div, Reg.R3, Reg.R1, Reg.R2))
+    c.long(Op(AluOp.Remu, Reg.R4, Reg.R1, Reg.R2))
+    c.long(Op(AluOp.Divu, Reg.R3, Reg.R1, Reg.R2))
+    c.long(Op(AluOp.Remu, Reg.R4, Reg.R2, Reg.R1))
+    c.long(Op(AluOp.Divu, Reg.R1, Reg.R1, Reg.R2))
+    c.long(Op(AluOp.Remu, Reg.R4, Reg.R1, Reg.R2))
+    c.long(Op(AluOp.Mul, Reg.R5, Reg.R1, Reg.R2))
+    c.form(RegReg(PairOp.Mv, Reg.R0, Reg.R0))
+    c.long(Op(AluOp.Mulhu, Reg.R6, Reg.R1, Reg.R2))
+    c.long(Inst.Break)
+    bare(&t, c)
+
+    val s = measure(&t.m)
+
+    assert_eq(s.clocks, 4 + 4 + 6 * DIV_CLOCKS + 2 * MUL_CLOCKS + 4)
+
+@test
+an_exception_entry_costs_one_execute()
+    var t = blank()
+    var c = code()
+
+    c.long(Inst.Syscall)
+    bare(&t, c)
+    assert_eq(t.m.step(), Excepted(EXC_SYSCALL))
+    assert_eq(t.m.stats.clocks, 8 + 2)
+    assert_eq(t.m.stats.fetched, 2)
+
+// ---- the spec's loops (`docs/spec.md` § Measurements, § Round 2 listings, § Round 3) ----
+
+// What one iteration of a loop costs in steady state: the counters of a run with `more` more
+// iterations, less those of the shorter run, over `more`.
+struct PerIteration derives Eq, Display
+    // Bus cycles, without loop mode and with it.
+    bus: u64
+    bus_loop: u64
+    // Clocks with loop mode, in quarter bus cycles (so 1.5 bus-cycle times is 6).
+    clocks_loop: u64
+    // Halfwords in the loop.
+    halfwords: u64
+
+// Runs `build(n)` with `n` = `lo` and `hi`, loop mode on and off; `prepare` sets up the data.
+private per_iteration(build: (u32) -> Code, prepare: (*Machine, u32) -> unit, lo: u32, hi: u32, halfwords: u64) -> PerIteration
+    var t = blank()
+    var runs: [4]Stats = [Stats(); 4]
+
+    for k in 0..<4
+        val n = if k % 2 == 0 then lo else hi
+
+        bare(&t, build(n))
+        t.m.loop_mode = k >= 2
+        prepare(&t.m, n)
+        runs[k] = measure(&t.m)
+
+    val more = u64(hi - lo)
+
+    PerIteration((runs[1].bus() - runs[0].bus()) / more, (runs[3].bus() - runs[2].bus()) / more,
+        (runs[3].clocks - runs[2].clocks) / more, halfwords)
+end per_iteration
+
+// strlen: `L: LBU r3,[r1]+ ; BNE L` over a string of `n` characters.
+private strlen_code(n: u32) -> Code
+    var c = code()
+    val top = c.pos()
+
+    c.op(LoadAuto(LoadWidth.Lbu, Auto.PostInc, Reg.R3, Reg.R1))
+    c.form(BccShort(Cond.Bne, i8(c.to(top))))
+    c.long(Inst.Break)
+    c
+
+private strlen_data(m: *Machine, n: u32)
+    for i in 0..<n do m.write8(DATA + i, 0x41)
+
+    m.write8(DATA + n, 0)
+    m.r[1] = VDATA
+
+@test
+strlen_per_char_matches_the_spec()
+    val p = per_iteration(strlen_code, strlen_data, 10, 30, 2)
+
+    // spec.md: 3 bus cycles without loop mode, 1.5 with it (round 3), against the 68000's 3.
+    assert_eq(p, PerIteration(3, 1, 6, 2))
+
+// Word copy: `L: LW r4,[r2]+ ; SW r4,[r1]+ ; DBNZ r3,L`.
+private copy_code(n: u32) -> Code
+    var c = code()
+    val top = c.pos()
+
+    c.op(LoadAuto(LoadWidth.Lw, Auto.PostInc, Reg.R4, Reg.R2))
+    c.op(StoreAuto(StoreWidth.Sw, Auto.PostInc, Reg.R4, Reg.R1))
+    c.form(DbnzBack(Reg.R3, u6(c.pos() - top - 1)))
+    c.long(Inst.Break)
+    c
+
+private copy_data(m: *Machine, n: u32)
+    m.r[1] = VDATA + 0x1000
+    m.r[2] = VDATA
+    m.r[3] = n
+
+@test
+word_copy_per_word_matches_the_spec()
+    val p = per_iteration(copy_code, copy_data, 10, 30, 3)
+
+    // spec.md: 7 without loop mode, 4.5 with it; the 68000 7.
+    assert_eq(p, PerIteration(7, 4, 18, 3))
+
+// Sum an int array: `L: LW r4,[r2]+ ; ADD r1,r4 ; DBNZ r3,L`.
+private sum_code(n: u32) -> Code
+    var c = code()
+    val top = c.pos()
+
+    c.op(LoadAuto(LoadWidth.Lw, Auto.PostInc, Reg.R4, Reg.R2))
+    c.op(Op(AluOp.Add, Reg.R1, Reg.R1, Reg.R4))
+    c.form(DbnzBack(Reg.R3, u6(c.pos() - top - 1)))
+    c.long(Inst.Break)
+    c
+
+private sum_data(m: *Machine, n: u32)
+    for i in 0..<n do m.write32(DATA + 4 * i, i)
+
+    m.r[2] = VDATA
+    m.r[3] = n
+
+@test
+array_sum_per_element_matches_the_spec()
+    val p = per_iteration(sum_code, sum_data, 10, 30, 3)
+
+    // spec.md: 5 without loop mode, 3 with it; the 68000 5.
+    assert_eq(p, PerIteration(5, 2, 12, 3))
+
+// Linked-list search: `L: LW r3,[r1+4] ; CMP r3,r2 ; BEQ out ; LW r1,[r1] ; BNE L`, a list of `n`
+// nodes none of which holds the key.
+private list_code(n: u32) -> Code
+    var c = code()
+    val top = c.pos()
+
+    c.op(Load(LoadWidth.Lw, Reg.R3, Reg.R1, 4))
+    c.op(Op(AluOp.Sub, Reg.R0, Reg.R3, Reg.R2))
+    c.form(BccShort(Cond.Beq, 4))
+    c.op(Load(LoadWidth.Lw, Reg.R1, Reg.R1, 0))
+    c.form(BccShort(Cond.Bne, i8(c.to(top))))
+    c.long(Inst.Break)
+    c
+
+private list_data(m: *Machine, n: u32)
+    for i in 0..<n
+        val next = if i + 1 < n then VDATA + 8 * (i + 1) else 0
+
+        m.write32(DATA + 8 * i, next)
+        m.write32(DATA + 8 * i + 4, 100 + i)
+
+    m.r[1] = VDATA
+    m.r[2] = 7
+
+@test
+list_search_per_node_matches_the_spec()
+    val p = per_iteration(list_code, list_data, 10, 30, 5)
+
+    // spec.md: 9 without loop mode, 5.5 with it; the 68000 10.
+    assert_eq(p, PerIteration(9, 4, 22, 5))
+
+// strcmp: `L: LBU r4,[r2]+ ; LBU r3,[r1]+ ; BEQ end ; CMP r3,r4 ; BEQ L` on two equal strings.
+private strcmp_code(n: u32) -> Code
+    var c = code()
+    val top = c.pos()
+
+    c.op(LoadAuto(LoadWidth.Lbu, Auto.PostInc, Reg.R4, Reg.R2))
+    c.op(LoadAuto(LoadWidth.Lbu, Auto.PostInc, Reg.R3, Reg.R1))
+    c.form(BccShort(Cond.Beq, 3))
+    c.op(Op(AluOp.Sub, Reg.R0, Reg.R3, Reg.R4))
+    c.form(BccShort(Cond.Beq, i8(c.to(top))))
+    c.long(Inst.Break)
+    c
+
+private strcmp_data(m: *Machine, n: u32)
+    for i in 0..<n
+        m.write8(DATA + i, 0x61 + i % 26)
+        m.write8(DATA + 0x800 + i, 0x61 + i % 26)
+
+    m.write8(DATA + n, 0)
+    m.write8(DATA + 0x800 + n, 0)
+    m.r[1] = VDATA
+    m.r[2] = VDATA + 0x800
+
+@test
+strcmp_per_char_matches_the_spec()
+    val p = per_iteration(strcmp_code, strcmp_data, 10, 30, 5)
+
+    // spec.md round 2: 5 hw + 2 = 7; round 3: 3.5 with loop mode; the 68000 6.
+    assert_eq(p, PerIteration(7, 2, 14, 5))
+
+// Kernel wakeup scan: `L: LW r4,[r2+36] ; CMP r4,r1 ; BEQ found ; ADDI r2,64 ; CMP r2,r3 ; BLO L`,
+// over `n` procs of 64 bytes none of which waits on the channel.
+private wakeup_code(n: u32) -> Code
+    var c = code()
+    val top = c.pos()
+
+    c.op(Load(LoadWidth.Lw, Reg.R4, Reg.R2, 36))
+    c.op(Op(AluOp.Sub, Reg.R0, Reg.R4, Reg.R1))
+    c.form(BccShort(Cond.Beq, 6))
+    c.op(AluImm(ImmOp.Addi, Reg.R2, Reg.R2, 64))
+    c.op(Op(AluOp.Sub, Reg.R0, Reg.R2, Reg.R3))
+    c.form(BccShort(Cond.Blo, i8(c.to(top))))
+    c.long(Inst.Break)
+    c
+
+private wakeup_data(m: *Machine, n: u32)
+    m.r[1] = 0xC0DE
+    m.r[2] = VDATA
+    m.r[3] = VDATA + 64 * n
+
+@test
+wakeup_scan_per_proc_is_one_halfword_under_the_spec()
+    val p = per_iteration(wakeup_code, wakeup_data, 10, 30, 7)
+
+    // spec.md round 2 counts 8 hw + 2 = 10 with `LW r4,[r2+36]` as 32 bits; quadrant 0's 5-bit
+    // word offset (0–124) makes it 16 bits, so the loop is 7 halfwords and 9 bus cycles. With
+    // loop mode the fetches vanish and round 3's 4.5 stands.
+    assert_eq(p, PerIteration(9, 2, 18, 7))

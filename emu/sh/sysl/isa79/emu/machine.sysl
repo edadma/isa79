@@ -394,8 +394,10 @@ impl Machine
     end translate
 
     // Hosted: the identity mapping of `va`'s page, written into the slot RANDOM names as TLBWR
-    // would, valid and writable in the current address space. Page 0 and pages above physical
-    // memory are never mapped.
+    // would, valid and writable in the current address space; RANDOM then counts on by one, as
+    // the refill handler's own instructions would have moved it, so an instruction's fetch and
+    // its data access never refill the same slot. Page 0 and pages above physical memory are
+    // never mapped.
     refill(*self, va: u32) -> bool
         if va < HOSTED_LOW || va >= MEMORY_SIZE then return false
 
@@ -404,6 +406,7 @@ impl Machine
 
         self.tlb_hi[slot] = page | self.entryhi & ASID
         self.tlb_lo[slot] = page | LO_V | LO_W
+        self.random = if self.random == 0 then 31 else self.random - 1
         self.stats.refills += 1
         true
 
