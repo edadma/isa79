@@ -444,7 +444,7 @@ The chip uses the 68000's bus shape — 16-bit data, 24-bit physical address, 4-
 | Bus request, bus grant, bus grant acknowledge | 3 |
 | Locked sequence LOCK, word transfer WORD | 2 |
 | Power and ground | 4 |
-| Reserved, not connected | 2 |
+| Reserved for a coprocessor interface, not connected | 2 |
 | **Total** | **64 of 64** |
 
 ### Pin assignments
@@ -474,8 +474,8 @@ An active-low signal is asserted at the low level; R/W is high for a read. Every
 | 17 | HALT | in | low | Stop at the end of the current bus cycle; with RESET, reset |
 | 18 | RESET | in | low | With HALT, reset the chip |
 | 19 | LOCK | out, three-state | low | A SWAP or CAS sequence is in progress |
-| 20 | NC | — | — | Reserved, not connected |
-| 21 | NC | — | — | Reserved, not connected |
+| 20 | NC | — | — | Reserved for a coprocessor interface; not connected |
+| 21 | NC | — | — | Reserved for a coprocessor interface; not connected |
 | 22 | BERR | in | low | Bus error: end the cycle and raise exception 6 |
 | 23 | IPL2 | in | low | Interrupt level, bit 2 |
 | 24 | IPL1 | in | low | Interrupt level, bit 1 |
@@ -532,13 +532,13 @@ An active-low signal is asserted at the low level; R/W is high for a read. Every
 
 **Interrupt request: IPL2–IPL0.** An encoded level, 0 none and 7 the highest, inverted on the pins as on the 68000. The chip samples the pins each clock and accepts a level once two samples in a row agree. A level above STATUS's mask with IE set is taken between instructions; a change to level 7 from any lower level is taken whatever the mask and IE ([isa.md](isa.md) § Priority). There is **no interrupt-acknowledge cycle**: the level goes into CAUSE and every interrupt enters at one vector, so the 68000's acknowledge cycle, function code 7 and autovector pin have no work to do. A device drops its request when its handler writes the device's status register, as every Bitty ST device does. A board with several devices on one level encodes them with a priority encoder, as 68000 boards did. *Precedent: 68000 IPL pins; PDP-11 BR4–BR7 levels; the polled IRQ of the Motorola 6800 (1974) and MOS 6502 (1975).*
 
-**Bus arbitration: BR, BG, BGACK.** Another master (a disk controller's DMA, a second processor) asserts BR; the chip answers with BG; the master waits for AS to negate, asserts BGACK and drives the bus; the chip floats every three-state pin until BGACK negates. The three-wire form lets a chain of requesters share one grant without a race. The Bitty ST's video needs none of it, since it takes the idle half of each bus cycle ([machine.md](machine.md) § Bus sharing); a floppy or hard-disk controller that moves blocks by DMA does. *Precedent: 68000 BR/BG/BGACK; Unibus NPR/NPG (1970).*
+**Bus arbitration: BR, BG, BGACK.** Another master (a disk controller's DMA, a second processor) asserts BR; the chip answers with BG, once any locked sequence has ended; the master waits for AS to negate, asserts BGACK and drives the bus; the chip floats every three-state pin until BGACK negates. The three-wire form lets a chain of requesters share one grant without a race. The Bitty ST's video needs none of it, since it takes the idle half of each bus cycle ([machine.md](machine.md) § Bus sharing); a floppy or hard-disk controller that moves blocks by DMA does. *Precedent: 68000 BR/BG/BGACK; Unibus NPR/NPG (1970).*
 
 **System control: RESET, HALT, BERR.** All three are inputs. RESET and HALT asserted together reset the chip ([isa.md](isa.md) § Reset); the board holds them for the power-up time the data sheet names. HALT alone stops the chip at the end of the current bus cycle, or of a locked sequence, with the bus idle and still driven; a front panel uses it to step bus cycles. BERR in place of DTACK ends the cycle and raises *bus error* (exception 6). The 68000 also drove RESET and HALT as outputs, for its RESET instruction and its double-fault halt; the 48K has neither, so the pins are inputs only, and the 68000's BERR-with-HALT retry is dropped because a precise bus-error exception already lets the kernel retry. *Precedent: 68000.*
 
 **Status: SUP and PRG.** SUP is the current S bit and PRG marks an instruction fetch; both are valid with the address. External logic can keep user programs out of a region (SUP), and the device page refuses an instruction fetch (PRG), as [machine.md](machine.md) § How the device page answers requires. They carry the 68000's FC2 and FC1 meanings; FC0 is redundant with PRG and is dropped, and there is no acknowledge cycle to encode. Addresses on the pins are already physical, so nothing outside the chip needs to know about translation. *Precedent: 68000 FC2–FC0; Zilog Z8000 N/S (1979).*
 
-**LOCK, a 48K addition.** LOCK is asserted from the first transfer of a SWAP or CAS to the last. Holding AS is enough to keep another master off the bus, as the 68000's TAS showed, but a device sees that AS was held only after its first transfer has already happened. LOCK is valid with the first address, so a decoder can refuse the whole sequence with BERR before any transfer, as the device page must ([machine.md](machine.md) § How the device page answers: SWAP and CAS are bus errors), and a dual-ported memory can lock out its other port. *Precedent: Intel 8086 LOCK (1978).*
+**LOCK, a 48K addition.** LOCK is asserted from the address of the first transfer of a SWAP or CAS to the end of the last; each transfer inside is an ordinary bus cycle. The 68000's TAS kept AS asserted instead, which works for one byte at one address, but a 48K word is two halfwords at two addresses, and an AS held across a changing address would ask every memory board to latch A1 differently. With LOCK, memory boards need nothing special. The chip does not grant the bus while LOCK is asserted, so no other master can enter the sequence. LOCK is valid with the first address, so a decoder can refuse the whole sequence with BERR before any transfer, as the device page must ([machine.md](machine.md) § How the device page answers: SWAP and CAS are bus errors), and a dual-ported memory can lock out its other port. *Precedent: Intel 8086 LOCK (1978); the 68000's TAS for a locked read-modify-write.*
 
 **WORD, a 48K addition.** WORD is asserted on both halfword cycles of a data word access (LW, SW, each MOVEM word, SWAP, CAS); instruction fetches and halfword and byte accesses leave it negated. A decoder needs it because [machine.md](machine.md) says a word access to the device page whose second halfword is unassigned is a bus error with neither half done: on the first cycle, WORD and the address together name the pair, so the decoder can refuse before writing anything. *Precedent: Zilog Z8000 B/W status output (1979); 68000 UDS/LDS as a size signal.*
 
@@ -546,7 +546,7 @@ An active-low signal is asserted at the low level; R/W is high for a read. Every
 
 **Power: VCC and GND, two of each**, placed as on the 68000.
 
-**Reserved: pins 20 and 21.** Not connected, kept free for a later need — a coprocessor select, or a third power and ground pair if the outputs switching together prove noisy.
+**Reserved: pins 20 and 21, for a coprocessor interface.** A later coprocessor chip is expected to answer the major-28 COP instructions that now trap ([isa.md](isa.md) § Coprocessor), as the 68000's line-F trap left room for one; these two pins are kept for its handshake with the CPU. On this part they are not connected, and a board leaves them open.
 
 #### Bus cycles
 
@@ -558,7 +558,7 @@ Every transfer is one halfword (or one byte) and takes 4 clocks, 500 ns at 8 MHz
 
 The board designer chooses the memory timing, when DTACK is asserted, and how the idle part of each cycle is used. The Bitty ST asserts DTACK in time for every RAM and device access, so it has no wait states, and its memory controller fits the video's reads into the half of each cycle the CPU leaves idle ([machine.md](machine.md) § Bus sharing).
 
-**A locked sequence** (SWAP, CAS) is up to four halfword transfers on an aligned word: read the low half, read the high half, write the low half, write the high half. LOCK and AS are asserted with the first and stay asserted until the last transfer ends; between transfers only A1, R/W and the strobes change, and each transfer is its own strobe and DTACK handshake. A23–A2 stay fixed, so a memory board must take A1 at each strobe, not at AS. A CAS that fails ends after the two reads. Because AS never negates, no other master can take the bus inside the sequence, and HALT waits for its end. A BERR ends the sequence at once.
+**A locked sequence** (SWAP, CAS) is up to four halfword transfers on an aligned word: read the low half, read the high half, write the low half, write the high half. Each is an ordinary read or write cycle with its own AS, strobes and DTACK, and WORD is asserted on all of them. LOCK is asserted with the first cycle's address and negated when the last cycle ends. A CAS that fails ends after the two reads. While LOCK is asserted the chip does not assert BG, so no other master can take the bus inside the sequence, and HALT waits for its end. A BERR ends the sequence at once.
 
 ### Pipeline
 

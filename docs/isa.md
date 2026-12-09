@@ -315,7 +315,8 @@ All others are illegal.
   the interrupt is taken with EPC naming the instruction after WAIT; if not, execution continues
   after WAIT.
 - **SWAP and CAS** use a word at an aligned address, held in one locked read-modify-write bus
-  sequence (AS stays asserted, as in the 68000's TAS). CAS writes only when it succeeds, and sets Z
+  sequence (the LOCK pin stays asserted across it, as the 8086's LOCK does; the 68000's TAS held
+  AS instead). CAS writes only when it succeeds, and sets Z
   to 1 when it stored, 0 when not; N, C and V are unchanged. Base r0 means pc. In CAS, rd = r0 is
   illegal (the comparison value would be lost). Both are translated as writes before the read
   starts, so a page with W = 0 raises *TLB modified* (and any fault sets CAUSE's W) even for a CAS
