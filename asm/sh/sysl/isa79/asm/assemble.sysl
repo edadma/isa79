@@ -528,7 +528,10 @@ private finish(st: *State, contents: Buf[Buf[u8]], label_order: Buf[string], glo
                         index.put(name, symbol)
                         o.symbols.push(Symbol(name, UNDEFINED, true, 0))
 
-        if addend < -0x8000_0000 || addend > 0x7FFF_FFFF then
+        // Addresses wrap at 32 bits (`obj.relocate`), so an addend of 2³¹ up to 2³² − 1 is the same
+        // arithmetic as that addend less 2³², which is what the i32 field stores: `x + 0x8000_0000`
+        // is `x` moved into the other half of the address space. The range is `.word`'s.
+        if addend < -0x8000_0000 || addend > 0xFFFF_FFFF then
             st.report.add(error(f.span, s"the addend ${addend} does not fit the 32 bits a relocation holds"))
 
         o.relocs.push(Reloc(u16.wrap(f.section), f.fix.kind, u32.wrap(f.offset), symbol, i32.wrap(addend)))

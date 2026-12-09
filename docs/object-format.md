@@ -54,6 +54,8 @@ Section kinds: 0 `text`, 1 `rodata`, 2 `data`, 3 `bss`.
 - An exported `.equ` of a constant is an absolute global; one of a place (`entry .equ start + 2`) is
   a global defined at that place. A constant that is not exported is not in the table.
 - A field a relocation patches holds zeros in the file; the addend lives only in the relocation.
+  Addresses wrap at 32 bits, so the assembler takes an addend from −2³¹ to 2³² − 1, `.word`'s range,
+  and stores one of 2³¹ or more as that value less 2³² (`x + 0x8000_0000` is `x − 0x8000_0000`).
 - A reader refuses: a wrong magic or version, a count not matched by bytes, a kind or type it does
   not know, an alignment above 2¹², an index that points at nothing, a local undefined symbol, a
   relocation in a `bss` section or whose word is not inside its section, a name that is not a

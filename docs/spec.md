@@ -346,7 +346,7 @@ Every exception is precise: the instructions before it have completed, the fault
 
 ### Entry and return
 
-1. Hardware copies PC to EPC, pushes the mode, interrupt-enable and flag bits one step down a two-level stack in STATUS, enters supervisor mode with interrupts off, writes CAUSE (and BADVADDR for address faults), and jumps to the vector.
+1. Hardware copies PC to EPC, pushes the mode, interrupt-enable and flag bits one step down a three-level stack in STATUS, enters supervisor mode with interrupts off, writes CAUSE (and BADVADDR for address faults), and jumps to the vector.
 2. The handler's first instruction is `XSR r15, SCRATCH`: it swaps the user stack pointer with the kernel stack pointer held in SCRATCH, so the handler gets a stack without needing a spare register.
 3. ERET restores mode, interrupt enable and flags from the stack in STATUS and jumps to EPC.
 
@@ -412,7 +412,7 @@ Reference bits are not kept in hardware. The OS simulates them by invalidating e
 
 ### Refill
 
-A user TLB miss goes to its own vector. The handler reads BADVADDR, walks a two-level table (1,024-entry root, 1,024-entry leaves, both in the untranslated window), writes the entry with TLBWR and returns: about 14 instructions, roughly 15–20 µs at 8 MHz. TLBWR picks the slot from the RANDOM counter, so hardware needs no replacement logic.
+A user TLB miss goes to its own vector. The handler reads the faulting page from ENTRYHI (hardware writes it there, beside the ASID), walks a two-level table (1,024-entry root, 1,024-entry leaves, both in the untranslated window), writes the entry with TLBWR and returns: 14 instructions, 34 bus cycles and about 17 µs at 8 MHz, as measured in the emulator ([timing.md](timing.md) § Kernel paths, measured). TLBWR picks the slot from the RANDOM counter, so hardware needs no replacement logic.
 
 ### Cost and alternatives
 

@@ -1,0 +1,81 @@
+module sh.sysl.isa79.kcheck
+@tests
+
+import sysl.buf.{Buf, buf}
+import isa.sh.sysl.isa79.isa.{Inst, decode}
+
+// What each kernel path costs, measured on the emulator's counters and held here so that a change
+// that slows one turns a test red. Each cost runs from the first instruction at the vector through
+// the ERET, and includes the 2 clocks of exception entry (`docs/timing.md` § Kernel paths, where
+// the same figures are in microseconds at 8 MHz). If a change makes a path faster, update the
+// figure here and in the docs together.
+
+// Every episode in `es` cost `want`.
+private all_cost(es: Buf[Episode], want: Cost)
+    assert(es.len() > 0)
+
+    for i in 0..<es.len() do assert_eq(es[i].cost, want)
+
+// The user TLB refill: 14 instructions, 26 halfwords fetched and 8 data cycles, 138 clocks —
+// 17.25 µs at 8 MHz. The same for every miss, data or fetch.
+@test
+the_user_refill_path()
+    all_cost(run_program("pages").of(Path.Refill), Cost(14, 34, 138))
+
+// The refill handler, read back from the image: 14 instructions from 0x40 to its ERET, 52 bytes
+// (two of them 16-bit), inside the 64 bytes before the general vector.
+@test
+the_refill_handler_fits_before_the_general_vector()
+    val im = kernel_with("pages").image
+    var at: usize = 0x40
+    var n = 0
+    var done = false
+
+    while !done
+        assert(at < 0x80)
+
+        val d = decode(u16(im[at]) | u16(im[at + 1]) << 8, u16(im[at + 2]) | u16(im[at + 3]) << 8).unwrap()
+
+        n += 1
+        at += usize(d.len())
+        done = d.inst() == Inst.Eret
+
+    assert_eq(n, 14)
+    assert_eq(at, 0x40 + 52)
+
+// A system call that does nothing (ticks): in through the general vector, every register saved,
+// dispatched twice (on CAUSE, then on the call number), every register restored, out. 43
+// instructions, 154 bus cycles, 618 clocks — 77.25 µs. The SYSCALL instruction's own 2 fetch
+// cycles come on top.
+@test
+a_system_call_round_trip()
+    val calls = run_program("hello").of(Path.Syscall)
+
+    // The first is the write; the three after it are ticks.
+    var ticks: Buf[Episode] = buf()
+
+    for i in 1..<calls.len() do ticks.push(calls[i])
+
+    all_cost(ticks, Cost(43, 154, 618))
+
+// The clock interrupt from user mode: 33 instructions, 126 bus cycles, 506 clocks — 63.25 µs.
+@test
+a_clock_interrupt()
+    var t: Buf[Tick] = buf()
+
+    for i in 0..<12 do t.push(Tick(u64(100_000 + 400 * i), 5))
+
+    all_cost(run_kernel(kernel_with("spin"), t.view(), 2_000_000).of(Path.Interrupt), Cost(33, 126, 506))
+
+// copyin's TLB miss in supervisor mode, through the general vector: 33 instructions, 130 bus
+// cycles, 522 clocks — 65.25 µs, nearly four times the user refill, because the general vector
+// saves and restores every register before and after a ten-instruction walk.
+@test
+a_kernel_mode_tlb_miss()
+    all_cost(run_program("hello").of(Path.KernelMiss), Cost(33, 130, 522))
+
+// The whole write of the 13-byte "hello, world\n", the nested miss included: 149 instructions, 366
+// bus cycles, 1,492 clocks. copyin's 3-instruction loop runs from the instruction queue.
+@test
+a_write_of_13_bytes()
+    assert_eq(run_program("hello").of(Path.Syscall)[0].cost, Cost(149, 366, 1492))

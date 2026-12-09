@@ -37,4 +37,11 @@
 //   command is `bin/k48objdump.sysl`: `k48objdump file.k48o|lib.k48a…` or `k48objdump --image
 //   prog.bin --syms prog.sym [--base ADDR]`.
 
-workspace = ["isa", "obj", "asm", "emu", "ld", "ar", "objdump"]
+// - **`kcheck/`**, the test member `kcheck` (module `sh.sysl.isa79.kcheck`): the kernel's trap layer
+//   under `kern/` (reset, the user TLB refill, the general exception handler, system calls, the
+//   clock interrupt, the fault paths) assembled with `asm`, linked by `kern/kernel.map` with each
+//   user program under `kern/user/` by `ld`, and run bare on `emu` in-process: each program's exit
+//   status and console checked, and each kernel path held to its measured instructions, bus cycles
+//   and clocks (`docs/kernel.md`, `docs/timing.md` § Kernel paths).
+
+workspace = ["isa", "obj", "asm", "emu", "ld", "ar", "objdump", "kcheck"]

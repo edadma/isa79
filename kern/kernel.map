@@ -1,0 +1,30 @@
+; kernel.map -- the memory map that links the kernel and one user program into one image.
+;
+; The kernel runs in the supervisor's unmapped window (virtual 0x8000_0000 + k = physical k), as
+; `k48ld --bare` places it, with .vectors first so reset, refill and general land at 0x8000_0000,
+; 0x8000_0040 and 0x8000_0080. The user program runs at its own virtual addresses, which only the
+; page table makes mean anything; its bytes are stored at the physical addresses the `phys` clauses
+; give, and the kernel learns those from the __utext_phys and __udata_phys symbols.
+;
+;   physical 0x00_0000 - 0x0F_FFFF   kernel (vectors, code, data, page tables, pool, console)
+;   physical 0x10_0000 - 0x10_FFFF   user code        virtual 0x0040_0000, mapped read-only
+;   physical 0x11_0000 - 0x20_FFFF   user data + bss  virtual 0x0080_0000, mapped writable
+;
+; Use: k48ld -T kern/kernel.map -o kern.bin vectors.k48o boot.k48o trap.k48o syscall.k48o
+;      console.k48o user.k48o; then k48emu kern.bin --bare.
+
+region kernel 0x80000000 0x00100000 phys 0x00000000
+region utext  0x00400000 0x00010000 phys 0x00100000
+region udata  0x00800000 0x00100000 phys 0x00110000
+
+place  .vectors kernel
+place  .text    kernel
+place  .rodata  kernel
+place  .data    kernel
+place  .bss     kernel
+place  .utext   utext
+place  .udata   udata
+place  .ubss    udata
+
+symbol __utext_phys = 0x00100000
+symbol __udata_phys = 0x00110000

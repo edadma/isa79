@@ -538,7 +538,8 @@ SID       |          0 (31:16)         | 0x48 (15:8) | revision (7:0) |
 | 0x00_0040 | 0x8000_0040 | TLB miss (code 1) from user mode |
 | 0x00_0080 | 0x8000_0080 | Every other exception, including a TLB miss in supervisor mode |
 
-The refill path has 64 bytes before the general vector, enough for its ~14 instructions.
+The refill path has 64 bytes before the general vector; `kern/vectors.s`'s handler is 14
+instructions in 52 of them.
 
 ### What entry does
 

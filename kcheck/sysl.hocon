@@ -1,0 +1,28 @@
+// The kernel checked by running it: the trap layer under the repository's `kern/` (reset, the user
+// TLB refill, the general exception handler, system calls, the clock interrupt and the fault paths)
+// assembled with `asm`, linked by `kern/kernel.map` with one of the user programs under `kern/user/`
+// by `ld`, and run bare from reset on `emu`, all in-process. The tests check each program's exit
+// status, console and behaviour, and hold each kernel path to the instructions, bus cycles and
+// clocks measured for it (`docs/timing.md` § Kernel paths, `docs/kernel.md`). Module
+// `sh.sysl.isa79.kcheck`.
+
+package {
+  name    = "kcheck"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+dependencies {
+  isa { workspace = true }
+  obj { workspace = true }
+  asm { workspace = true }
+  ld  { workspace = true }
+  emu { workspace = true }
+  // `source_of` and the assembler's report.
+  parsing { git = "github.com/sysl-lang/parsing", version = "0.15.2" }
+}
+
+// **`heap`** for the objects, the image and the machine's memory.
+requires {
+  heap = true
+}

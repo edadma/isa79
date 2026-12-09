@@ -66,6 +66,32 @@ relocations_against_this_files_labels()
     // A branch to a label in its own section needs none.
     assert_eq(relocs_of("t: BEQ t\nJ t\nLA r1, t\nLW r2, [t]"), "")
 
+// Addresses wrap at 32 bits, so an addend in the top half of the 32-bit range is stored as its i32
+// equivalent — the range `.word` takes, −2³¹ to 2³² − 1 — and anything beyond is refused.
+@test
+an_addend_in_the_top_half_wraps_into_the_field()
+    assert_eq(relocs_of("LI r1, ext + 0x80000000"), "HI21 0 ext -2147483648; LO11 4 ext -2147483648")
+    assert_eq(relocs_of(".word ext + 0xFFFFFFFF, ext + 0x7FFFFFFF, ext - 0x80000000"),
+        "ABS32 0 ext -1; ABS32 4 ext 2147483647; ABS32 8 ext -2147483648")
+    assert_eq(relocs_of("LA r1, ext + 0x80000000"), "PCHI21 0 ext -2147483648; PCLO11 4 ext -2147483644")
+    assert_refused("LI r1, ext + 0xFFFFFFFF + 1","the addend 4294967296 does not fit the 32 bits a relocation holds")
+    assert_refused(".word ext - 0x80000001", "the addend -2147483649 does not fit the 32 bits a relocation holds")
+
+// The wrapped addend links to the address the source names: a symbol in the kernel's window plus
+// 0x8000_0000 is its physical twin, below.
+@test
+a_wrapped_addend_links_to_the_wrapped_address()
+    val o = read(write(assembled("LI r1, ext + 0x80000000\n.data\nw: .word ext + 0xFFFFFFF0")).view()).unwrap()
+    var imports: Map[string, u32] = map()
+
+    imports.put("ext", 0x8001_2000)
+
+    val bases: []u32 = [0x1000, 0x9000]
+    val linked = link(o, bases, imports)
+
+    assert_eq(run(linked[0].view()[0..<8], 0x1000)[1], 0x0001_2000)
+    assert_eq(word_at(linked[1], 0), 0x8001_1FF0)
+
 // Places sections at `bases` and imports at `imports`, and patches every relocation with
 // `obj.relocate`: the link arithmetic of `docs/object-format.md` § Linking.
 private link(o: Object, bases: []u32, imports: Map[string, u32]) -> Buf[Buf[u8]]

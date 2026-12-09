@@ -134,6 +134,10 @@ leaves reset state undefined, the emulator's choice is:
 - no physical address asserts the bus error pin (the `emu` library's `berr_lo`/`berr_hi` set a
   range that does, for tests).
 
+**There is no output device.** Nothing a bare program stores reaches the host's stdout or stderr,
+so a bare kernel keeps its console in its own memory, and whoever runs the machine in-process reads
+it from there (`kern/console.s`, read by `kcheck`).
+
 **A WAIT that no interrupt can end** — none pending above the mask, no NMI latched, none scheduled
 — halts the machine, and `k48emu` exits with r1's low byte. So a kernel or exception test reports
 its result by halting.

@@ -1,0 +1,221 @@
+module sh.sysl.isa79.kcheck
+
+// The kernel as the toolchain builds it, and a run of it that keeps account of every trap: the
+// sources under `kern/` assembled, linked by `kern/kernel.map` with one user program from
+// `kern/user/`, loaded at physical 0 and run bare from reset, stepping the machine one event at a
+// time so that each exception's cost — from the first instruction at its vector through its ERET —
+// is measured on the emulator's own counters (`docs/timing.md`).
+
+import sysl.buf.{Buf, buf}
+import sysl.io.{bytes_reader, bytes_writer}
+import sysl.text.{from_utf8_lossy, str_builder}
+import asm.sh.sysl.isa79.asm.assemble
+import ld.sh.sysl.isa79.ld.{Input, Linked, MemoryMap, link, link_options, parse_map}
+import emu.sh.sysl.isa79.emu.{Event, Machine, Stats, machine}
+import isa.sh.sysl.isa79.isa.Inst
+import obj.sh.sysl.isa79.obj.Object
+import sh.sysl.parsing.source_of
+
+// Every file under `kern/`, read while compiling, by its path there (`boot.s`, `user/pages.s`).
+val KERN = embed_dir("../../../../../kern")
+
+// The kernel's sources, in link order: `vectors.s` first, so its section lands at physical 0.
+val KERNEL_FILES = ["vectors.s", "boot.s", "trap.s", "syscall.s", "console.s"]
+
+// The user programs, each `kern/user/<name>.s`.
+val PROGRAMS = ["hello", "badcall", "badbuf", "pages", "spin", "protect", "readonly", "absent", "privileged"]
+
+// Where the kernel window starts: virtual 0x8000_0000 + k is physical k.
+val WINDOW: u32 = 0x8000_0000
+
+// The text of `kern/<path>`; a path with no file is a fault of the suite.
+kern_text(path: string) -> string = KERN.find(path) match
+    Some(b) -> from_utf8_lossy(b)
+    None -> panic(s"there is no file 'kern/${path}'")
+
+// The object `text` assembles to, as file `name`; an assembler error panics with the report.
+assembled(name: string, text: string) -> Object
+    val src = source_of(name, text)
+    val r = assemble(src)
+
+    if r.report.has_errors() then panic(s"kern/${name} does not assemble:\n${r.report.render(src)}")
+
+    r.object
+
+// `kern/kernel.map`, parsed.
+kernel_map() -> MemoryMap = parse_map(kern_text("kernel.map")) match
+    Ok(m) -> m
+    Err(e) -> panic(s"kern/kernel.map refused at line ${e.line}: ${e.message}")
+
+// The kernel linked with the user program `kern/user/<program>.s`; a link error panics.
+kernel_with(program: string) -> Linked
+    var inputs: Buf[Input] = buf()
+
+    for f in KERNEL_FILES do inputs.push(Input.ObjectInput(f, assembled(f, kern_text(f))))
+
+    val u = s"user/${program}.s"
+
+    inputs.push(Input.ObjectInput(u, assembled(u, kern_text(u))))
+
+    link(inputs, kernel_map(), link_options()) match
+        Ok(l) -> l
+        Err(es) ->
+            var all = str_builder()
+
+            for i in 0..<es.len() do all.push(s"\n${es[i]}")
+
+            panic(s"the kernel with ${u} does not link:${all.finish()}")
+end kernel_with
+
+// The address the link gave `name`.
+address_of(l: Linked, name: string) -> u32
+    for i in 0..<l.symbols.len()
+        if l.symbols[i].name == name then return l.symbols[i].address
+
+    panic(s"the link defines no symbol '${name}'")
+
+// Which kernel path an exception takes.
+enum Path derives Display
+    // A TLB miss in user mode: the refill vector.
+    Refill
+    // SYSCALL: the general vector, code 9.
+    Syscall
+    // An interrupt: the general vector, code 0.
+    Interrupt
+    // A TLB miss in supervisor mode (copyin on a user page): the general vector, code 1.
+    KernelMiss
+    // Anything else: the general vector, which kills the process.
+    Fault
+
+// What one path cost, from the first instruction at its vector through the ERET that ends it:
+// instructions issued, bus cycles (fetches and data), and estimated clocks including the 2 of
+// exception entry (`docs/timing.md`). A path that contains a nested one includes its cost.
+struct Cost derives Eq, Display
+    instructions: u64
+    bus: u64
+    clocks: u64
+
+// One exception taken and returned from: its path, its code, STATUS just after entry, its cost.
+struct Episode
+    path: Path
+    code: u32
+    status: u32
+    cost: Cost
+
+// An exception taken and not yet returned from, with the counters just after its entry.
+private struct Open
+    path: Path
+    code: u32
+    status: u32
+    at: Stats
+
+// How a run ended: the exit status (r1's low byte at the halt), the console's text, every episode
+// in the order it ended, the paths entered and never left (a killed process's fault), the
+// counters, and the machine's physical memory.
+struct Outcome
+    status: int
+    console: string
+    episodes: Buf[Episode]
+    unfinished: Buf[Path]
+    stats: Stats
+    mem: Buf[u8]
+
+impl Outcome
+    // The episodes of `path`, in order.
+    of(self, path: Path) -> Buf[Episode]
+        var b: Buf[Episode] = buf()
+
+        for i in 0..<self.episodes.len()
+            if self.episodes[i].path == path then b.push(self.episodes[i])
+
+        b
+
+    // The little-endian word at physical address `p`.
+    word(self, p: u32) -> u32
+        val i = usize(p)
+
+        u32(self.mem[i]) | u32(self.mem[i + 1]) << 8 | u32(self.mem[i + 2]) << 16 | u32(self.mem[i + 3]) << 24
+
+// An interrupt to raise during a run: `level` at step `at`.
+struct Tick
+    at: u64
+    level: u32
+
+// The path an exception with `code` takes, raised from user mode when `user`.
+private path_of(code: u32, user: bool) -> Path = code match
+    0 -> Path.Interrupt
+    1 -> if user then Path.Refill else Path.KernelMiss
+    9 -> Path.Syscall
+    _ -> Path.Fault
+
+// Whether the instruction the machine just completed was ERET.
+private returned(m: *Machine) -> bool = m.last match
+    Some(d) -> d.inst() == Inst.Eret
+    None -> false
+
+// The counters' difference `now - before`, with the 2 clocks of entry.
+private cost_since(before: Stats, now: Stats) -> Cost =
+    Cost(now.instructions() - before.instructions(), now.bus() - before.bus(), now.clocks - before.clocks + 2)
+
+// `l` loaded at physical 0 and run bare from reset, `ticks` raised as scheduled, until the machine
+// halts; a run that does not halt within `max_steps` steps panics.
+run_kernel(l: Linked, ticks: []const Tick, max_steps: u64) -> Outcome
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    var m = machine(&out, &err, &input)
+
+    if !m.load_image(l.image.view(), 0) then panic("the kernel image does not fit in memory")
+
+    m.reset()
+
+    for t in ticks do m.raise_at(t.at, t.level)
+
+    var open: Buf[Open] = buf()
+    var episodes: Buf[Episode] = buf()
+    var steps: u64 = 0
+    var halted = false
+    var booted = false
+
+    while !halted
+        if steps == max_steps then panic(f"the kernel did not halt in ${max_steps} steps; PC 0x${m.pc}%08X")
+
+        steps += 1
+
+        val user = !m.supervisor()
+        val e = m.step()
+
+        e match
+            Event.Halted -> halted = true
+            Event.Excepted(c) -> open.push(Open(path_of(c, user), c, m.status, m.stats))
+            Event.Interrupted -> open.push(Open(Path.Interrupt, 0, m.status, m.stats))
+            Event.Ran ->
+                // The first ERET is boot's drop into user mode; every later one ends an exception.
+                if returned(&m)
+                    if !booted
+                        booted = true
+                    else
+                        val o = open.pop() match
+                            Some(o) -> o
+                            None -> panic(f"an ERET at 0x${m.last_at}%08X with no exception to return from")
+
+                        episodes.push(Episode(o.path, o.code, o.status, cost_since(o.at, m.stats)))
+            Event.Waiting -> ()
+            _ -> panic(s"a bare run ended with ${e}")
+
+    var unfinished: Buf[Path] = buf()
+
+    for i in 0..<open.len() do unfinished.push(open[i].path)
+
+    val console = address_of(l, "console") - WINDOW
+    val n = usize(m.read32(address_of(l, "console_len") - WINDOW))
+    var mem: Buf[u8] = buf()
+
+    mem.extend(m.mem.view())
+
+    Outcome(int(m.get(1) & 0xFF), from_utf8_lossy(m.mem.view()[usize(console)..<usize(console) + n]), episodes,
+        unfinished, m.stats, mem)
+end run_kernel
+
+// The kernel with `program`, run with no interrupts.
+run_program(program: string) -> Outcome = run_kernel(kernel_with(program), [], 2_000_000)

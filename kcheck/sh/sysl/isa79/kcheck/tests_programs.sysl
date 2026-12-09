@@ -1,0 +1,155 @@
+module sh.sysl.isa79.kcheck
+@tests
+
+import sysl.buf.{Buf, buf}
+
+// Each user program under `kern/user/` run on the kernel: its exit status, its console, and the
+// traps it caused — that system calls work and preserve the caller's state, that copyin's TLB miss
+// is handled nested under the system call, that clock ticks are counted and the program resumed, and
+// that each kind of fault kills the program with its own status and says why.
+
+// The clock (level 5) every 400 steps from step 100,000, well after boot, and one stray interrupt
+// (level 3) raised during boot, which is taken the moment the program first runs with interrupts on.
+private clock() -> Buf[Tick]
+    var t: Buf[Tick] = buf()
+
+    for i in 0..<30 do t.push(Tick(u64(100_000 + 400 * i), 5))
+
+    t.push(Tick(1_200, 3))
+    t
+
+@test
+the_vectors_are_where_the_chip_looks()
+    val l = kernel_with("hello")
+
+    assert_eq(address_of(l, "reset"), 0x8000_0000)
+    assert_eq(address_of(l, "refill"), 0x8000_0040)
+    assert_eq(address_of(l, "general"), 0x8000_0080)
+    // The user's code and data are at the addresses the page table maps, stored where kernel.map says.
+    assert_eq(address_of(l, "_start"), 0x0040_0000)
+    assert_eq(address_of(l, "msg"), 0x0080_0000)
+    assert_eq(address_of(l, "__utext_phys"), 0x0010_0000)
+    assert_eq(address_of(l, "__udata_phys"), 0x0011_0000)
+
+@test
+hello_writes_through_copyin_and_exits_7()
+    val o = run_program("hello")
+
+    assert_eq(o.status, 7)
+    assert_eq(o.console, "hello, world\n")
+    // write and three ticks returned; exit did not.
+    assert_eq(o.of(Path.Syscall).len(), 4)
+    assert_eq(o.unfinished.len(), 1)
+    // copyin's read of the message, on a page the program never touched, missed in supervisor mode.
+    assert_eq(o.of(Path.KernelMiss).len(), 1)
+    assert_eq(o.of(Path.Fault).len(), 0)
+
+// The nested miss arrives with the three STATUS levels full: the miss handler's own (supervisor),
+// the system call's (supervisor), and the user program's, with its N flag from `TST r9` — which
+// nothing saved, and which comes back intact (the program checks N and would exit 1).
+@test
+the_nested_miss_rides_the_three_level_status_stack()
+    val k = run_program("hello").of(Path.KernelMiss)[0]
+
+    assert_eq(k.code, 1)
+    assert_eq(k.status & 0x7F, 0x40)
+    assert_eq(k.status >> 7 & 0x7F, 0x40)
+    assert_eq(k.status >> 14 & 0x7F, 0x28)
+    // The system call itself was taken from user mode with N set: one level fewer.
+    val s = run_program("hello").of(Path.Syscall)[0]
+
+    assert_eq(s.status >> 7 & 0x7F, 0x28)
+
+@test
+bad_system_calls_are_refused_with_the_right_errno()
+    val o = run_program("badcall")
+
+    assert_eq(o.status, 0)
+    assert_eq(o.console, "")
+    assert_eq(o.of(Path.Syscall).len(), 6)
+    // None of them touched user memory: the range check refused the bad buffers first.
+    assert_eq(o.of(Path.KernelMiss).len(), 0)
+
+@test
+a_buffer_on_a_missing_page_kills_the_caller()
+    val l = kernel_with("badbuf")
+    val o = run_kernel(l, [], 2_000_000)
+    // copyin's LBU is its third instruction, after a 16-bit TST and BEQ.
+    val lbu = address_of(l, "copyin") + 4
+
+    assert_eq(o.status, 130)
+    assert_eq(o.console, f"killed: page not present at pc 0x${lbu}%08X, address 0x10000000 in a system call\n")
+    // The kernel's refill wrote the zero entry; the retried load found it invalid.
+    assert_eq(o.of(Path.KernelMiss).len(), 1)
+    assert_eq(o.unfinished.len(), 2)
+
+@test
+touching_64_pages_refills_each_from_its_own_frame()
+    val l = kernel_with("pages")
+    val o = run_kernel(l, [], 2_000_000)
+    val phys = address_of(l, "__udata_phys") + address_of(l, "pages") - address_of(l, "__udata_start")
+
+    assert_eq(o.status, 0)
+    // At least the code page, then each of the 64 pages once; the second pass misses again on the
+    // pages the random replacement threw out.
+    assert(o.of(Path.Refill).len() > 65)
+    assert_eq(o.episodes.len(), o.of(Path.Refill).len())
+    // Each page's word went to that page's own physical frame: the walk indexed the leaf right.
+    for i in 0..<64 do assert_eq(o.word(phys + u32(i) * 4096), u32(64 - i))
+
+@test
+clock_ticks_are_counted_and_the_program_resumed()
+    val l = kernel_with("spin")
+    val o = run_kernel(l, clock().view(), 2_000_000)
+
+    assert_eq(o.status, 10)
+    assert_eq(o.word(address_of(l, "ticks") - WINDOW), 10)
+    assert_eq(o.word(address_of(l, "stray") - WINDOW), 1)
+    // Ten clock ticks and the stray one, each from user mode and each returned from.
+    val irqs = o.of(Path.Interrupt)
+
+    assert_eq(irqs.len(), 11)
+
+    for i in 0..<irqs.len() do assert_eq(irqs[i].status >> 7 & 0x40, 0)
+
+@test
+reading_kernel_space_is_a_protection_fault()
+    val o = run_program("protect")
+
+    assert_eq(o.status, 128 + 5)
+    assert_eq(o.console, "killed: access to kernel space at pc 0x00400004, address 0x80001000\n")
+
+@test
+writing_the_code_page_is_a_tlb_modified_fault()
+    val o = run_program("readonly")
+
+    assert_eq(o.status, 128 + 3)
+    assert_eq(o.console, "killed: write to a read-only page at pc 0x00400008, address 0x00400000\n")
+
+@test
+a_page_that_is_not_there_is_refilled_invalid_then_faults()
+    val o = run_program("absent")
+
+    assert_eq(o.status, 128 + 2)
+    assert_eq(o.console, "killed: page not present at pc 0x00400004, address 0x10000000\n")
+    // The code page's refill, then the absent page's, which wrote the zero entry.
+    assert_eq(o.of(Path.Refill).len(), 2)
+
+@test
+a_privileged_instruction_kills_the_program()
+    val o = run_program("privileged")
+
+    assert_eq(o.status, 128 + 8)
+    assert_eq(o.console, "killed: privileged instruction at pc 0x00400004\n")
+
+// Every file under `kern/user/` is in `PROGRAMS`, and so is run by a test above.
+@test
+every_user_program_is_listed()
+    var n = 0
+
+    for e in KERN
+        if e.path.starts_with("user/")
+            n += 1
+            assert(PROGRAMS.contains(e.path[5..<e.path.len - 2]))
+
+    assert_eq(n, PROGRAMS.len)

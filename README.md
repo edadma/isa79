@@ -33,6 +33,10 @@ counters.
 - `ar/` — the archiver, `k48ar c|t|x lib.k48a [file…]`.
 - `objdump/` — `k48objdump file.k48o|lib.k48a…`, and `k48objdump --image prog.bin --syms prog.sym`
   for a linked image.
+- `kern/` — a kernel's trap layer in assembly (boot, the user TLB refill, the general exception
+  handler, system calls, a clock interrupt, faults) with user programs that drive each path, walked
+  through in [docs/kernel.md](docs/kernel.md); `kcheck/` runs each on the emulator and holds every
+  path to its measured cost ([docs/timing.md](docs/timing.md) § Kernel paths, measured).
 
 ```
 sysl test .

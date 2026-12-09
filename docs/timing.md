@@ -98,3 +98,34 @@ iteration. Bus cycles are per iteration; "loop-mode time" is clocks ÷ 4 with lo
 
 Every measured figure matches the spec. The wakeup scan's `LW r4,[r2+36]` is 16 bits: quadrant 0's
 5-bit word offset reaches 0–124 bytes.
+
+## Kernel paths, measured
+
+The trap layer under `kern/` (walked through in [kernel.md](kernel.md)) run bare by the `kcheck`
+member, which steps the machine and charges each exception from the first instruction at its vector
+through its ERET, plus the 2 clocks of entry. Microseconds are clocks ÷ 8 at 8 MHz.
+`tests_paths.sysl` holds each figure, so a change that slows a path turns a test red.
+
+| Path | Instructions | Bus cycles (fetch + data) | Clocks | µs at 8 MHz |
+| --- | --- | --- | --- | --- |
+| User TLB refill (vector 0x40) | 14 | 34 (26 + 8) | 138 | 17.25 |
+| System call round trip, a call that does nothing (`ticks`) | 43 | 154 | 618 | 77.25 |
+| Clock interrupt, entry to exit | 33 | 126 | 506 | 63.25 |
+| TLB miss in supervisor mode (copyin), nested in a system call | 33 | 130 | 522 | 65.25 |
+| `write` of 13 bytes, its nested miss included | 149 | 366 | 1,492 | 186.5 |
+
+- **The refill is the spec's "about 14 instructions" exactly**, and the same for every miss, on a
+  fetch or a data access: 12 of its instructions are 32-bit (7 are system instructions, which have no
+  16-bit forms; 4 are loads and stores — a negative offset, an indexed load — and 1 a shift into
+  another register, which 16 bits cannot hold) and 4 of them move data — one word saved and restored, the root entry and the leaf entry. The faulting
+  instruction's own fetch is not in the figure; it is fetched again after the ERET.
+- **The general vector's fixed cost is 24 instructions and 66 data cycles**: 15 instructions to get a
+  stack, push r1–r14, the interrupted r15 and EPC, and dispatch on CAUSE; 9 to pop them and return.
+  The pushes and pops are 64 of the 66 data cycles: hardware entry costs 2 clocks and no bus traffic,
+  as the spec says, but a handler that calls ordinary code pays about 260 clocks to save and restore
+  what it might touch. An interrupt adds 9 instructions to count the tick; a null system call adds 19
+  (step EPC past the SYSCALL, check and dispatch the call number, move the arguments, store the
+  answer). The SYSCALL instruction's own 2 fetch cycles come on top of the round trip.
+- **A supervisor-mode TLB miss costs 3.8 times a user one** (522 against 138 clocks) because the
+  hardware sends it to the general vector, where the walk (10 instructions) pays the full save and
+  restore. copyin pays it once per user page the TLB does not hold.
