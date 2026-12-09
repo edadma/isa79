@@ -1,12 +1,231 @@
 // Section 3 — Data Organization and Addressing. Included by manual.texish.
 
+// ==========================================================================================
+// Section 3 — opener
+// ==========================================================================================
+
 \section{3}{Data Organization and Addressing}
 \def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{3}{Data Organization and Addressing}
 
-// To be written.
+\para{3.1}{Data Types}
+The 48K operates on three sizes of integer, shown in Table 3-1: the byte, of 8 bits, the halfword, of
+16 bits, and the word, of 32 bits. Memory is addressed by byte, and an address is 32 bits. A register
+always holds 32 bits, and every arithmetic and logical instruction operates on all 32 of them. A byte
+or a halfword exists as such only in memory: a load widens it as it enters a register, and a store
+narrows a register to it as it leaves.
+
+The sign of an integer is not recorded with it. Signed integers are two's complement; the instruction
+decides whether a value is read as signed or unsigned. The loads come in both kinds. A load of a byte
+or a halfword either replicates bit 7 or bit 15 through the upper bits of the register (LB, LH) or
+fills the upper bits with zeros (LBU, LHU). SLT, DIV, MULH, SRA and the signed branch conditions treat
+their operands as signed; SLTU, DIVU, MULHU, SRL and the unsigned branch conditions treat them as
+unsigned. ADD and SUB give the same bits either way, and set C for the unsigned view and V for the
+signed. The instructions SEXTB, SEXTH, ZEXTB and ZEXTH widen the low byte or halfword of a register in
+place, for a value that arrives in a register already narrow.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}TYPE}&{\sansbold{7.5}BITS}&{\sansbold{7.5}ADDRESS MULTIPLE OF}&{\sansbold{7.5}LOAD, SIGNED / UNSIGNED}&{\sansbold{7.5}STORE}\cr
+\noalign{\hrule height:0.6}
+Byte&8&1&\tt{LB} / \tt{LBU}&\tt{SB}\cr
+Halfword&16&2&\tt{LH} / \tt{LHU}&\tt{SH}\cr
+Word&32&4&\tt{LW}&\tt{SW}\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 3-1. Data Types}
+
+A load of a word needs no extension. A store writes the low 8, 16 or 32 bits of the register and
+changes no flags. Bit 0 is the least significant bit of every type, and a field written as bits 15:8
+of a word is the second byte of the word in memory.
+
+\para{3.2}{Byte Order and Alignment}
+The 48K is little-endian: of the bytes of a halfword or a word, the one at the lowest address holds
+the least significant bits. A word at address A occupies the bytes A through A+3. Byte A holds bits
+7:0, byte A+1 bits 15:8, byte A+2 bits 23:16 and byte A+3 bits 31:24. A halfword at address A
+occupies A and A+1, with bits 7:0 in byte A. Figure 3-1 shows eight bytes of memory and the
+halfwords and words they form. A pointer to a word is therefore also a pointer to the word's least
+significant byte.
+
+\medskip
+\set ox {62}
+\set cell {48}
+\centerline{\picture width:\hsize height:118 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \at anchor:east {54 82}{{\sansbold{7}WORD}}
+  \at anchor:east {54 58}{{\sansbold{7}HALFWORD}}
+  \at anchor:east {54 34}{{\sansbold{7}BYTE}}
+  \at anchor:east {54 12}{{\sansbold{7}ADDRESS}}
+  \for\i{\range{0}{1}}{\rect{\calc{ox + \i * 4 * cell} 72 \calc{4 * cell} 20}\at anchor:center {\calc{ox + \i * 4 * cell + 2 * cell} 82}{{\sansreg{6.5}BITS 31:0}}}
+  \for\i{\range{0}{3}}{\rect{\calc{ox + \i * 2 * cell} 48 \calc{2 * cell} 20}\at anchor:center {\calc{ox + \i * 2 * cell + cell} 58}{{\sansreg{6.5}BITS 15:0}}}
+  \for\i{\range{0}{7}}{\rect{\calc{ox + \i * cell} 24 \cell 20}\at anchor:center {\calc{ox + \i * cell + cell / 2} 17}{{\sansreg{6.5}A+\i}}}
+  \for\i{\range{0}{1}}{\at anchor:center {\calc{ox + \i * 4 * cell + cell / 2} 34}{{\sansreg{6}7:0}}\at anchor:center {\calc{ox + \i * 4 * cell + cell * 3 / 2} 34}{{\sansreg{6}15:8}}\at anchor:center {\calc{ox + \i * 4 * cell + cell * 5 / 2} 34}{{\sansreg{6}23:16}}\at anchor:center {\calc{ox + \i * 4 * cell + cell * 7 / 2} 34}{{\sansreg{6}31:24}}}
+  \at anchor:west {62 108}{{\sansreg{6.5}LOWER ADDRESSES}}
+  \at anchor:east {446 108}{{\sansreg{6.5}HIGHER ADDRESSES}}
+}}
+\caption{Figure 3-1. Data Organization in Memory}
+
+A halfword must lie at an even address and a word at an address that is a multiple of 4. A load or a
+store whose address is not aligned to its size raises the misaligned exception, code 4, with the
+address in BADVADDR; the instruction changes no register and no memory. Bytes have no alignment requirement. SWAP, CAS and MOVEM address words, and so need
+word alignment. A JALR whose target has bit 0 set raises the same exception on the JALR itself.
+Instructions are fetched by the halfword and lie at even addresses; a branch or JAL target is
+always even, being a count of halfwords.
+
+A 32-bit instruction in memory is stored as two halfwords, the low halfword first, so that the
+processor fetches bits 15:0 of the instruction at the lower address, as for any other halfword.
+
+\para{3.3}{Register Indirect with Displacement}
+The commonest addressing form adds a signed 17-bit displacement to a base register. It is written in
+the assembler as \tt{[rs + n]} or \tt{[rs - n]}, with n in decimal, and \tt{[rs]} for a displacement
+of zero. The effective address is the contents of rs plus the displacement, sign-extended to 32 bits,
+a range of \textendash{}65536 through 65535 bytes. The loads LB, LBU, LH, LHU and LW, the stores SB,
+SH and SW, and the jump JALR use this form; SWAP, CAS and MOVEM use it with a displacement of zero.
+A base of r0 does not read the zero register but names the address of the instruction itself, as
+paragraph 3.6 describes. The base register is not changed.
+
+The short forms of paragraph 3.7 carry a smaller, unsigned displacement, scaled by the size of the
+access: \tt{LW} and \tt{SW} with a base register and a displacement of 0 through 124, in multiples of
+4; \tt{LW} and \tt{SW} with r15 as the base and a displacement of 0 through 252, in multiples of 4;
+and \tt{LBU} and \tt{SB} with a base register and a displacement of 0 through 7.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}ASSEMBLER SYNTAX}&{\sansbold{7.5}HEXADECIMAL}&{\sansbold{7.5}EQUIVALENT TO}\cr
+\noalign{\hrule height:0.6}
+\exlwlong
+\exsblong
+\exlwoffshort
+\exlwspshort
+\exlbuoffshort
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 3-2. Register Indirect with Displacement, Examples}
+
+\para{3.4}{Postincrement and Predecrement}
+Two forms use the base register as a pointer and change it by the size of the access, so that a
+sequence of them walks through a string, an array or a stack. In the postincrement form,
+\tt{[rs]+}, the effective address is the contents of rs; when the access completes, rs is increased
+by the size of the access, 1, 2 or 4. In the predecrement form, \tt{-[rs]}, rs is first decreased by
+the size, and the effective address is the new contents of rs. A word pushed with \tt{SW r3, -[r15]}
+and removed with \tt{LW r3, [r15]+} leaves r15 as it was.
+
+The forms exist for LB, LBU, LH, LHU and LW, and for SB, SH and SW. The short forms are LW, SW, LBU
+and SB. MOVEM has the same two modes for a list of registers, in which the base moves by 4 for each
+register in the list. These rules hold for every load and store:
+
+\par\hbox to:18pt{}A base of r0 is illegal, because the program counter cannot be written back.
+\par\hbox to:18pt{}The base register is updated only when the access completes. A fault, including a page fault, changes nothing, and the instruction restarts cleanly.
+\par\hbox to:18pt{}A load into its own base, as in \tt{LW r5, [r5]+}, leaves the loaded value in r5; the increment is lost.
+\par\hbox to:18pt{}A store of its own base, as in \tt{SW r5, -[r5]}, stores the value r5 held before the instruction.
+\par\hbox to:18pt{}Loads set N and Z from the value written to the register; stores change no flags.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}ASSEMBLER SYNTAX}&{\sansbold{7.5}HEXADECIMAL}&{\sansbold{7.5}EQUIVALENT TO}\cr
+\noalign{\hrule height:0.6}
+\exlwpostlong
+\exlwprelong
+\exswpostlong
+\exlhpostlong
+\exlbupostshort
+\exswpreshort
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 3-3. Postincrement and Predecrement, Examples}
+
+\para{3.5}{Indexed Addressing}
+The loads can also add a second register to the base. The assembler writes the form \tt{[rs + rt]}
+for a byte, \tt{[rs + rt*2]} for a halfword and \tt{[rs + rt*4]} for a word. The effective address is
+the contents of rs plus the contents of rt multiplied by the size of the access, so that rt is an
+element index into a table of bytes, halfwords or words. The scale written must match the access:
+none for LB and LBU, \tt{*2} for LH and LHU, \tt{*4} for LW; any other scale is an error. Neither
+register is changed.
+
+The indexed form is available for LB, LBU, LH, LHU and LW only; there is no indexed store, and no
+16-bit indexed form. A base of r0 names the address of the instruction itself.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}ASSEMBLER SYNTAX}&{\sansbold{7.5}HEXADECIMAL}&{\sansbold{7.5}EQUIVALENT TO}\cr
+\noalign{\hrule height:0.6}
+\exlbidxlong
+\exlhidxlong
+\exlwidxlong
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 3-4. Indexed Addressing, Examples}
+
+\para{3.6}{Program Counter Relative Addressing}
+Where the base field of a load, a store, SWAP, CAS, MOVEM or JALR names r0, the processor uses the
+address of the instruction itself, not zero. The assembler writes the base as \tt{pc}, and refuses
+r0 there: \tt{LW r1, [pc + 8]} reads the word 8 bytes beyond the address of the LW. The address is
+that of the instruction, not of the one after it. A program that refers to its data only in this
+way runs wherever it is loaded. The offset form reaches \textendash{}65536 through 65535 bytes. As the base of
+an auto-modify form the program counter is illegal.
+
+The assembler also reads \tt{[address]}, where address is a label or an expression, and computes the
+distance itself: \tt{LW r1, [table + 8]} reads a word 8 bytes into table. \tt{ADDPC rd, imm21} forms \tt{addr + (imm21 << 11)} in rd,
+and with a following load, store or ADDI reaches any address; the assembler writes the pair as
+\tt{LA rd, address}.
+
+Branches, DBNZ and JAL are relative to the address of the instruction in the same way. Each carries
+a signed count of halfwords, 21 bits in the 32-bit forms, and the target is the address of the
+instruction plus twice the count. The assembler writes the distance in bytes from the instruction,
+\tt{.+12} or \tt{.-4}, or a label. A 16-bit conditional branch reaches \textendash{}256 through +254 bytes
+and a 16-bit J reaches 4 KB either way.
+
+\vfill\eject
+\para{3.7}{Instruction Length and the 16-Bit Forms}
+Instructions are fetched one halfword at a time, and bits 1:0 of the first halfword give the length,
+as Table 3-5 shows. A halfword whose bits 1:0 are 11 begins a 32-bit instruction, and the second
+halfword follows it at the next higher address. The other three values, called quadrants 0, 1 and 2,
+are complete 16-bit instructions. Instructions lie at even addresses.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}BITS 1:0}&{\sansbold{7.5}LENGTH}&{\sansbold{7.5}CALLED}\cr
+\noalign{\hrule height:0.6}
+00&16 bits&Quadrant 0\cr
+01&16 bits&Quadrant 1\cr
+10&16 bits&Quadrant 2\cr
+11&32 bits&\textemdash{}\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table 3-5. Instruction Length}
+
+The 16-bit forms are the commonest instructions in a shorter encoding: register-to-register
+arithmetic, small immediates, word loads and stores near a base, stack accesses, short branches and
+jumps, and a system call. Every 16-bit instruction expands to exactly one 32-bit instruction, and
+behaves as that instruction does in every respect, flags included; the form is a spelling, not a
+different operation. Figure 3-2 shows LW in its 16-bit form and in the 32-bit instruction it expands
+to. A form whose expansion is illegal is illegal itself: DBNZ r0, the auto-modify forms with base r0,
+and UNLK with r0 or r15. The halfwords 0x0000 and 0xFFFF are both illegal, so that a jump into erased
+or cleared memory raises an exception at once.
+
+\medskip
+{\set cw {13}\def fieldlabel n {{\sansreg{7}\n}}
+\centerline{\sansbold{7.5}16-BIT FORM}
+\smallskip
+\centerline{\fmtlwoffshort}
+\medskip
+\centerline{\sansbold{7.5}EXPANDED 32-BIT INSTRUCTION}
+\smallskip
+\centerline{\fmtlwlong}
+}
+\caption{Figure 3-2. A 16-Bit Form and Its Expansion}
+
+The assembler emits the 16-bit encoding whenever the instruction has one, and the 32-bit encoding
+otherwise; a program is written in the 32-bit spellings, and the 16-bit forms are chosen for it.
+SYSCALL has a suffix, \tt{SYSCALL.W}, that asks for the 32-bit form. The 16-bit forms and what each
+expands to are listed in paragraph 4.6.
 \vfill\eject
 
 \def headline {\headrule}
