@@ -105,8 +105,12 @@ illegal too (see quadrant 0), so a jump into erased EPROM or zeroed memory traps
 | 21 | DIVU rd, rs, rt | rd ← rs ÷ rt, unsigned | N Z |
 | 22 | REM rd, rs, rt | rd ← rs − (rs ÷ rt) × rt, signed; takes the sign of rs | N Z |
 | 23 | REMU rd, rs, rt | rd ← rs mod rt, unsigned | N Z |
+| 24 | SEXTB rd, rs | rd ← rs[7:0] sign-extended; rt = 0 | N Z |
+| 25 | SEXTH rd, rs | rd ← rs[15:0] sign-extended; rt = 0 | N Z |
+| 26 | ZEXTB rd, rs | rd ← rs[7:0] zero-extended; rt = 0 | N Z |
+| 27 | ZEXTH rd, rs | rd ← rs[15:0] zero-extended; rt = 0 | N Z |
 
-13–15, 19 and 24–31 are illegal.
+13–15, 19 and 28–31 are illegal.
 
 - **Carry and borrow.** ADD and ADDC set C to the carry out of bit 31. SUB, SUBC and every compare set
   C to the *borrow*: C = 1 when rs < rt unsigned (for SUBC, when rs < rt + C). This is the 68000's
@@ -124,6 +128,9 @@ illegal too (see quadrant 0), so a jump into erased EPROM or zeroed memory traps
   cycle; a MULH or MULHU directly after a MUL with the same `rs` and `rt` does the same with the high
   half. Any other sequence computes in full. The results are identical either way; only the time
   differs.
+- **Narrow types.** Arithmetic is 32-bit only; C's `char` and `short` are widened by the extending
+  loads and narrowed by the narrow stores. SEXTB, SEXTH, ZEXTB and ZEXTH (the 68000's EXT, the VAX's
+  MOVZBL) cover the rest: a cast, or a narrow variable kept in a register that must wrap.
 - **Compare** is not a separate instruction: `CMP rs, rt` is SUB with rd = r0, and `TST rs` is
   `OR r0, rs, r0`.
 
@@ -372,7 +379,11 @@ The one-register group (op5 = 6, x = 0), with the register in `d` and the sub-op
 | 0 | JR rd | JALR r0, [rd + 0] |
 | 1 | JALR rd | JALR r14, [rd + 0] |
 | 2 | UNLK rd | UNLK rd |
-| 3–15 | reserved | |
+| 3 | SEXTB rd | SEXTB rd, rd |
+| 4 | SEXTH rd | SEXTH rd, rd |
+| 5 | ZEXTB rd | ZEXTB rd, rd |
+| 6 | ZEXTH rd | ZEXTH rd, rd |
+| 7–15 | reserved | |
 
 JR r0 and JALR r0 (which would jump to themselves) are illegal.
 
@@ -570,7 +581,8 @@ before enabling interrupts.
 
 ## Instruction count
 
-59 instructions in the 32-bit set, Bcc counted once: 13 register ALU (with CLZ), 10 immediate ALU
+63 instructions in the 32-bit set, Bcc counted once: 17 register ALU (with CLZ and the four
+extensions), 10 immediate ALU
 (SLLI, SRLI and SRAI share major 8), LUI, ADDPC, 5 loads, 3 stores, MOVEM, LINK, UNLK, Bcc, DBNZ,
 JAL, JALR, 7 multiply/divide, SYSCALL, BREAK, SWAP, CAS, and 8 privileged (ERET, WAIT, MFSR, MTSR,
 XSR, TLBP, TLBWI, TLBWR). CMP is SUB with rd = r0. Assembler aliases: MV, LI, CMP, TST, NOP (`ADD r0, r0, r0`; 16-bit `MV r0, r0` = 0x0001), J, JR,

@@ -314,11 +314,11 @@ Every 16-bit instruction is an exact short form of a 32-bit one, so the decoder 
 
 ## Instruction set
 
-The 32-bit instruction set has 59 instructions (Bcc counted once; CMP is SUB with rd = r0), each justified by something C or the OS cannot do without, or by a measured saving in bus cycles.
+The 32-bit instruction set has 63 instructions (Bcc counted once; CMP is SUB with rd = r0), each justified by something C or the OS cannot do without, or by a measured saving in bus cycles.
 
 | Group | Instructions | Needed for |
 | --- | --- | --- |
-| Register ALU | ADD, ADDC, SUB, SUBC, AND, OR, XOR, SLL, SRL, SRA, SLT, SLTU, CMP, CLZ | C's integer operators; ADDC/SUBC for multi-word arithmetic; SLT/SLTU give comparisons as values; CMP is SUB into r0, so it sets flags only; CLZ (count leading zeros) normalizes in float code and scans bitmaps |
+| Register ALU | ADD, ADDC, SUB, SUBC, AND, OR, XOR, SLL, SRL, SRA, SLT, SLTU, CMP, CLZ, SEXTB, SEXTH, ZEXTB, ZEXTH | Arithmetic is 32-bit only: extending loads widen `char` and `short`, narrow stores cut them back, and the four extensions (with 16-bit forms) handle casts and narrow variables kept in registers, as the 68000's EXT did; C's integer operators; ADDC/SUBC for multi-word arithmetic; SLT/SLTU give comparisons as values; CMP is SUB into r0, so it sets flags only; CLZ (count leading zeros) normalizes in float code and scans bitmaps |
 | Immediate ALU | ADDI, ANDI, ORI, XORI, SLTI, SLTIU, SLLI, SRLI, SRAI, CMPI | Constants in expressions without a spare register |
 | Constants and addresses | LUI, ADDPC | 32-bit constants; PC-relative addresses beyond ±64 KB (nearer data uses a load or store with base r0, meaning PC) |
 | Loads | LB, LBU, LH, LHU, LW, with offset, post-increment, pre-decrement and scaled-index \[rs + rt×size\] forms | char/short/int with C's sign and zero extension; `*p++`, pops |
@@ -540,6 +540,7 @@ Every circuit in the 48K had run in a machine by 1979; what is new is only the c
 | 16 general registers | IBM System/360 (1964) |
 | Mixed instruction lengths | IBM System/360 (2/4/6 bytes); CDC 6600 (15/30 bits) |
 | Post-increment and pre-decrement addressing | DEC PDP-11; Motorola 68000 |
+| Sign and zero extension in a register | Motorola 68000 EXT; DEC VAX-11/780 CVTBL, MOVZBL |
 | Scaled-index loads | DEC VAX-11/780 (1977) index mode; IBM System/360 RX index register (1964) |
 | Register-list load and store (MOVEM) | IBM System/360 LM/STM; Motorola 68000 MOVEM |
 | Frame setup and teardown (LINK/UNLK) | Motorola 68000 |
