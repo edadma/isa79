@@ -1,1 +1,12 @@
-// To be written: SB
+\storeop{SB}{Store Byte}
+  {Byte at the effective address \larrow{} Source, low 8 bits}{byte[ea] \larrow{} rv[7:0]}
+  {Stores the low 8 bits of register rv in the byte at the effective address. Any byte address is
+   valid.}
+  {1}{}
+  {\longform{OFFSET FORM}{\fmtsblong}\longform{POST-INCREMENT FORM}{\fmtsbpostlong}\longform{PRE-DECREMENT FORM}{\fmtsbprelong}}
+  {three forms}
+  {\form{SB rd, [rs + uimm]}{16-bit offset form, 0 to 7}\form{SB rd, [rs]+}{16-bit post-increment form}\form{SB rd, \textendash{}[rs]}{16-bit pre-decrement form}}
+  {\shortform{\fmtsboffshort}{SB rd, [rs + uimm]}\shortform{\fmtsbpostshort}{SB rd, [rs]+}\shortform{\fmtsbpreshort}{SB rd, \textendash{}[rs]}}
+  {\field{rd}{In the 16-bit forms, the register whose value is stored; the field named rv in the 32-bit forms.}
+   \fieldsplit{uimm[2:1], uimm[0]}{In the 16-bit offset form, an unsigned 3-bit byte offset, 0 to 7, in two pieces: bit 0 at the top of the halfword and bits 2\textendash{}1 in the opcode field.}}
+  {\exsblong\exsbpostlong\exsbprelong\exsboffshort\exsbpostshort\exsbpreshort}

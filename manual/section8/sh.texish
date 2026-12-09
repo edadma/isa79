@@ -1,1 +1,8 @@
-// To be written: SH
+\storeop{SH}{Store Halfword}
+  {Halfword at the effective address \larrow{} Source, low 16 bits}{half[ea] \larrow{} rv[15:0]}
+  {Stores the low 16 bits of register rv in the halfword at the effective address. The address
+   must be even.}
+  {2}{\excmisalh}
+  {\longform{OFFSET FORM}{\fmtshlong}\longform{POST-INCREMENT FORM}{\fmtshpostlong}\longform{PRE-DECREMENT FORM}{\fmtshprelong}}
+  {}{}{}{}
+  {\exshlong\exshpostlong\exshprelong}

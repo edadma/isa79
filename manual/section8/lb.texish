@@ -1,1 +1,8 @@
-// To be written: LB
+\loadop{LB}{Load Byte}
+  {Destination \larrow{} Byte at the effective address, sign-extended}{rd \larrow{} sext(byte[ea])}
+  {Loads the byte at the effective address into the low 8 bits of the destination register and
+   fills bits 31:8 with copies of the byte's bit 7. Any byte address is valid.}
+  {1}{byte}{}
+  {\longform{OFFSET FORM}{\fmtlblong}\longform{INDEXED FORM}{\fmtlbidxlong}\longform{POST-INCREMENT FORM}{\fmtlbpostlong}\longform{PRE-DECREMENT FORM}{\fmtlbprelong}}
+  {}{}{}{}
+  {\exlblong\exlbidxlong\exlbpostlong\exlbprelong}
