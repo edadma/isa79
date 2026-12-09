@@ -1,0 +1,15 @@
+# The 48K
+
+A 32-bit CPU for C and Unix that could have been built in 1979: the Motorola 68000's process,
+transistor budget (~68k sites), 64-pin package and 16-bit bus, with only the ideas of the following
+decades allowed in. Every hardware feature has a precedent in a machine shipped by 1979.
+
+- [docs/spec.md](docs/spec.md) — the design: why each choice was made, the hand-compiled
+  measurements against the 68000, the transistor budget and the 1979 precedents.
+- [docs/isa.md](docs/isa.md) — the instruction set reference: encodings, operations, flags, system
+  registers, exceptions and reset.
+
+Headline: 16 × 32-bit registers, 16/32-bit instructions with every common operation in 16 bits,
+precise exceptions, a software-refilled 32-entry TLB for demand-paged Unix, and a loop mode that
+runs short loops 1.6–2× as fast as the 68000 on the same memory, in an estimated 41–59k transistor
+sites.
