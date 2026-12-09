@@ -6,13 +6,13 @@
 \opener{5}{Exception Processing}
 
 \para{5.1}{Exception Entry and Return}
-An exception makes the processor stop the program it is running and begin a handler in supervisor
-state. Traps, faults and interrupts are all exceptions, and each has one of the codes of Table 5-2.
-Every exception is precise: the instructions before the one that caused it have completed, and the
-instruction that caused it and all those after it have not. An instruction that faults has changed
-nothing: not its destination register, not its base register, not the condition codes, and not
-memory. EPC names the instruction to restart. The vectors lie in the kernel window (paragraph 6.1),
-and at the general vector the handler reads CAUSE to learn which exception occurred.
+An exception is an event that makes the processor stop the program it is running and begin a handler
+in supervisor state. Traps, faults and interrupts are all exceptions, and each has one of the codes of
+Table 5-2. Every exception is precise: the instructions before the one that caused it have completed,
+and the instruction that caused it and all those after it have not. An instruction that faults has
+changed nothing: not its destination register, not its base register, not the condition codes, and not
+memory, for the write of a store never starts once its translation has failed. EPC names the
+instruction to restart.
 
 When the processor takes an exception, it does the following, in this order.
 
@@ -49,16 +49,26 @@ held in SCRATCH (paragraph 2.7), so that the handler has a stack without a spare
 }}}
 \caption{Table 5-1. Exception Vectors}
 
-The ERET instruction (see ERET in Section 8) returns from an exception. It pops the STATUS stack and
-loads PC from EPC, so that the mode, interrupt enable, trace bit and condition codes of the
-interrupted program come back as they were. ERET is privileged. If the restored mode cannot reach the
-address in EPC, the fetch at that address faults. After a SYSCALL or BREAK, the handler adds 2 to EPC,
-and 2 more when the L bit of CAUSE is set, before it executes ERET (see SYSCALL and BREAK in Section 8).
+The vectors lie in the kernel window (paragraph 6.1), so that fetching from them never needs the
+translation lookaside buffer. The code at the user-mode TLB miss vector has 64 bytes before the general
+vector begins; paragraph 6.3 describes the work it does. At the general vector the handler reads CAUSE
+to learn which exception occurred.
+
+The ERET instruction (see ERET in Section 8) returns from an exception. It pops the STATUS stack, so
+that the current level becomes the previous level and the previous level becomes the old level, and
+it loads PC from EPC. The mode, interrupt enable, trace bit and condition codes of the interrupted
+program come back as they were, without the handler having saved them. ERET is privileged. If the
+restored mode cannot reach the address in EPC, the fetch at that address faults. After a SYSCALL or
+BREAK, the handler adds 2 to EPC, and 2 more when the L bit of CAUSE is set, before it executes ERET
+to continue after the instruction (see SYSCALL and BREAK in Section 8).
 
 The stack has three levels so that a handler may take a second exception before it has saved
-anything: the ERET that ends a nested handler pops only the top level. EPC is a single register,
-however: a second exception taken before the handler has saved EPC destroys it.
-\vfill\eject
+anything. A system call from a user program, for example, pushes the user level; if the handler then
+touches a user page that the buffer does not hold, the TLB miss pushes the stack again, the ERET that
+ends the nested handler pops only the top level, and the user level is still there for the ERET of the
+system call. EPC is a single register, however: a second exception taken before the handler has
+saved EPC destroys it, and the first exception can no longer be resumed.
+\medskip
 
 
 \para{5.2}{Exception Causes and Priority}
