@@ -1,0 +1,137 @@
+module sh.sysl.isa79.asm
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.text.str_builder
+import isa.sh.sysl.isa79.isa.{ImmOp, Inst, LoadWidth, Reg, decode, encode}
+import obj.sh.sysl.isa79.obj.{Object, UNDEFINED, read, reloc_name, relocate, write}
+
+// Every relocation type the assembler writes, what it is written against, and — linked by the
+// arithmetic of `obj.relocate` — that the patched instructions do what the source says.
+
+// The relocations of `o`: `TYPE offset symbol addend`, separated by `; `.
+private relocs(o: Object) -> string
+    var s = str_builder()
+
+    for i in 0..<o.relocs.len()
+        val r = o.relocs[i]
+
+        if i > 0 then s.push("; ")
+
+        s.push(s"${reloc_name(r.kind)} ${r.offset} ${o.symbols[usize(r.symbol)].name} ${r.addend}")
+
+    s.finish()
+end relocs
+
+private relocs_of(text: string) -> string = relocs(assembled(text))
+
+@test
+abs32_for_a_word()
+    assert_eq(relocs_of(".word ext + 8, 5, ext - 2"), "ABS32 0 ext 8; ABS32 8 ext -2")
+    assert_eq(text_hex(".word ext + 8"), "00 00 00 00")
+
+@test
+hi21_lo11_for_li_and_the_selectors()
+    assert_eq(relocs_of("LI r1, ext + 4"), "HI21 0 ext 4; LO11 4 ext 4")
+    assert_eq(text_hex("LI r1, ext"), s"${word_hex(encode(Inst.Lui(Reg.R1, 0)))} ${word_hex(encode(Inst.AluImm(ImmOp.Ori, Reg.R1, Reg.R1, 0)))}")
+    assert_eq(relocs_of("LUI r1, %hi(ext)\nORI r1, r1, %lo(ext)\nLW r2, [r1 + %lo(ext + 8)]\nADDI r3, r1, %lo(ext)\nSB r3, [r1 + %lo(ext)]"),
+        "HI21 0 ext 0; LO11 4 ext 0; LO11 8 ext 8; LO11 12 ext 0; LO11 16 ext 0")
+    // `LI.W` of an address is the same pair: it is 32 bits already.
+    assert_eq(relocs_of("LI.W r1, ext"), "HI21 0 ext 0; LO11 4 ext 0")
+end hi21_lo11_for_li_and_the_selectors
+
+@test
+pchi21_pclo11_for_la()
+    // The PCLO11 addend counts from the ADDPC, 4 bytes before its own instruction.
+    assert_eq(relocs_of("LA r1, ext"), "PCHI21 0 ext 0; PCLO11 4 ext 4")
+    assert_eq(relocs_of("NOP\nLA r1, ext - 12"), "PCHI21 2 ext -12; PCLO11 6 ext -8")
+
+@test
+pcrel17_for_memory_reached_from_pc()
+    assert_eq(relocs_of("LW r1, [ext]\nSW r1, [ext + 4]\nJALR r14, [ext]\nLBU r2, [ext]\nSH r2, [ext - 2]"),
+        "PCREL17 0 ext 0; PCREL17 4 ext 4; PCREL17 8 ext 0; PCREL17 12 ext 0; PCREL17 16 ext -2")
+
+@test
+b21_for_branches_out_of_the_section()
+    assert_eq(relocs_of("BEQ ext\nDBNZ r1, ext\nJAL r14, ext\nCALL ext\nJ ext + 8"),
+        "B21 0 ext 0; B21 4 ext 0; B21 8 ext 0; B21 12 ext 0; B21 16 ext 8")
+
+// A label of this file that is not in the instruction's own section, or whose final address is
+// wanted, is reached through its section's symbol with its offset as the addend.
+@test
+relocations_against_this_files_labels()
+    assert_eq(relocs_of(".data\n.space 8\nd: .word 0\n.text\nLA r1, d + 4\nBNE d\nx: .word x"),
+        "PCHI21 0 .data 12; PCLO11 4 .data 16; B21 8 .data 8; ABS32 12 .text 12")
+    // A branch to a label in its own section needs none.
+    assert_eq(relocs_of("t: BEQ t\nJ t\nLA r1, t\nLW r2, [t]"), "")
+
+// Places sections at `bases` and imports at `imports`, and patches every relocation with
+// `obj.relocate`: the link arithmetic of `docs/object-format.md` § Linking.
+private link(o: Object, bases: []u32, imports: Map[string, u32]) -> Buf[Buf[u8]]
+    var out: Buf[Buf[u8]] = buf()
+
+    for s in 0..<o.sections.len()
+        var b: Buf[u8] = buf()
+
+        b.extend(o.sections[s].bytes.view())
+        out.push(b)
+
+    for i in 0..<o.relocs.len()
+        val r = o.relocs[i]
+        val y = o.symbols[usize(r.symbol)]
+        val s = if y.section == UNDEFINED then imports.get(y.name).unwrap() else bases[usize(y.section)] + y.value
+        val at = usize(r.offset)
+        var b = out[usize(r.section)]
+        val w = relocate(r.kind, word_at(b, at), s, r.addend, bases[usize(r.section)] + r.offset) match
+            Ok(w) -> w
+            Err(e) -> panic(e)
+
+        for k in 0..<4
+            b[at + k] = u8.wrap(w >> (8 * k))
+
+    out
+end link
+
+// The target of the 32-bit branch or jump at `at` of `b`, which is at address `base`.
+private target(b: Buf[u8], at: usize, base: u32) -> u32
+    val w = word_at(b, at)
+    val off = decode(u16.wrap(w), u16.wrap(w >> 16)).unwrap().inst() match
+        Bcc(_, off) -> off
+        Dbnz(_, off) -> off
+        Jal(_, off) -> off
+        other -> panic(s"not a branch: ${other}")
+
+    base + u32(at) +% u32.wrap(2 * i32(off))
+end target
+
+@test
+linked_relocations_do_what_the_source_says()
+    val text = "LI r1, far + 3\nLA r2, far - 5\nLA r3, d + 4\nLUI r4, %hi(far)\nORI r4, r4, %lo(far)\nBEQ mid\nCALL mid\nLW r5, [near]\n.data\nd: .word far + 1"
+    // The object goes through its file and back, as a linker would see it.
+    val o = read(write(assembled(text)).view()).unwrap()
+    var imports: Map[string, u32] = map()
+
+    imports.put("far", 0x1234_5678)
+    imports.put("mid", 0x0012_0000)
+    imports.put("near", 0x0000_1800)
+
+    // The text is section 0 at 0x1000, the data section 1 at 0x9000.
+    val bases: []u32 = [0x1000, 0x9000]
+    val linked = link(o, bases, imports)
+    val t = linked[0]
+    val r = run(t.view()[0..<32], 0x1000)
+
+    assert_eq(r[1], 0x1234_567B)
+    assert_eq(r[2], 0x1234_5673)
+    assert_eq(r[3], 0x9004)
+    assert_eq(r[4], 0x1234_5678)
+    assert_eq(target(t, 32, 0x1000), 0x0012_0000)
+    assert_eq(target(t, 36, 0x1000), 0x0012_0000)
+
+    // LW r5, [pc + (near − its address)].
+    val lw = decode(u16(t[40]) | u16(t[41]) << 8, u16(t[42]) | u16(t[43]) << 8).unwrap().inst()
+
+    assert_eq(lw, Inst.Load(LoadWidth.Lw, Reg.R5, Reg.R0, i17.wrap(0x1800 - 0x1000 - 40)))
+    assert_eq(word_at(linked[1], 0), 0x1234_5679)
+end linked_relocations_do_what_the_source_says

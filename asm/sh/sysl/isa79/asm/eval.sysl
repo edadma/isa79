@@ -1,0 +1,150 @@
+module sh.sysl.isa79.asm
+
+import sysl.buf.Buf
+import sysl.container.Map
+import sh.sysl.parsing.{Diagnostic, Span, Spanned, error}
+
+// Expressions to values.
+//
+// **What an expression is worth is a constant, a place, or a field of a place.** A place is an
+// offset in one of this object's sections — a label, or `.` — or an undefined symbol plus a
+// constant, which the linker finishes. A place may have a constant added or subtracted, and two
+// places in one section subtract to a constant; nothing else can be computed with one, since where a
+// section goes is the linker's decision. `%hi` and `%lo` of a constant are constants; of a place they
+// are the fields LUI and ORI hold, which only those operands accept.
+
+// A place: an offset in a section of this object, or a symbol nothing here defines plus a constant.
+enum Addr derives Eq
+    Place(section: usize, off: long)
+    Import(name: string, k: long)
+
+// What an expression is worth.
+enum Value derives Eq
+    Const(k: long)
+    At(a: Addr)
+    // `%hi(place)`: bits 31:11 of its final address.
+    Hi(a: Addr)
+    // `%lo(place)`: bits 10:0 of its final address.
+    Lo(a: Addr)
+end Value
+
+// Where a label is: its section and the statement it labels.
+struct LabelAt
+    section: usize
+    stmt: usize
+
+// What evaluation reads: the expression arena, the constants, the labels, the offset each statement
+// has in the current layout, and the section and offset of the statement being evaluated.
+struct Asm
+    nodes: Buf[Spanned[Node]]
+    equs: Map[string, Equ]
+    labels: Map[string, LabelAt]
+    offsets: Buf[long]
+    section: usize
+    dot: long
+
+// How deep `.equ` constants may be defined in terms of one another before a cycle is assumed.
+private val max_depth: int = 64
+
+private op_text(op: u8) -> string =
+    if op == u8('<') then "<<" elif op == u8('>') then ">>" else s"${char(u32(op))}"
+
+private on_field(span: Span) -> Diagnostic =
+    error(span, "%hi and %lo give a field the linker fills in, and nothing can be computed with one")
+
+private on_address(span: Span, op: u8) -> Diagnostic =
+    error(span, s"'${op_text(op)}' cannot be applied to an address: an address may only have a constant added or subtracted, or an address in its own section subtracted")
+
+private shifted(a: Addr, k: long) -> Addr = a match
+    Place(s, off) -> Place(s, off +% k)
+    Import(n, j) -> Import(n, j +% k)
+
+// Two constants under a binary operator. The arithmetic wraps at 64 bits; a constant this wide is
+// refused where it is used.
+private arith(op: u8, i: long, j: long, span: Span) -> Result[long, Diagnostic]
+    if op == u8('+') then return Ok(i +% j)
+    if op == u8('-') then return Ok(i -% j)
+    if op == u8('*') then return Ok(i *% j)
+    if op == u8('&') then return Ok(i & j)
+    if op == u8('|') then return Ok(i | j)
+    if op == u8('^') then return Ok(i ^ j)
+
+    if op == u8('/') || op == u8('%') then
+        if j == 0 then return Err(error(span, "division by zero"))
+
+        return Ok(if op == u8('/') then i / j else i % j)
+
+    if j < 0 || j > 63 then return Err(error(span, s"a shift by ${j}; a shift amount is 0 to 63"))
+
+    Ok(if op == u8('<') then i << j else i >> j)
+end arith
+
+// The value of node `e`. `depth` counts the `.equ` constants being expanded, and `in_equ` says
+// whether one is, where `.` has no meaning.
+private value_of(a: *Asm, e: usize, depth: int, in_equ: bool) -> Result[Value, Diagnostic]
+    val span = a.nodes[e].span
+
+    a.nodes[e].value match
+        Num(v) -> Ok(Const(v))
+        Bad -> Err(error(span, "an operand that could not be read"))
+        Here ->
+            if in_equ then return Err(error(span, "'.' has no value in an .equ: a constant is not at an address"))
+
+            Ok(At(Place(a.section, a.dot)))
+        Name(name) ->
+            a.labels.get(name) match
+                Some(l) -> return Ok(At(Place(l.section, a.offsets[l.stmt])))
+                None -> ()
+
+            a.equs.get(name) match
+                Some(q) ->
+                    if depth >= max_depth then
+                        return Err(error(span, s"'${name}' is defined in terms of itself"))
+
+                    value_of(a, q.e, depth + 1, true)
+                None -> Ok(At(Import(name, 0)))
+        Neg(x) ->
+            value_of(a, x, depth, in_equ)? match
+                Const(k) -> Ok(Const(0 -% k))
+                _ -> Err(error(span, "an address cannot be negated"))
+        Not(x) ->
+            value_of(a, x, depth, in_equ)? match
+                Const(k) -> Ok(Const(~k))
+                _ -> Err(error(span, "an address cannot be complemented"))
+        Hi(x) ->
+            value_of(a, x, depth, in_equ)? match
+                Const(k) -> Ok(Const(k >> 11 & 0x1F_FFFF))
+                At(p) -> Ok(Hi(p))
+                _ -> Err(on_field(span))
+        Lo(x) ->
+            value_of(a, x, depth, in_equ)? match
+                Const(k) -> Ok(Const(k & 0x7FF))
+                At(p) -> Ok(Lo(p))
+                _ -> Err(on_field(span))
+        Bin(op, x, y) ->
+            val l = value_of(a, x, depth, in_equ)?
+            val r = value_of(a, y, depth, in_equ)?
+
+            (l, r) match
+                (Const(i), Const(j)) -> Ok(Const(arith(op, i, j, span)?))
+                (At(p), Const(k)) ->
+                    if op == u8('+') then Ok(At(shifted(p, k)))
+                    elif op == u8('-') then Ok(At(shifted(p, 0 -% k)))
+                    else Err(on_address(span, op))
+                (Const(k), At(p)) ->
+                    if op == u8('+') then Ok(At(shifted(p, k))) else Err(on_address(span, op))
+                (At(p), At(q)) ->
+                    if op != u8('-') then return Err(on_address(span, op))
+
+                    (p, q) match
+                        (Place(s, i), Place(t, j)) if s == t -> Ok(Const(i -% j))
+                        (Import(m, i), Import(n, j)) if m == n -> Ok(Const(i -% j))
+                        _ -> Err(error(span, "the distance between addresses in different sections is not known until the program is linked"))
+                _ -> Err(on_field(span))
+end value_of
+
+// The value of expression `e` for the statement `a` is at.
+eval(a: *Asm, e: usize) -> Result[Value, Diagnostic] = value_of(a, e, 0, false)
+
+// The span of expression `e`.
+span_of(a: *Asm, e: usize) -> Span = a.nodes[e].span

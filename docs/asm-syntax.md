@@ -110,4 +110,105 @@ encoding whenever the instruction has one (the library's `compress`), and the 32
 | `JR rs` | `JALR r0, [rs]` |
 | `RET` | `JALR r0, [r14]` |
 | `MV rd, rs` | `ADD rd, rs, r0` |
-| `LI rd, imm` | `ADDI rd, r0, imm` |
+| `LI rd, imm` | `ADDI rd, r0, imm`; a constant outside simm17 is a short sequence (§ Pseudo-instructions) |
+
+## Assembler input
+
+Everything above is the text of one instruction, which `format` writes. The assembler (`k48as`,
+`asm/`) reads whole files of them, with labels, directives, expressions and a few
+pseudo-instructions, and writes the relocatable object of [object-format.md](object-format.md).
+
+### Lines, comments and labels
+
+- A line is any number of labels, then at most one instruction, directive or constant definition.
+  A `;` begins a comment that runs to the end of the line.
+- Mnemonics, registers, `pc`, system registers and directive names are read in either case
+  (`add r1, r2` is `ADD r1, r2`).
+- A label is `name:`. A name begins with a letter or `_` and continues with letters, digits, `_`
+  and `.` (`loop.end`). A register name or `pc` cannot be a label or a constant.
+- A numeric label is `n:`, and may be defined any number of times; `nb` names the nearest `n:` before
+  the reference and `nf` the nearest one after it (`1b`, `1f`).
+
+### Expressions
+
+Wherever an instruction or directive takes a number it takes an expression:
+
+- Numbers in decimal, `0x` hexadecimal or `0b` binary, and character literals (`'a'`, `'\n'`).
+- C's operators and precedence: unary `-`, `~`, `+`; then `*`, `/`, `%`; `+`, `-`; `<<`, `>>`; `&`;
+  `^`; `|`; and parentheses. Arithmetic is 64-bit; the field a value goes into checks its range.
+- `.` is the address of the statement it is in, so `.+12` is twelve bytes past the instruction.
+- A label is an address. An address may have a constant added or subtracted, and two addresses in
+  the same section subtract to a constant; nothing else can be computed with one.
+- `%hi(e)` is bits 31:11 of `e` and `%lo(e)` its bits 10:0: `LUI rd, %hi(x)` then
+  `ORI rd, rd, %lo(x)` loads `x`. Of a constant they are constants; of an address they are fields
+  the linker fills (`HI21`, `LO11`), which only LUI (`%hi`) and the 17-bit immediates of ORI, ADDI,
+  the other immediate ALU instructions, loads and stores (`%lo`, as in `LW r2, [r1 + %lo(x)]`)
+  accept.
+
+### Directives
+
+| Directive | Effect |
+| --- | --- |
+| `.text`, `.rodata`, `.data`, `.bss` | continue the section of that name and kind, opening it the first time |
+| `.section name, kind` | the same for any name (`.section .text.boot, text`); the kind is `text`, `rodata`, `data` or `bss` |
+| `.globl a, b` (or `.global`) | export the labels or constants named; a name defined nowhere is imported |
+| `.byte e, …` | one byte per item, −128…255 |
+| `.half e, …` | two bytes per item, −32768…65535 |
+| `.word e, …` | four bytes per item, −2³¹…2³² − 1, or an address (`ABS32`) |
+| `.ascii "s", …` | the bytes of the strings |
+| `.asciz "s", …` | the same, each followed by a NUL |
+| `.space n` | `n` zero bytes; in a `bss` section, `n` bytes of room |
+| `.align n` | pad to a multiple of `n` bytes, a power of two from 1 to 4096 |
+| `name .equ e`, `.equ name, e` | the constant `name`; it may be used before it is defined |
+
+- Before the first section directive the assembler is in `.text`.
+- Instructions go only in `text` sections, and only at even offsets. A `bss` section takes
+  labels, `.space` and `.align` and nothing else.
+- `.align` pads a text section with `NOP` halfwords (after one zero byte if the offset is odd) and
+  every other section with zeros. The section's alignment in the object is its largest `.align`.
+
+### Addresses reached from pc
+
+- **`[address]`** is a memory operand for loads, stores and JALR: base `pc`, with the distance from
+  the instruction as the offset, so `LW r1, [table + 8]` reads a word 8 bytes into `table`. It reaches
+  −65536…65535 bytes; to another section or an undefined symbol it is a `PCREL17` relocation. A number
+  alone in brackets (`[5]`) is refused: it has no base.
+- **`LA rd, address`** loads an address wherever the code runs: `ADDPC rd, hi` then
+  `ADDI rd, rd, lo`, reaching anywhere. In the instruction's own section the assembler finishes both;
+  elsewhere they are a `PCHI21`/`PCLO11` pair.
+
+### Pseudo-instructions
+
+Beside the aliases above, which are each one instruction:
+
+| Pseudo-instruction | Is |
+| --- | --- |
+| `LI rd, constant` | any 32-bit constant (−2³¹…2³² − 1), in the shortest of: `LI` (16-bit, −32…31); `ADDI rd, r0, simm17`; `LUI rd, c >> 11` (low 11 bits clear); `LUI` then a 16-bit `ADDI rd, −32…31`; `ADDI rd, r0, s` then a 16-bit `SLLI rd, k` (a 17-bit `s` shifted); `LUI` then `ORI rd, rd, c & 0x7FF` |
+| `LI rd, address` | `LUI rd, %hi(address)` then `ORI rd, rd, %lo(address)`: an absolute address, `HI21`/`LO11` |
+| `LA rd, address` | `ADDPC` then `ADDI`, above |
+
+`JR r0` and the one-register `JALR r0` are refused: r0 as a base is `pc`, so either would jump to
+itself (the 16-bit forms are illegal for the same reason).
+
+### Choosing the encoding
+
+- **Every instruction takes its 16-bit form when it has one** (`isa.compress`), whatever its
+  spelling, and its 32-bit one otherwise. A sequence chooses for each of its instructions.
+- **An operand whose value depends on the layout is settled with it.** The assembler lays the file
+  out to a fixed point: every instruction starts at its shortest encoding and grows, never shrinks,
+  until no length changes. So a branch to a label in its own section is 16 bits exactly when the
+  16-bit form reaches — `Bcc` −256…+254 bytes, `J` −4096…+4094, `DBNZ` −128…−2 (backward only) —
+  and an instruction whose growth pushes another out of reach makes that one grow too.
+- **An instruction with a relocation is 32 bits**, since every relocation patches a 32-bit field. A
+  branch to another section or an undefined symbol is the 32-bit form with `B21`.
+- **The suffix `.W` forces 32-bit encodings**: `ADD.W r1, r2` is the word `ADD r1, r1, r2`, `BEQ.W
+  loop` is a 32-bit branch however near `loop` is, `LI.W r1, 5` is `ADDI r1, r0, 5`, and `NOP.W` is
+  `ADD r0, r0, r0`. A pseudo-instruction under `.W` uses no 16-bit form in its sequence.
+
+### Errors
+
+Every error names its file, line and column, says what is wrong and, where an instruction was
+misspelled, how it is written (`ADD is written 'ADD rd, rs, rt' or 'ADD rd, rs'`). The assembler
+reports every error in a file, one per statement, and writes no object when there is one. An
+instruction that encodes but that `docs/isa.md` makes illegal is refused with the reference's
+reason (`'DBNZ r0, .-2' is not a legal instruction: DBNZ cannot count in r0`).

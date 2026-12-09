@@ -1,0 +1,711 @@
+module sh.sysl.isa79.asm
+
+import sysl.buf.{Buf, buf}
+import sysl.text.{to_lower, to_upper}
+import isa.sh.sysl.isa79.isa.{AluOp, Auto, Cond, ImmOp, Inst, LoadWidth, Reg, Shift, StoreWidth, SysReg, UnaryOp, cond,
+    cond_name, format, sys_reg, sys_reg_name}
+import obj.sh.sysl.isa79.obj.RelocKind
+import sh.sysl.parsing.{Diagnostic, Span, Spanned, error}
+
+// One statement's instruction to `isa` values.
+//
+// **`build` answers candidates, not one encoding**: each candidate is a sequence of 32-bit
+// instructions that does what the statement says, and the assembler (`assemble.sysl`) chooses among
+// them by length, each instruction taking its 16-bit form where `isa.compress` has one. An ordinary
+// instruction has one candidate of one instruction; `LI` of a constant has several, from one
+// instruction to the `LUI`/`ORI` pair.
+//
+// **An operand the assembler cannot finish is a `Fix`**: the instruction is built with zeros in the
+// field, and the fix says which relocation fills it. Such an instruction is always 32 bits, since
+// every relocation patches a 32-bit field.
+
+// A field left for the linker: a relocation of `kind` against `target`, with `extra` added to the
+// addend (the bytes from an ADDPC to its partner, for `PCLO11`).
+struct Fix
+    kind: RelocKind
+    target: Addr
+    extra: long
+
+// One instruction of a candidate, and the field it leaves to the linker, if any.
+struct Piece
+    inst: Inst
+    fix: Option[Fix]
+
+private one(i: Inst) -> Buf[Buf[Piece]] = only(piece(i))
+
+private piece(i: Inst) -> Piece = Piece(i, None)
+
+private only(p: Piece) -> Buf[Buf[Piece]]
+    var c: Buf[Piece] = buf()
+    var out: Buf[Buf[Piece]] = buf()
+
+    c.push(p)
+    out.push(c)
+    out
+end only
+
+private pair(a: Piece, b: Piece) -> Buf[Piece]
+    var c: Buf[Piece] = buf()
+
+    c.push(a)
+    c.push(b)
+    c
+end pair
+
+private single(a: Piece) -> Buf[Piece]
+    var c: Buf[Piece] = buf()
+
+    c.push(a)
+    c
+
+// The operand syntax of each mnemonic, for the message when the operands do not fit it.
+private syntax(mn: string) -> string
+    if alu_named(mn) is Some(_) then
+        return if two_operand(mn) then s"'${mn} rd, rs, rt' or '${mn} rd, rs'" else s"'${mn} rd, rs, rt'"
+
+    if mn == "CLZ" then return "'CLZ rd, rs'"
+    if unary_named(mn) is Some(_) then return s"'${mn} rd, rs' or '${mn} rd'"
+    if mn == "ADDI" then return "'ADDI rd, rs, imm' or 'ADDI rd, imm'"
+    if imm_named(mn) is Some(_) then return s"'${mn} rd, rs, imm'"
+    if shift_named(mn) is Some(_) then return s"'${mn} rd, rs, amount' or '${mn} rd, amount'"
+    if load_named(mn) is Some(_) then return s"'${mn} rd, mem'"
+    if store_named(mn) is Some(_) then return s"'${mn} rv, mem'"
+    if cond_named(mn) is Some(_) then return s"'${mn} target'"
+    if mn == "CMPI" then return "'CMPI rs, imm'"
+    if mn == "LUI" then return "'LUI rd, imm21'"
+    if mn == "ADDPC" then return "'ADDPC rd, imm21'"
+    if mn == "LINK" then return "'LINK rd, imm'"
+    if mn == "UNLK" then return "'UNLK rd'"
+    if mn == "MOVEM" then return "'MOVEM {list}, [rs]' (load) or 'MOVEM [rs], {list}' (store)"
+    if mn == "DBNZ" then return "'DBNZ rd, target'"
+    if mn == "JAL" then return "'JAL rd, target'"
+    if mn == "JALR" then return "'JALR rd, mem' or 'JALR rs'"
+    if mn == "MFSR" || mn == "XSR" then return s"'${mn} rd, SR'"
+    if mn == "MTSR" then return "'MTSR SR, rs'"
+    if mn == "SWAP" then return "'SWAP rd, [rs]'"
+    if mn == "CAS" then return "'CAS rd, rt, [rs]'"
+    if mn == "COP" then return "'COP imm25'"
+    if mn == "MV" then return "'MV rd, rs'"
+    if mn == "CMP" then return "'CMP rs, rt'"
+    if mn == "TST" then return "'TST rs'"
+    if mn == "J" || mn == "CALL" then return s"'${mn} target'"
+    if mn == "JR" then return "'JR rs'"
+    if mn == "LI" then return "'LI rd, imm'"
+    if mn == "LA" then return "'LA rd, address'"
+
+    s"'${mn}' with no operands"
+end syntax
+
+private val ALU: []AluOp = [AluOp.Add, AluOp.Addc, AluOp.Sub, AluOp.Subc, AluOp.And, AluOp.Or, AluOp.Xor, AluOp.Sll,
+    AluOp.Srl, AluOp.Sra, AluOp.Slt, AluOp.Sltu, AluOp.Mul, AluOp.Mulh, AluOp.Mulhu, AluOp.Div, AluOp.Divu, AluOp.Rem,
+    AluOp.Remu]
+private val ALU_NAMES: []string = ["ADD", "ADDC", "SUB", "SUBC", "AND", "OR", "XOR", "SLL", "SRL", "SRA", "SLT", "SLTU",
+    "MUL", "MULH", "MULHU", "DIV", "DIVU", "REM", "REMU"]
+
+private alu_named(mn: string) -> Option[AluOp]
+    for i in 0..<ALU_NAMES.len
+        if ALU_NAMES[i] == mn then return Some(ALU[i])
+
+    None
+
+// The register operations with a two-operand 16-bit form, `op rd, rs` for `op rd, rd, rs`.
+private two_operand(mn: string) -> bool =
+    mn == "ADD" || mn == "SUB" || mn == "AND" || mn == "OR" || mn == "XOR" || mn == "ADDC" || mn == "SUBC" ||
+        mn == "SLL" || mn == "SRL" || mn == "SRA"
+
+private unary_named(mn: string) -> Option[UnaryOp] =
+    if mn == "CLZ" then Some(UnaryOp.Clz)
+    elif mn == "SEXTB" then Some(UnaryOp.Sextb)
+    elif mn == "SEXTH" then Some(UnaryOp.Sexth)
+    elif mn == "ZEXTB" then Some(UnaryOp.Zextb)
+    elif mn == "ZEXTH" then Some(UnaryOp.Zexth)
+    else None
+
+private imm_named(mn: string) -> Option[ImmOp] =
+    if mn == "ADDI" then Some(ImmOp.Addi)
+    elif mn == "SLTI" then Some(ImmOp.Slti)
+    elif mn == "SLTIU" then Some(ImmOp.Sltiu)
+    elif mn == "ANDI" then Some(ImmOp.Andi)
+    elif mn == "ORI" then Some(ImmOp.Ori)
+    elif mn == "XORI" then Some(ImmOp.Xori)
+    else None
+
+private shift_named(mn: string) -> Option[Shift] =
+    if mn == "SLLI" then Some(Shift.Slli)
+    elif mn == "SRLI" then Some(Shift.Srli)
+    elif mn == "SRAI" then Some(Shift.Srai)
+    else None
+
+private load_named(mn: string) -> Option[LoadWidth] =
+    if mn == "LB" then Some(LoadWidth.Lb)
+    elif mn == "LBU" then Some(LoadWidth.Lbu)
+    elif mn == "LH" then Some(LoadWidth.Lh)
+    elif mn == "LHU" then Some(LoadWidth.Lhu)
+    elif mn == "LW" then Some(LoadWidth.Lw)
+    else None
+
+private store_named(mn: string) -> Option[StoreWidth] =
+    if mn == "SB" then Some(StoreWidth.Sb)
+    elif mn == "SH" then Some(StoreWidth.Sh)
+    elif mn == "SW" then Some(StoreWidth.Sw)
+    else None
+
+private cond_named(mn: string) -> Option[Cond]
+    for n in 0..<16
+        if cond_name(cond(u32(n))) == mn then return Some(cond(u32(n)))
+
+    None
+
+// The system register `name` spells, in either case.
+private sys_named(name: string) -> Option[SysReg]
+    val upper = to_upper(name)
+
+    for n in 0..<10
+        val sr = sys_reg(u32(n)).unwrap()
+
+        if sys_reg_name(sr) == upper then return Some(sr)
+
+    None
+end sys_named
+
+// Whether `mn` is an instruction or alias the assembler knows.
+known(mn: string) -> bool =
+    alu_named(mn) is Some(_) || unary_named(mn) is Some(_) || imm_named(mn) is Some(_) || shift_named(mn) is Some(_) ||
+        load_named(mn) is Some(_) || store_named(mn) is Some(_) || cond_named(mn) is Some(_) || nullary(mn) is Some(_) ||
+        mn == "CMPI" || mn == "LUI" || mn == "ADDPC" || mn == "LINK" || mn == "UNLK" || mn == "MOVEM" || mn == "DBNZ" ||
+        mn == "JAL" || mn == "JALR" || mn == "MFSR" || mn == "MTSR" || mn == "XSR" || mn == "SWAP" || mn == "CAS" ||
+        mn == "COP" || mn == "MV" || mn == "CMP" || mn == "TST" || mn == "J" || mn == "CALL" || mn == "JR" ||
+        mn == "LI" || mn == "LA"
+
+// The instructions and aliases with no operands.
+private nullary(mn: string) -> Option[Inst] =
+    if mn == "SYSCALL" then Some(Inst.Syscall)
+    elif mn == "BREAK" then Some(Inst.Break)
+    elif mn == "ERET" then Some(Inst.Eret)
+    elif mn == "WAIT" then Some(Inst.Wait)
+    elif mn == "TLBP" then Some(Inst.Tlbp)
+    elif mn == "TLBWI" then Some(Inst.Tlbwi)
+    elif mn == "TLBWR" then Some(Inst.Tlbwr)
+    elif mn == "NOP" then Some(Inst.Op(AluOp.Add, Reg.R0, Reg.R0, Reg.R0))
+    elif mn == "RET" then Some(Inst.Jalr(Reg.R0, Reg.R14, 0))
+    else None
+
+// The operands of one statement, read against what its mnemonic takes.
+private struct Ops
+    a: *Asm
+    mn: string
+    head: Span
+    ops: Buf[Spanned[Operand]]
+
+    len(self) -> usize = self.ops.len()
+
+    span(self, i: usize) -> Span = self.ops[i].span
+
+    shape(self) -> Diagnostic =
+        error(self.head, s"${self.mn} is written ${syntax(self.mn)}; ${counted_operands(self.ops.len())} written here")
+
+    reg(self, i: usize) -> Result[Reg, Diagnostic] = self.ops[i].value match
+        Reg(r) -> Ok(r)
+        Pc -> Err(error(self.span(i), "pc is only a base register, inside brackets: '[pc + n]'"))
+        _ -> Err(error(self.span(i), s"expected a register, r0 to r15 (${self.mn} is written ${syntax(self.mn)})"))
+
+    value(self, i: usize) -> Result[Value, Diagnostic] = self.ops[i].value match
+        Value(e) -> eval(self.a, e)
+        Reg(_) -> Err(error(self.span(i), s"expected a value, found a register (${self.mn} is written ${syntax(self.mn)})"))
+        _ -> Err(error(self.span(i), s"expected a value (${self.mn} is written ${syntax(self.mn)})"))
+
+    mem(self, i: usize) -> Result[Mem, Diagnostic] = self.ops[i].value match
+        Mem(m) -> Ok(m)
+        _ -> Err(error(self.span(i), s"expected a memory operand in brackets (${self.mn} is written ${syntax(self.mn)})"))
+
+    // A constant from `lo` to `hi`, called `what` in the message.
+    constant(self, i: usize, lo: long, hi: long, what: string) -> Result[long, Diagnostic]
+        val v = self.value(i)?
+
+        v match
+            Const(k) ->
+                if k < lo || k > hi then
+                    Err(error(self.span(i), s"${what} is ${lo} to ${hi}, and this one is ${k}"))
+                else
+                    Ok(k)
+            _ -> Err(error(self.span(i), s"${what} must be a constant; an address is not known until the program is linked"))
+    end constant
+
+    // A 17-bit signed immediate: a constant, or `%lo(address)`.
+    imm17(self, i: usize) -> Result[Field17, Diagnostic] = self.ops[i].value match
+        Value(e) -> imm17_of(self.a, e, self.span(i))
+        Reg(_) -> Err(error(self.span(i), s"expected a value, found a register (${self.mn} is written ${syntax(self.mn)})"))
+        _ -> Err(error(self.span(i), s"expected a value (${self.mn} is written ${syntax(self.mn)})"))
+
+    // A branch or jump target: an address in this section, `.±n` or a label, as a halfword count;
+    // or anything else as a `B21` relocation.
+    target(self, i: usize) -> Result[Field21, Diagnostic]
+        val v = self.value(i)?
+
+        v match
+            At(Place(s, off)) if s == self.a.section ->
+                val delta = off - self.a.dot
+
+                if delta & 1 != 0 then
+                    return Err(error(self.span(i), s"the target is ${delta} bytes away; an instruction is at an even address"))
+
+                if delta < -0x20_0000 || delta > 0x1F_FFFE then
+                    return Err(error(self.span(i), s"the target is ${delta} bytes away, and a branch reaches −2097152…2097150"))
+
+                Ok(Field21(i21.wrap(delta / 2), None))
+            At(addr) -> Ok(Field21(0, Some(Fix(RelocKind.B21, addr, 0))))
+            Const(_) -> Err(error(self.span(i), "a target is a label or '.±n', an address rather than a number"))
+            _ -> Err(error(self.span(i), "a target is a label or '.±n'; %hi and %lo are for LUI and ORI"))
+    end target
+
+    // The system register operand `i` names.
+    sys(self, i: usize) -> Result[SysReg, Diagnostic]
+        val name = self.ops[i].value match
+            Value(e) -> self.a.nodes[e].value match
+                Name(n) -> n
+                _ -> ""
+            _ -> ""
+
+        sys_named(name) match
+            Some(sr) -> Ok(sr)
+            None -> Err(error(self.span(i), "expected a system register: STATUS, EPC, CAUSE, BADVADDR, SCRATCH, ENTRYHI, ENTRYLO, INDEX, RANDOM or SID"))
+    end sys
+end Ops
+
+private counted_operands(n: usize) -> string =
+    if n == 0 then "no operand is" elif n == 1 then "1 operand is" else s"${n} operands are"
+
+// A 17-bit field and the relocation that fills it, if any.
+struct Field17
+    imm: i17
+    fix: Option[Fix]
+
+// A 21-bit field and the relocation that fills it, if any.
+struct Field21
+    off: i21
+    fix: Option[Fix]
+
+private imm17_of(a: *Asm, e: usize, span: Span) -> Result[Field17, Diagnostic] = eval(a, e)? match
+    Const(k) ->
+        if k < -65536 || k > 65535 then
+            Err(error(span, s"a 17-bit immediate is −65536 to 65535, and this one is ${k}"))
+        else
+            Ok(Field17(i17.wrap(k), None))
+    Lo(addr) -> Ok(Field17(0, Some(Fix(RelocKind.Lo11, addr, 0))))
+    Hi(_) -> Err(error(span, "%hi(…) is LUI's field; the low part, %lo(…), is what a 17-bit immediate takes"))
+    At(_) -> Err(error(span, "an address does not fit a 17-bit immediate: load it with 'LA rd, address' or 'LI rd, address', or reach it as '[address]'"))
+
+// The address in `[e]`, reached from pc: a load, store or JALR with base pc and the distance as its
+// offset, or a `PCREL17` relocation.
+private pc_relative(a: *Asm, e: usize, span: Span) -> Result[Field17, Diagnostic] = eval(a, e)? match
+    At(Place(s, off)) if s == a.section ->
+        val delta = off - a.dot
+
+        if delta < -65536 || delta > 65535 then
+            Err(error(span, s"the address is ${delta} bytes away, and '[address]' reaches −65536…65535 from the instruction; load it with LA"))
+        else
+            Ok(Field17(i17.wrap(delta), None))
+    At(addr) -> Ok(Field17(0, Some(Fix(RelocKind.Pcrel17, addr, 0))))
+    Const(_) -> Err(error(span, "'[n]' with a number has no base: write '[rs + n]', or '[label]' for an address reached from pc"))
+    _ -> Err(error(span, "'[address]' takes an address; %hi and %lo go in '[rs + %lo(…)]'"))
+
+private with_fix(i: Inst, fix: Option[Fix]) -> Buf[Buf[Piece]] = only(Piece(i, fix))
+
+// The width-matching index scale: none for bytes, 2 for halfwords, 4 for words.
+private scale_ok(w: LoadWidth, scale: long) -> bool =
+    if w.size() == 1 then scale == 0 else scale == long(w.size())
+
+// A load from a memory operand.
+private load(o: Ops, w: LoadWidth) -> Result[Buf[Buf[Piece]], Diagnostic]
+    if o.len() != 2 then return Err(o.shape())
+
+    val rd = o.reg(0)?
+
+    o.mem(1)? match
+        Off(base, None) -> Ok(one(Inst.Load(w, rd, base, 0)))
+        Off(base, Some(e)) ->
+            val f = imm17_of(o.a, e, o.span(1))?
+
+            Ok(with_fix(Inst.Load(w, rd, base, f.imm), f.fix))
+        Idx(base, rt, scale) ->
+            if !scale_ok(w, scale) then
+                val want = if w.size() == 1 then s"[rs + rt] with no scale" else s"[rs + rt*${w.size()}]"
+
+                return Err(error(o.span(1), s"the index scale must match the access: ${o.mn} takes ${want}"))
+
+            Ok(one(Inst.LoadIdx(w, rd, base, rt)))
+        Post(base) -> Ok(one(Inst.LoadAuto(w, Auto.PostInc, rd, base)))
+        Pre(base) -> Ok(one(Inst.LoadAuto(w, Auto.PreDec, rd, base)))
+        Addr(e) ->
+            val f = pc_relative(o.a, e, o.span(1))?
+
+            Ok(with_fix(Inst.Load(w, rd, Reg.R0, f.imm), f.fix))
+end load
+
+// A store to a memory operand.
+private store(o: Ops, w: StoreWidth) -> Result[Buf[Buf[Piece]], Diagnostic]
+    if o.len() != 2 then return Err(o.shape())
+
+    val rv = o.reg(0)?
+
+    o.mem(1)? match
+        Off(base, None) -> Ok(one(Inst.Store(w, rv, base, 0)))
+        Off(base, Some(e)) ->
+            val f = imm17_of(o.a, e, o.span(1))?
+
+            Ok(with_fix(Inst.Store(w, rv, base, f.imm), f.fix))
+        Idx(_, _, _) -> Err(error(o.span(1), "there is no indexed store: '[rs + rt]' is for loads"))
+        Post(base) -> Ok(one(Inst.StoreAuto(w, Auto.PostInc, rv, base)))
+        Pre(base) -> Ok(one(Inst.StoreAuto(w, Auto.PreDec, rv, base)))
+        Addr(e) ->
+            val f = pc_relative(o.a, e, o.span(1))?
+
+            Ok(with_fix(Inst.Store(w, rv, Reg.R0, f.imm), f.fix))
+end store
+
+// `[rs]` with no offset, for SWAP, CAS and MOVEM.
+private plain_base(o: Ops, i: usize) -> Result[Reg, Diagnostic] = o.mem(i)? match
+    Off(base, None) -> Ok(base)
+    _ -> Err(error(o.span(i), s"${o.mn} takes its address as '[rs]', with no offset"))
+
+private movem(o: Ops) -> Result[Buf[Buf[Piece]], Diagnostic]
+    if o.len() != 2 then return Err(o.shape())
+
+    (o.ops[0].value, o.ops[1].value) match
+        (List(mask), Mem(m)) ->
+            m match
+                Off(base, None) -> Ok(one(Inst.Movem(true, false, base, mask)))
+                Post(base) -> Ok(one(Inst.Movem(true, true, base, mask)))
+                _ -> Err(error(o.span(1), "a MOVEM load reads from '[rs]' or '[rs]+'"))
+        (Mem(m), List(mask)) ->
+            m match
+                Off(base, None) -> Ok(one(Inst.Movem(false, false, base, mask)))
+                Pre(base) -> Ok(one(Inst.Movem(false, true, base, mask)))
+                _ -> Err(error(o.span(0), "a MOVEM store writes to '[rs]' or '-[rs]'"))
+        _ -> Err(o.shape())
+end movem
+
+// A branch or jump: `make` builds the instruction from the offset.
+private branch(o: Ops, i: usize, make: i21 -> Inst) -> Result[Buf[Buf[Piece]], Diagnostic]
+    val t = o.target(i)?
+
+    Ok(with_fix(make(t.off), t.fix))
+
+// `LI rd, value`: the shortest sequence that loads a 32-bit constant, or `LUI`/`ORI` with `HI21` and
+// `LO11` for an address.
+private load_immediate(o: Ops) -> Result[Buf[Buf[Piece]], Diagnostic]
+    if o.len() != 2 then return Err(o.shape())
+
+    val rd = o.reg(0)?
+
+    o.value(1)? match
+        Const(k) ->
+            if k < -0x8000_0000 || k > 0xFFFF_FFFF then
+                return Err(error(o.span(1), s"LI loads a 32-bit constant, −2147483648 to 4294967295, and this one is ${k}"))
+
+            Ok(constant_sequences(rd, u32.wrap(k)))
+        At(addr) ->
+            var out: Buf[Buf[Piece]] = buf()
+
+            out.push(pair(Piece(Inst.Lui(rd, 0), Some(Fix(RelocKind.Hi21, addr, 0))),
+                Piece(Inst.AluImm(ImmOp.Ori, rd, rd, 0), Some(Fix(RelocKind.Lo11, addr, 0)))))
+            Ok(out)
+        _ -> Err(error(o.span(1), "LI takes a constant or an address; %hi and %lo go in LUI and ORI"))
+end load_immediate
+
+// Every sequence that loads `u` into `rd`, the shorter kinds first; `LUI` then `ORI` always works.
+constant_sequences(rd: Reg, u: u32) -> Buf[Buf[Piece]]
+    var out: Buf[Buf[Piece]] = buf()
+    val s = long(i32.wrap(u))
+    val hi = u >> 11
+    val lo = u & 0x7FF
+
+    if s >= -65536 && s <= 65535 then out.push(single(piece(Inst.AluImm(ImmOp.Addi, rd, Reg.R0, i17.wrap(s)))))
+
+    if lo == 0 then out.push(single(piece(Inst.Lui(rd, u21.wrap(hi)))))
+
+    // LUI and a 16-bit ADDI of the remainder, −32 to 31 around a multiple of 2048.
+    if lo <= 31 then
+        out.push(pair(piece(Inst.Lui(rd, u21.wrap(hi))), piece(Inst.AluImm(ImmOp.Addi, rd, rd, i17.wrap(lo)))))
+
+    if lo >= 2016 then
+        out.push(pair(piece(Inst.Lui(rd, u21.wrap(hi + 1))), piece(Inst.AluImm(ImmOp.Addi, rd, rd, i17.wrap(long(lo) - 2048)))))
+
+    // A 17-bit constant shifted left: ADDI then SLLI.
+    for k in 1..<32
+        val base = s >> k
+
+        if base << k == s && base >= -65536 && base <= 65535 then
+            out.push(pair(piece(Inst.AluImm(ImmOp.Addi, rd, Reg.R0, i17.wrap(base))), piece(Inst.Shi(Shift.Slli, rd, rd, u5.wrap(k)))))
+            break
+
+    out.push(pair(piece(Inst.Lui(rd, u21.wrap(hi))), piece(Inst.AluImm(ImmOp.Ori, rd, rd, i17.wrap(lo)))))
+    out
+end constant_sequences
+
+// `LA rd, address`: ADDPC and ADDI, the address reached from pc so the code runs wherever it is put.
+private load_address(o: Ops) -> Result[Buf[Buf[Piece]], Diagnostic]
+    if o.len() != 2 then return Err(o.shape())
+
+    val rd = o.reg(0)?
+    var out: Buf[Buf[Piece]] = buf()
+
+    o.value(1)? match
+        At(Place(s, off)) if s == o.a.section ->
+            val d = off - o.a.dot
+
+            if d < -0x8000_0000 || d > 0x7FFF_FFFF then return Err(error(o.span(1), "the address is out of reach"))
+
+            out.push(pair(piece(Inst.Addpc(rd, i21.wrap(d >> 11))), piece(Inst.AluImm(ImmOp.Addi, rd, rd, i17.wrap(d & 0x7FF)))))
+        At(addr) ->
+            out.push(pair(Piece(Inst.Addpc(rd, 0), Some(Fix(RelocKind.Pchi21, addr, 0))),
+                Piece(Inst.AluImm(ImmOp.Addi, rd, rd, 0), Some(Fix(RelocKind.Pclo11, addr, 4)))))
+        Const(_) -> return Err(error(o.span(1), "LA takes an address; a number is loaded with 'LI rd, n'"))
+        _ -> return Err(error(o.span(1), "LA takes an address; %hi and %lo go in LUI and ORI"))
+
+    Ok(out)
+end load_address
+
+// The register `JR rs` and `JALR rs` jump through. It is a base, where r0 is pc, so `JR r0` would jump
+// to itself, as the 16-bit form `docs/isa.md` makes illegal for that reason would.
+private jump_base(o: Ops) -> Result[Reg, Diagnostic]
+    val r = o.reg(0)?
+
+    if r == Reg.R0 then
+        return Err(error(o.span(0), s"'${o.mn} r0' would jump to itself: r0 as a base is pc"))
+
+    Ok(r)
+end jump_base
+
+// The candidates for instruction statement `mn` with `ops`, evaluated at the statement `a` is at.
+build(a: *Asm, mn: string, ops: Buf[Spanned[Operand]], head: Span) -> Result[Buf[Buf[Piece]], Diagnostic]
+    val o = Ops(a, mn, head, ops)
+    val n = ops.len()
+
+    if nullary(mn) is Some(i) then
+        if n != 0 then return Err(error(head, s"${mn} takes no operands"))
+
+        return Ok(one(i))
+
+    if alu_named(mn) is Some(op) then
+        if n == 3 then return Ok(one(Inst.Op(op, o.reg(0)?, o.reg(1)?, o.reg(2)?)))
+
+        if n == 2 && two_operand(mn) then
+            val rd = o.reg(0)?
+
+            return Ok(one(Inst.Op(op, rd, rd, o.reg(1)?)))
+
+        return Err(o.shape())
+
+    if unary_named(mn) is Some(op) then
+        if n == 2 then return Ok(one(Inst.Unary(op, o.reg(0)?, o.reg(1)?)))
+
+        if n == 1 && op != UnaryOp.Clz then
+            val rd = o.reg(0)?
+
+            return Ok(one(Inst.Unary(op, rd, rd)))
+
+        return Err(o.shape())
+
+    if imm_named(mn) is Some(op) then
+        if n == 3 then
+            val rd = o.reg(0)?
+            val rs = o.reg(1)?
+            val f = o.imm17(2)?
+
+            return Ok(with_fix(Inst.AluImm(op, rd, rs, f.imm), f.fix))
+
+        if n == 2 && op == ImmOp.Addi then
+            val rd = o.reg(0)?
+            val f = o.imm17(1)?
+
+            return Ok(with_fix(Inst.AluImm(op, rd, rd, f.imm), f.fix))
+
+        return Err(o.shape())
+
+    if shift_named(mn) is Some(kind) then
+        if n == 3 then
+            val rd = o.reg(0)?
+            val rs = o.reg(1)?
+
+            return Ok(one(Inst.Shi(kind, rd, rs, u5.wrap(o.constant(2, 0, 31, "a shift amount")?))))
+
+        if n == 2 then
+            val rd = o.reg(0)?
+
+            return Ok(one(Inst.Shi(kind, rd, rd, u5.wrap(o.constant(1, 0, 31, "a shift amount")?))))
+
+        return Err(o.shape())
+
+    if load_named(mn) is Some(w) then return load(o, w)
+
+    if store_named(mn) is Some(w) then return store(o, w)
+
+    if cond_named(mn) is Some(c) then
+        if n != 1 then return Err(o.shape())
+
+        return branch(o, 0, off -> Inst.Bcc(c, off))
+
+    if mn == "CMPI" then
+        if n != 2 then return Err(o.shape())
+
+        val rs = o.reg(0)?
+        val f = o.imm17(1)?
+
+        return Ok(with_fix(Inst.Cmpi(rs, f.imm), f.fix))
+
+    if mn == "LUI" then
+        if n != 2 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+
+        return o.value(1)? match
+            Const(k) ->
+                if k < 0 || k > 0x1F_FFFF then
+                    Err(error(o.span(1), s"LUI's immediate is 0 to 0x1FFFFF, and this one is ${k}"))
+                else
+                    Ok(one(Inst.Lui(rd, u21.wrap(k))))
+            Hi(addr) -> Ok(with_fix(Inst.Lui(rd, 0), Some(Fix(RelocKind.Hi21, addr, 0))))
+            _ -> Err(error(o.span(1), "LUI takes a constant or %hi(address)"))
+
+    if mn == "ADDPC" then
+        if n != 2 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+
+        return Ok(one(Inst.Addpc(rd, i21.wrap(o.constant(1, -0x10_0000, 0xF_FFFF, "ADDPC's immediate")?))))
+
+    if mn == "LINK" then
+        if n != 2 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+
+        return Ok(one(Inst.Link(rd, i17.wrap(o.constant(1, -65536, 65535, "a 17-bit immediate")?))))
+
+    if mn == "UNLK" then
+        if n != 1 then return Err(o.shape())
+
+        return Ok(one(Inst.Unlk(o.reg(0)?)))
+
+    if mn == "MOVEM" then return movem(o)
+
+    if mn == "DBNZ" then
+        if n != 2 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+
+        return branch(o, 1, off -> Inst.Dbnz(rd, off))
+
+    if mn == "JAL" then
+        if n != 2 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+
+        return branch(o, 1, off -> Inst.Jal(rd, off))
+
+    if mn == "J" || mn == "CALL" then
+        if n != 1 then return Err(o.shape())
+
+        val rd = if mn == "J" then Reg.R0 else Reg.R14
+
+        return branch(o, 0, off -> Inst.Jal(rd, off))
+
+    if mn == "JALR" then
+        // `JALR rs` is the 16-bit form's spelling of `JALR r14, [rs]`.
+        if n == 1 then return Ok(one(Inst.Jalr(Reg.R14, jump_base(o)?, 0)))
+
+        if n != 2 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+
+        return o.mem(1)? match
+            Off(base, None) -> Ok(one(Inst.Jalr(rd, base, 0)))
+            Off(base, Some(e)) ->
+                val f = imm17_of(a, e, o.span(1))?
+
+                Ok(with_fix(Inst.Jalr(rd, base, f.imm), f.fix))
+            Addr(e) ->
+                val f = pc_relative(a, e, o.span(1))?
+
+                Ok(with_fix(Inst.Jalr(rd, Reg.R0, f.imm), f.fix))
+            _ -> Err(error(o.span(1), "JALR jumps to '[rs]', '[rs ± n]' or '[address]'"))
+
+    if mn == "JR" then
+        if n != 1 then return Err(o.shape())
+
+        return Ok(one(Inst.Jalr(Reg.R0, jump_base(o)?, 0)))
+
+    if mn == "MFSR" || mn == "XSR" then
+        if n != 2 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+        val sr = o.sys(1)?
+
+        return Ok(one(if mn == "MFSR" then Inst.Mfsr(rd, sr) else Inst.Xsr(rd, sr)))
+
+    if mn == "MTSR" then
+        if n != 2 then return Err(o.shape())
+
+        val sr = o.sys(0)?
+
+        return Ok(one(Inst.Mtsr(sr, o.reg(1)?)))
+
+    if mn == "SWAP" then
+        if n != 2 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+
+        return Ok(one(Inst.Swap(rd, plain_base(o, 1)?)))
+
+    if mn == "CAS" then
+        if n != 3 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+        val rt = o.reg(1)?
+
+        return Ok(one(Inst.Cas(rd, rt, plain_base(o, 2)?)))
+
+    if mn == "COP" then
+        if n != 1 then return Err(o.shape())
+
+        return Ok(one(Inst.Cop(u25.wrap(o.constant(0, 0, 0x1FF_FFFF, "COP's field")?))))
+
+    if mn == "MV" then
+        if n != 2 then return Err(o.shape())
+
+        return Ok(one(Inst.Op(AluOp.Add, o.reg(0)?, o.reg(1)?, Reg.R0)))
+
+    if mn == "CMP" then
+        if n != 2 then return Err(o.shape())
+
+        return Ok(one(Inst.Op(AluOp.Sub, Reg.R0, o.reg(0)?, o.reg(1)?)))
+
+    if mn == "TST" then
+        if n != 1 then return Err(o.shape())
+
+        return Ok(one(Inst.Op(AluOp.Or, Reg.R0, o.reg(0)?, Reg.R0)))
+
+    if mn == "LI" then return load_immediate(o)
+
+    if mn == "LA" then return load_address(o)
+
+    Err(error(head, s"'${mn}' is not an instruction of the 48K"))
+end build
+
+// Why `i`, which `isa.legal` refuses, is illegal: the reference's own reason where it names one.
+illegal_reason(i: Inst) -> string
+    val why = i match
+        Dbnz(_, _) -> "DBNZ cannot count in r0"
+        Link(_, _) -> "LINK's frame pointer cannot be r0 or r15"
+        Unlk(_) -> "UNLK's frame pointer cannot be r0 or r15"
+        Cas(_, _, _) -> "CAS needs a destination other than r0"
+        LoadAuto(_, _, _, _) -> "an auto-modify load cannot write back pc"
+        StoreAuto(_, _, _, _) -> "an auto-modify store cannot write back pc"
+        Movem(load, wb, rs, mask) ->
+            if !load && mask & 1 != 0 then "a MOVEM store cannot save pc"
+            elif wb && rs == Reg.R0 then "MOVEM cannot write back pc"
+            else "a MOVEM load with writeback cannot load its own base"
+        _ -> "docs/isa.md reserves this encoding"
+
+    s"'${format(i)}' is not a legal instruction: ${why}"
+end illegal_reason

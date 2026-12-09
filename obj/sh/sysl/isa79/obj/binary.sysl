@@ -1,0 +1,278 @@
+module sh.sysl.isa79.obj
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.text.from_utf8_lossy
+
+// The `.k48o` file: `write` lays an `Object` out and `read` takes one back, exactly as
+// `docs/object-format.md` § Object file has it — header, sections, symbols, relocations, string
+// table, every multi-byte field little-endian.
+//
+// **`read` checks everything it can see without the rest of a link**: the magic and version, that
+// every count is matched by bytes, that a `bss` section is the only kind with no contents, that an
+// alignment is at most 4096, that every section and symbol index points at something, that a
+// relocation's word lies inside a section with contents, that every name is a NUL-terminated string
+// inside the table, and that nothing trails the table.
+
+// The header: magic `K48O`, version 1, then a u16 and three u32 counts.
+private val header_len: usize = 19
+
+// Why a file was refused, with the byte offset where it was found to be wrong.
+struct ObjError derives Eq, Display
+    at: usize
+    message: string
+
+private[obj] push16(out: *Buf[u8], v: u16)
+    out.push(u8.wrap(v))
+    out.push(u8.wrap(v >> 8))
+
+private[obj] push32(out: *Buf[u8], v: u32)
+    for k in 0..<4
+        out.push(u8.wrap(v >> (8 * k)))
+
+// The string table being built, each distinct name once.
+private[obj] struct Strings
+    bytes: Buf[u8]
+    seen: Map[string, u32]
+
+    offset_of(*self, name: string) -> u32
+        self.seen.get(name) match
+            Some(at) -> return at
+            None -> ()
+
+        val at = u32.wrap(self.bytes.len())
+
+        self.bytes.extend(name.bytes)
+        self.bytes.push(0)
+        self.seen.put(name, at)
+        at
+    end offset_of
+end Strings
+
+// `o` as the bytes of a `.k48o` file. The caller keeps the section count under 65534, which the
+// assembler does by construction.
+write(o: Object) -> Buf[u8]
+    var strings = Strings(buf(), map())
+    var body: Buf[u8] = buf()
+
+    for i in 0..<o.sections.len()
+        val s = o.sections[i]
+
+        push32(&body, strings.offset_of(s.name))
+        body.push(kind_code(s.kind))
+        body.push(s.align_log2)
+        push32(&body, s.size)
+
+        if s.kind != Bss then body.extend(s.bytes.view())
+
+    for i in 0..<o.symbols.len()
+        val y = o.symbols[i]
+
+        push32(&body, strings.offset_of(y.name))
+        push16(&body, y.section)
+        body.push(if y.global then 1 else 0)
+        push32(&body, y.value)
+
+    for i in 0..<o.relocs.len()
+        val r = o.relocs[i]
+
+        push16(&body, r.section)
+        body.push(reloc_code(r.kind))
+        push32(&body, r.offset)
+        push32(&body, r.symbol)
+        push32(&body, u32.wrap(r.addend))
+
+    var out: Buf[u8] = buf()
+
+    out.extend("K48O".bytes)
+    out.push(1)
+    push16(&out, u16.wrap(o.sections.len()))
+    push32(&out, u32.wrap(o.symbols.len()))
+    push32(&out, u32.wrap(o.relocs.len()))
+    push32(&out, u32.wrap(strings.bytes.len()))
+    out.extend(body.view())
+    out.extend(strings.bytes.view())
+    out
+end write
+
+// A cursor over a file's bytes that refuses to read past the end.
+private[obj] struct Reader
+    bytes: []const u8
+    at: usize
+
+    need(self, n: usize, what: string) -> Result[unit, ObjError] =
+        if self.bytes.len - self.at < n then
+            Err(ObjError(self.at, s"the file ends inside ${what}"))
+        else
+            Ok(())
+
+    byte(*self, what: string) -> Result[u8, ObjError]
+        self.need(1, what)?
+
+        val v = self.bytes[self.at]
+
+        self.at += 1
+        Ok(v)
+    end byte
+
+    half(*self, what: string) -> Result[u16, ObjError]
+        self.need(2, what)?
+
+        val v = u16(self.bytes[self.at]) | (u16(self.bytes[self.at + 1]) << 8)
+
+        self.at += 2
+        Ok(v)
+    end half
+
+    word(*self, what: string) -> Result[u32, ObjError]
+        self.need(4, what)?
+
+        var v: u32 = 0
+
+        for k in 0..<4
+            v |= u32(self.bytes[self.at + k]) << (8 * k)
+
+        self.at += 4
+        Ok(v)
+    end word
+end Reader
+
+// The name at `offset` in the string table `table`, which starts at file offset `base`.
+private[obj] name_at(table: []const u8, base: usize, offset: u32, what: string) -> Result[string, ObjError]
+    val start = usize(offset)
+
+    if start >= table.len then
+        return Err(ObjError(base, s"${what} names string offset ${offset}, past the end of the ${table.len}-byte string table"))
+
+    var end = start
+
+    while end < table.len && table[end] != 0
+        end += 1
+
+    if end == table.len then
+        return Err(ObjError(base + start, s"${what}'s name at string offset ${offset} has no NUL before the table ends"))
+
+    Ok(from_utf8_lossy(table[start..<end]))
+end name_at
+
+// The object a `.k48o` file holds, or why it is not one.
+read(bytes: []const u8) -> Result[Object, ObjError]
+    var r = Reader(bytes, 0)
+
+    r.need(header_len, "the header")?
+
+    if bytes[0] != u8('K') || bytes[1] != u8('4') || bytes[2] != u8('8') || bytes[3] != u8('O') then
+        return Err(ObjError(0, "not a 48K object: the file does not begin with 'K48O'"))
+
+    if bytes[4] != 1 then
+        return Err(ObjError(4, s"object format version ${bytes[4]}; this reader knows version 1"))
+
+    r.at = 5
+
+    val nsections = r.half("the header")?
+    val nsymbols = r.word("the header")?
+    val nrelocs = r.word("the header")?
+    val nstrings = r.word("the header")?
+
+    if nsections >= ABSOLUTE then
+        return Err(ObjError(5, s"the header counts ${nsections} sections; 0xFFFE and 0xFFFF are the absolute and undefined markers"))
+
+    // Names are offsets into a table that comes last, so they are kept and resolved once it is found.
+    var section_names: Buf[u32] = buf()
+    var sections: Buf[Section] = buf()
+
+    for i in 0..<usize(nsections)
+        val at = r.at
+        val name = r.word("a section entry")?
+        val code = r.byte("a section entry")?
+        val align = r.byte("a section entry")?
+        val size = r.word("a section entry")?
+        val kind = kind_of(code) match
+            Some(k) -> k
+            None -> return Err(ObjError(at + 4, s"section ${i} has kind ${code}; the kinds are 0 text, 1 rodata, 2 data, 3 bss"))
+
+        if align > MAX_ALIGN_LOG2 then
+            return Err(ObjError(at + 5, s"section ${i} asks for alignment 2^${align}; the largest is 2^${MAX_ALIGN_LOG2}"))
+
+        var contents: Buf[u8] = buf()
+
+        if kind != Bss then
+            r.need(usize(size), s"the contents of section ${i}")?
+            contents.extend(bytes[r.at..<r.at + usize(size)])
+            r.at += usize(size)
+
+        section_names.push(name)
+        sections.push(Section("", kind, align, size, contents))
+
+    var symbol_names: Buf[u32] = buf()
+    var symbols: Buf[Symbol] = buf()
+
+    for i in 0..<usize(nsymbols)
+        val at = r.at
+        val name = r.word("a symbol entry")?
+        val section = r.half("a symbol entry")?
+        val binding = r.byte("a symbol entry")?
+        val value = r.word("a symbol entry")?
+
+        if section != UNDEFINED && section != ABSOLUTE && section >= nsections then
+            return Err(ObjError(at + 4, s"symbol ${i} is in section ${section}, and the object has ${nsections}"))
+
+        if binding > 1 then
+            return Err(ObjError(at + 6, s"symbol ${i} has binding ${binding}; a binding is 0 local or 1 global"))
+
+        if section == UNDEFINED && binding == 0 then
+            return Err(ObjError(at + 6, s"symbol ${i} is undefined and local; an import is global"))
+
+        symbol_names.push(name)
+        symbols.push(Symbol("", section, binding == 1, value))
+
+    var relocs: Buf[Reloc] = buf()
+
+    for i in 0..<usize(nrelocs)
+        val at = r.at
+        val section = r.half("a relocation entry")?
+        val code = r.byte("a relocation entry")?
+        val offset = r.word("a relocation entry")?
+        val symbol = r.word("a relocation entry")?
+        val addend = r.word("a relocation entry")?
+        val kind = reloc_of(code) match
+            Some(k) -> k
+            None -> return Err(ObjError(at + 2, s"relocation ${i} has type ${code}; the types are 1 to 7"))
+
+        if section >= nsections then
+            return Err(ObjError(at, s"relocation ${i} patches section ${section}, and the object has ${nsections}"))
+
+        val target = sections[usize(section)]
+
+        if target.kind == Bss then
+            return Err(ObjError(at, s"relocation ${i} patches a bss section, which has no contents"))
+
+        if ulong(offset) + ulong(RELOC_WIDTH) > ulong(target.size) then
+            return Err(ObjError(at + 3, s"relocation ${i} patches offset ${offset}, outside its ${target.size}-byte section"))
+
+        if symbol >= nsymbols then
+            return Err(ObjError(at + 7, s"relocation ${i} names symbol ${symbol}, and the object has ${nsymbols}"))
+
+        relocs.push(Reloc(section, kind, offset, symbol, i32.wrap(addend)))
+
+    val base = r.at
+
+    r.need(usize(nstrings), "the string table")?
+
+    val table = bytes[base..<base + usize(nstrings)]
+
+    if base + usize(nstrings) != bytes.len then
+        return Err(ObjError(base + usize(nstrings), s"${bytes.len - base - usize(nstrings)} bytes follow the string table"))
+
+    for i in 0..<sections.len()
+        val s = sections[i]
+
+        sections[i] = Section(name_at(table, base, section_names[i], s"section ${i}")?, s.kind, s.align_log2, s.size, s.bytes)
+
+    for i in 0..<symbols.len()
+        val y = symbols[i]
+
+        symbols[i] = Symbol(name_at(table, base, symbol_names[i], s"symbol ${i}")?, y.section, y.global, y.value)
+
+    Ok(Object(sections, symbols, relocs))
+end read

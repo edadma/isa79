@@ -1,0 +1,76 @@
+module sh.sysl.isa79.asm
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.text.str_builder
+import obj.sh.sysl.isa79.obj.Object
+import sh.sysl.parsing.source_of
+
+// What the assembler tests share: assembling a text that must assemble, one that must be refused,
+// and showing bytes so a mismatch reads as two hex dumps.
+
+// `b` as `03 14 B8`.
+hex(b: []const u8) -> string
+    var s = str_builder()
+
+    for i in 0..<b.len
+        if i > 0 then s.push(" ")
+
+        s.push(f"${b[i]}%02X")
+
+    s.finish()
+end hex
+
+// The object `text` assembles to; any error fails the test with the rendered report.
+assembled(text: string) -> Object
+    val src = source_of("t.s", text)
+    val r = assemble(src)
+
+    if r.report.has_errors() then panic(s"refused:\n${r.report.render(src)}")
+
+    r.object
+end assembled
+
+// The contents of section `k` of `text`'s object, as hex.
+section_hex(text: string, k: usize) -> string = hex(assembled(text).sections[k].bytes.view())
+
+// The contents of the first section of `text`'s object, as hex.
+text_hex(text: string) -> string = section_hex(text, 0)
+
+// Every error message `text` is refused with.
+refusals(text: string) -> Buf[string]
+    val r = assemble(source_of("t.s", text))
+    var out: Buf[string] = buf()
+
+    for i in 0..<r.report.len()
+        val d = r.report.at(i)
+
+        if d.is_error() then out.push(d.message)
+
+    out
+end refusals
+
+// That `text` is refused, and one of the messages contains `want`.
+assert_refused(text: string, want: string)
+    val got = refusals(text)
+
+    for i in 0..<got.len()
+        if got[i].contains(want) then return
+
+    var all = str_builder()
+
+    for i in 0..<got.len()
+        all.push(s"\n  ${got[i]}")
+
+    panic(s"no refusal of '${text}' mentions '${want}'; the refusals were:${all.finish()}")
+end assert_refused
+
+// `h` as two bytes, little-endian, in hex.
+half_hex(h: u16) -> string = hex([u8.wrap(h), u8.wrap(h >> 8)])
+
+// `w` as four bytes, little-endian, in hex.
+word_hex(w: u32) -> string = hex([u8.wrap(w), u8.wrap(w >> 8), u8.wrap(w >> 16), u8.wrap(w >> 24)])
+
+// The little-endian word at `at` of `b`.
+word_at(b: Buf[u8], at: usize) -> u32 =
+    u32(b[at]) | u32(b[at + 1]) << 8 | u32(b[at + 2]) << 16 | u32(b[at + 3]) << 24

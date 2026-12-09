@@ -1,0 +1,219 @@
+module sh.sysl.isa79.obj
+@tests
+
+import sysl.buf.{Buf, buf}
+
+// The writer against the reader, the layout byte by byte, and the reader against files that are
+// not objects.
+
+bytes_of(xs: []const u8) -> Buf[u8]
+    var b: Buf[u8] = buf()
+
+    b.extend(xs)
+    b
+
+// An object with one of everything: every section kind with contents and a bss, local, global,
+// absolute and undefined symbols, every relocation type, the extreme addends, and a symbol sharing a
+// name with a section (so the string table has to share one entry).
+sample() -> Object
+    var o = object()
+
+    o.sections.push(Section(".text", Text, 1, 16, bytes_of([0x03, 0, 0, 0, 0x01, 0, 0x03, 0, 0, 0, 0x03, 0, 0, 0, 0, 0])))
+    o.sections.push(Section(".rodata", Rodata, 2, 4, bytes_of([1, 2, 3, 4])))
+    o.sections.push(Section(".data", Data, 12, 8, bytes_of([0, 0, 0, 0, 0x2A, 0, 0, 0])))
+    o.sections.push(Section(".bss", Bss, 3, 70000, buf()))
+    o.symbols.push(Symbol(".text", 0, false, 0))
+    o.symbols.push(Symbol("main", 0, true, 0))
+    o.symbols.push(Symbol("loop", 0, false, 6))
+    o.symbols.push(Symbol("limit", ABSOLUTE, true, 0xDEAD_BEEF))
+    o.symbols.push(Symbol("putchar", UNDEFINED, true, 0))
+    o.relocs.push(Reloc(0, Hi21, 0, 4, 0))
+    o.relocs.push(Reloc(0, Lo11, 6, 4, 0))
+    o.relocs.push(Reloc(0, Pchi21, 10, 4, 2147483647))
+    o.relocs.push(Reloc(0, Pclo11, 12, 4, -2147483648))
+    o.relocs.push(Reloc(0, Pcrel17, 0, 2, -4))
+    o.relocs.push(Reloc(0, B21, 6, 1, 0))
+    o.relocs.push(Reloc(2, Abs32, 0, 0, 12))
+    o.relocs.push(Reloc(2, Abs32, 4, 3, 0))
+    o
+end sample
+
+assert_same(a: Object, b: Object)
+    assert_eq(a.sections.len(), b.sections.len())
+
+    for i in 0..<a.sections.len()
+        val x = a.sections[i]
+        val y = b.sections[i]
+
+        assert_eq(x.name, y.name)
+        assert_eq(x.kind, y.kind)
+        assert_eq(x.align_log2, y.align_log2)
+        assert_eq(x.size, y.size)
+        assert_eq(x.bytes.len(), y.bytes.len())
+
+        for j in 0..<x.bytes.len()
+            assert_eq(x.bytes[j], y.bytes[j])
+
+    assert_eq(a.symbols.len(), b.symbols.len())
+
+    for i in 0..<a.symbols.len()
+        val x = a.symbols[i]
+        val y = b.symbols[i]
+
+        assert_eq(x.name, y.name)
+        assert_eq(x.section, y.section)
+        assert_eq(x.global, y.global)
+        assert_eq(x.value, y.value)
+
+    assert_eq(a.relocs.len(), b.relocs.len())
+
+    for i in 0..<a.relocs.len()
+        val x = a.relocs[i]
+        val y = b.relocs[i]
+
+        assert_eq(x.section, y.section)
+        assert_eq(x.kind, y.kind)
+        assert_eq(x.offset, y.offset)
+        assert_eq(x.symbol, y.symbol)
+        assert_eq(x.addend, y.addend)
+end assert_same
+
+private must_read(bytes: []const u8) -> Object = read(bytes) match
+    Ok(o) -> o
+    Err(e) -> panic(s"refused at ${e.at}: ${e.message}")
+
+private refusal(bytes: []const u8) -> ObjError = read(bytes) match
+    Ok(_) -> panic("an object was read out of bytes that are not one")
+    Err(e) -> e
+
+@test
+obj_round_trip_keeps_everything()
+    val o = sample()
+
+    assert_same(must_read(write(o).view()), o)
+
+@test
+obj_empty_object_round_trips()
+    val bytes = write(object())
+
+    assert_eq(bytes.len(), 19)
+    assert_same(must_read(bytes.view()), object())
+
+// The layout spelled out byte by byte for a small object, against the tables in the spec.
+@test
+obj_layout_spelled_out()
+    var o = object()
+
+    o.sections.push(Section(".text", Text, 1, 4, bytes_of([0x03, 0x00, 0x00, 0x00])))
+    o.sections.push(Section(".bss", Bss, 2, 0x0102_0304, buf()))
+    o.symbols.push(Symbol("f", 0, true, 2))
+    o.symbols.push(Symbol("g", UNDEFINED, true, 0))
+    o.relocs.push(Reloc(0, B21, 0, 1, -1))
+
+    val want: []u8 = [
+        // Header: magic, version, 2 sections, 2 symbols, 1 relocation, 15 bytes of strings.
+        0x4B, 0x34, 0x38, 0x4F, 1, 2, 0, 2, 0, 0, 0, 1, 0, 0, 0, 15, 0, 0, 0,
+        // .text: name 0, kind 0, align 2^1, size 4, contents.
+        0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 0x03, 0x00, 0x00, 0x00,
+        // .bss: name 6, kind 3, align 2^2, size 0x01020304, no contents.
+        6, 0, 0, 0, 3, 2, 0x04, 0x03, 0x02, 0x01,
+        // f: name 11, section 0, global, value 2.
+        11, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0,
+        // g: name 13, undefined, global, value 0.
+        13, 0, 0, 0, 0xFF, 0xFF, 1, 0, 0, 0, 0,
+        // The relocation: section 0, type 7, offset 0, symbol 1, addend −1.
+        0, 0, 7, 0, 0, 0, 0, 1, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF,
+        // ".text\0.bss\0f\0g\0"
+        0x2E, 0x74, 0x65, 0x78, 0x74, 0, 0x2E, 0x62, 0x73, 0x73, 0, 0x66, 0, 0x67, 0]
+    val got = write(o)
+
+    assert_eq(got.len(), want.len)
+
+    for i in 0..<want.len
+        assert_eq(got[i], want[i])
+end obj_layout_spelled_out
+
+// Each distinct name is stored once: a symbol named like its section shares the section's entry.
+@test
+obj_string_table_shares_names()
+    var o = object()
+
+    o.sections.push(Section(".data", Data, 0, 0, buf()))
+    o.symbols.push(Symbol(".data", 0, false, 0))
+    o.symbols.push(Symbol(".data", 0, true, 0))
+
+    val bytes = write(o)
+
+    // 19 header + 10 section + 2 × 11 symbols, then ".data\0" once.
+    assert_eq(bytes.len(), 19 + 10 + 22 + 6)
+end obj_string_table_shares_names
+
+// A copy of `b` with the byte at `at` replaced by `v`.
+private patched(b: Buf[u8], at: usize, v: u8) -> Buf[u8]
+    var c = bytes_of(b.view())
+
+    c[at] = v
+    c
+
+@test
+obj_reader_refuses_what_is_not_an_object()
+    val good = write(sample())
+
+    assert_eq(refusal([]).message, "the file ends inside the header")
+    assert_eq(refusal(patched(good, 0, u8('B')).view()).at, 0)
+    assert_eq(refusal(patched(good, 4, 2).view()).message, "object format version 2; this reader knows version 1")
+    // Every truncation is refused somewhere, never read as a shorter object.
+    for n in 0..<good.len()
+        val _ = refusal(good.view()[0..<n])
+    // A byte after the string table.
+    var longer = bytes_of(good.view())
+
+    longer.push(0)
+    assert_eq(refusal(longer.view()).message, "1 bytes follow the string table")
+end obj_reader_refuses_what_is_not_an_object
+
+@test
+obj_reader_refuses_bad_entries()
+    // Section 0's kind byte is at 19 + 4, its alignment at 19 + 5.
+    assert_eq(refusal(patched(write(sample()), 23, 4).view()).message, "section 0 has kind 4; the kinds are 0 text, 1 rodata, 2 data, 3 bss")
+    assert_eq(refusal(patched(write(sample()), 24, 13).view()).message, "section 0 asks for alignment 2^13; the largest is 2^12")
+
+    // One section, one symbol, one relocation, each field wrong in turn.
+    var o = object()
+
+    o.sections.push(Section(".text", Text, 1, 4, bytes_of([0x03, 0, 0, 0])))
+    o.sections.push(Section(".bss", Bss, 0, 8, buf()))
+    o.symbols.push(Symbol("f", 0, true, 0))
+    o.relocs.push(Reloc(0, Abs32, 0, 0, 0))
+
+    val base = write(o)
+    // Header 19, .text 14, .bss 10: the symbol starts at 43, the relocation at 54.
+    val sym = 43
+    val rel = 54
+
+    assert_eq(refusal(patched(base, sym + 4, 2).view()).message, "symbol 0 is in section 2, and the object has 2")
+    assert_eq(refusal(patched(base, sym + 6, 2).view()).message, "symbol 0 has binding 2; a binding is 0 local or 1 global")
+    assert_eq(refusal(patched(patched(patched(base, sym + 4, 0xFF), sym + 5, 0xFF), sym + 6, 0).view()).message,
+        "symbol 0 is undefined and local; an import is global")
+    assert_eq(refusal(patched(base, rel + 2, 8).view()).message, "relocation 0 has type 8; the types are 1 to 7")
+    assert_eq(refusal(patched(base, rel + 2, 0).view()).message, "relocation 0 has type 0; the types are 1 to 7")
+    assert_eq(refusal(patched(base, rel, 2).view()).message, "relocation 0 patches section 2, and the object has 2")
+    assert_eq(refusal(patched(base, rel, 1).view()).message, "relocation 0 patches a bss section, which has no contents")
+    assert_eq(refusal(patched(base, rel + 3, 1).view()).message, "relocation 0 patches offset 1, outside its 4-byte section")
+    assert_eq(refusal(patched(base, rel + 7, 1).view()).message, "relocation 0 names symbol 1, and the object has 1")
+    // A name offset past the table.
+    assert_eq(refusal(patched(base, sym, 40).view()).message, "symbol 0 names string offset 40, past the end of the 13-byte string table")
+end obj_reader_refuses_bad_entries
+
+// Every relocation type's code survives the trip, and the codes are the documented 1 to 7.
+@test
+obj_reloc_codes()
+    val kinds: []RelocKind = [Abs32, Hi21, Lo11, Pchi21, Pclo11, Pcrel17, B21]
+
+    for i in 0..<kinds.len
+        assert_eq(reloc_code(kinds[i]), u8(i + 1))
+        assert_eq(reloc_of(u8(i + 1)), Some(kinds[i]))
+
+    assert_eq(reloc_of(0), None)
+    assert_eq(reloc_of(8), None)
+end obj_reloc_codes

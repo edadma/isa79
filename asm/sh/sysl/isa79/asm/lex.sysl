@@ -1,0 +1,188 @@
+module sh.sysl.isa79.asm
+
+import sysl.buf.{Buf, buf}
+import sysl.slices.contains
+import sysl.text.from_utf8_lossy
+import sh.sysl.parsing.{Report, Scanner, Source, Spanned, error, is_digit, is_ident_cont, is_ident_start,
+    read_char_literal, read_integer, read_quoted, scanner, where}
+
+// Assembly text to tokens.
+//
+// **The assembler is line-oriented and the token stream says so**: every line ends in a `Newline`
+// token, the last one included, so a statement is everything up to the next `Newline` and a parser
+// that loses its place skips to one. A `;` comment runs to the end of its line and makes no token.
+// A string or a character literal may not run past the end of its line.
+
+// One token.
+enum Tok derives Eq, Display
+    // A name: a mnemonic (with its `.W` suffix, if any), a register, a symbol. The text as written.
+    Ident(text: string)
+    // `.name`: a directive, without the dot.
+    Dot(text: string)
+    // `.` alone: the address of the statement it is in.
+    Here
+    // A number or a character literal, by value.
+    Num(v: long)
+    // `1b` or `1f`: the nearest numeric label `1:` before or after.
+    LabelRef(n: long, forward: bool)
+    // A string literal, escapes applied.
+    Str(text: string)
+    // One of `, : [ ] ( ) { } + - * / % & | ^ ~`.
+    Mark(c: u8)
+    // `<<`.
+    Shl
+    // `>>`.
+    Shr
+    // The end of a line.
+    Newline
+    // Something the lexer refused, already reported.
+    Bad
+end Tok
+
+// Whether `t` is the mark `c`.
+is_mark(t: Tok, c: u8) -> bool = t match
+    Mark(x) -> x == c
+    _ -> false
+
+// `t` as a reader names it in "found …".
+describe(t: Tok) -> string = t match
+    Ident(text) -> s"'${text}'"
+    Dot(text) -> s"'.${text}'"
+    Here -> "'.'"
+    Num(v) -> s"the number ${v}"
+    LabelRef(n, forward) -> s"'${n}${if forward then "f" else "b"}'"
+    Str(_) -> "a string"
+    Mark(c) -> s"'${from_utf8_lossy([c])}'"
+    Shl -> "'<<'"
+    Shr -> "'>>'"
+    Newline -> "the end of the line"
+    Bad -> "an unreadable token"
+end describe
+
+private val marks: string = ",:[](){}+-*/%&|^~"
+
+// A name begins with an ASCII letter or `_` and continues with those, digits and `.`, so `ADD.W`,
+// `loop.end` and `.text.boot` are each one token.
+private name_cont(c: u8) -> bool = is_ident_cont(c) || c == u8('.')
+
+// The offset where the line holding `at` ends: its `\n`, or the end of the input.
+private line_end(bytes: []const u8, at: usize) -> usize
+    var i = at
+
+    while i < bytes.len && bytes[i] != u8('\n')
+        i += 1
+
+    i
+end line_end
+
+// Every token of `src`, each line closed by a `Newline`. What cannot be read is reported to `report`
+// and becomes a `Bad` token, so the line it is on is refused and the next one is read as usual.
+lex(src: Source, report: *Report) -> Buf[Spanned[Tok]]
+    var out: Buf[Spanned[Tok]] = buf()
+    var s = scanner(src.bytes)
+
+    loop
+        s.skip_blanks()
+
+        val m = s.mark()
+        val c = s.peek() match
+            None -> break
+            Some(c) -> c
+
+        if c == u8('\n') then
+            s.bump()
+            out.push(Spanned(Newline, s.span_from(m)))
+        elif c == u8('\r') then
+            s.bump()
+        elif c == u8(';') then
+            s.skip_to_line_end()
+        elif is_ident_start(c) then
+            s.read_ident(is_ident_start, name_cont)
+            out.push(Spanned(Ident(from_utf8_lossy(s.text_from(m))), s.span_from(m)))
+        elif c == u8('.') then
+            s.bump()
+
+            s.read_ident(is_ident_start, name_cont) match
+                Some(name) -> out.push(Spanned(Dot(from_utf8_lossy(src.text(name))), s.span_from(m)))
+                None -> out.push(Spanned(Here, s.span_from(m)))
+        elif is_digit(c) then
+            out.push(Spanned(number(&s, report), s.span_from(m)))
+        elif c == u8('\'') || c == u8('"') then
+            // A scanner that ends where the line does, at the same offsets as the whole input's.
+            var line = Scanner(src.bytes[0..<line_end(src.bytes, m)], m)
+
+            out.push(Spanned(quoted(&line, c, report), line.span_from(m)))
+            s.reset(line.offset)
+        elif c == u8('<') && s.peek_at(1) == Some(u8('<')) then
+            s.skip(2)
+            out.push(Spanned(Shl, s.span_from(m)))
+        elif c == u8('>') && s.peek_at(1) == Some(u8('>')) then
+            s.skip(2)
+            out.push(Spanned(Shr, s.span_from(m)))
+        elif contains(marks.bytes, c) then
+            s.bump()
+            out.push(Spanned(Mark(c), s.span_from(m)))
+        else
+            s.next_char()
+            report.add(error(s.span_from(m), s"'${from_utf8_lossy(s.text_from(m))}' is not part of the assembly syntax"))
+            out.push(Spanned(Bad, s.span_from(m)))
+
+    out.push(Spanned(Newline, s.here()))
+    out
+end lex
+
+// A number at the cursor: decimal, `0x` hexadecimal or `0b` binary; or a numeric label reference,
+// digits and then `b` or `f` with nothing after.
+private number(s: *Scanner, report: *Report) -> Tok
+    val m = s.mark()
+    var digits = 0
+
+    while s.peek_at(digits).map(is_digit).unwrap_or(false)
+        digits += 1
+
+    val suffix = s.peek_at(digits)
+    val after = s.peek_at(digits + 1)
+
+    if (suffix == Some(u8('b')) || suffix == Some(u8('f'))) && !after.map(name_cont).unwrap_or(false) then
+        var n: long = 0
+
+        for i in 0..<digits
+            n = n *% 10 +% long(s.peek_at(i).unwrap() - u8('0'))
+
+        s.skip(digits + 1)
+        return LabelRef(n, suffix == Some(u8('f')))
+
+    read_integer(s) match
+        Err(e) ->
+            report.add(error(where(e), s"not a number: ${e}"))
+            s.accept_while(name_cont)
+            Bad
+        Ok(v) ->
+            // `12ab` is a number run into a name, which is a mistake rather than two tokens.
+            if s.accept_while(name_cont) > 0 then
+                report.add(error(s.span_from(m), s"'${from_utf8_lossy(s.text_from(m))}' is not a number: a number is decimal, 0x hexadecimal or 0b binary"))
+                Bad
+            elif v > 0xFFFF_FFFF then
+                report.add(error(s.span_from(m), "the number does not fit 32 bits"))
+                Bad
+            else
+                Num(long(v))
+end number
+
+// A character literal (`quote` is `'`) or a string (`"`) at the cursor.
+private quoted(s: *Scanner, quote: u8, report: *Report) -> Tok
+    if quote == u8('\'') then
+        read_char_literal(s, quote) match
+            Ok(ch) -> Num(long(u32(ch)))
+            Err(e) ->
+                report.add(error(where(e), s"not a character literal: ${e}"))
+                s.reset(s.src.len)
+                Bad
+    else
+        read_quoted(s, quote) match
+            Ok(text) -> Str(text)
+            Err(e) ->
+                report.add(error(where(e), s"not a string: ${e}"))
+                s.reset(s.src.len)
+                Bad
+end quoted

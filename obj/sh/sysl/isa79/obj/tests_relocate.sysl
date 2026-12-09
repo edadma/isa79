@@ -1,0 +1,84 @@
+module sh.sysl.isa79.obj
+@tests
+
+// The arithmetic of every relocation type (`docs/object-format.md` § Linking): what it writes, that
+// it keeps every bit it does not own, and where a value stops fitting.
+
+private ok(r: Result[u32, string]) -> u32 = r match
+    Ok(w) -> w
+    Err(e) -> panic(e)
+
+private refused(r: Result[u32, string]) -> string = r match
+    Ok(w) -> panic(f"a value that does not fit was written: 0x${w}%08X")
+    Err(e) -> e
+
+@test
+relocate_abs32()
+    assert_eq(ok(relocate(Abs32, 0, 0x1234_5678, 8, 0)), 0x1234_5680)
+    assert_eq(ok(relocate(Abs32, 0xFFFF_FFFF, 0x10, -0x11, 0)), 0xFFFF_FFFF)
+
+@test
+relocate_hi21_lo11_pair_rebuilds_the_address()
+    val addrs: []u32 = [0, 0x7FF, 0x800, 0x1234_5678, 0xFFFF_FFFF, 0x8000_0000]
+
+    for i in 0..<addrs.len
+        val a = addrs[i]
+        // LUI r1 and ORI r1, r1: bits 10:0 and 14:0 hold the opcode and registers.
+        val lui = ok(relocate(Hi21, 0x0000_00A7, a, 0, 0))
+        val ori = ok(relocate(Lo11, 0x0000_08D7, a, 0, 0))
+
+        assert_eq(lui & 0x7FF, 0x0A7)
+        assert_eq(ori & 0x7FFF, 0x08D7)
+        // rd ← imm21 << 11, then rd | simm17.
+        assert_eq((lui >> 11) << 11 | ori >> 15, a)
+        // The low part is 0…2047, so bits 31:26 of ORI stay clear.
+        assert_eq(ori >> 26, 0)
+end relocate_hi21_lo11_pair_rebuilds_the_address
+
+@test
+relocate_pchi21_pclo11_pair_rebuilds_the_distance()
+    // ADDPC at 0x1000, its partner at 0x1004 with the addend 4 the assembler writes for it.
+    val targets: []u32 = [0x1000, 0x0, 0x1800, 0x0FFF, 0x8000_1000, 0xFFFF_F000]
+
+    for i in 0..<targets.len
+        val s = targets[i]
+        val hi = ok(relocate(Pchi21, 0x0000_0153, s, 0, 0x1000))
+        val lo = ok(relocate(Pclo11, 0x0000_0887, s, 4, 0x1004))
+        // ADDPC: rd ← addr + (imm21 << 11); ADDI rd, rd, simm17.
+        val got = 0x1000 +% ((hi >> 11) << 11) +% u32.wrap(i32.wrap(lo) >> 15)
+
+        assert_eq(hi & 0x7FF, 0x153)
+        assert_eq(lo & 0x7FFF, 0x0887)
+        assert_eq(got, s)
+end relocate_pchi21_pclo11_pair_rebuilds_the_distance
+
+@test
+relocate_pcrel17_at_both_ends()
+    // LW r1, [pc + off]: off = S + A − P.
+    assert_eq(ok(relocate(Pcrel17, 0x0000_00C3, 0x1_0FFF, 0, 0x1000)) >> 15, 0xFFFF)
+    assert_eq(i32.wrap(ok(relocate(Pcrel17, 0x0000_00C3, 0, 0, 0x1_0000))) >> 15, -65536)
+    assert_eq(ok(relocate(Pcrel17, 0x0000_00C3, 0x2000, -8, 0x2000)) & 0x7FFF, 0x00C3)
+    assert_eq(i32.wrap(ok(relocate(Pcrel17, 0x0000_00C3, 0x2000, -8, 0x2000))) >> 15, -8)
+    assert_eq(refused(relocate(Pcrel17, 0, 0x1_1000, 0, 0x1000)),
+        "PCREL17: the target is 65536 bytes away, and a 17-bit offset reaches −65536…65535")
+    assert_eq(refused(relocate(Pcrel17, 0, 0, -1, 0x1_0000)),
+        "PCREL17: the target is -65537 bytes away, and a 17-bit offset reaches −65536…65535")
+end relocate_pcrel17_at_both_ends
+
+@test
+relocate_b21_at_both_ends()
+    // BEQ: c = 7 in bits 10:7, major 23.
+    val beq: u32 = 7 << 7 | 23 << 2 | 3
+    val far = ok(relocate(B21, beq, 0x1F_FFFE, 0, 0))
+
+    assert_eq(far & 0x7FF, beq)
+    assert_eq(far >> 11, 0xF_FFFF)
+    assert_eq(i32.wrap(ok(relocate(B21, beq, 0, 0, 0x20_0000))) >> 11, -0x10_0000)
+    assert_eq(i32.wrap(ok(relocate(B21, beq, 0x100, -2, 0x100))) >> 11, -1)
+    assert_eq(refused(relocate(B21, beq, 0x20_0000, 0, 0)),
+        "B21: the target is 2097152 bytes away, and a 21-bit branch reaches −2097152…2097150")
+    assert_eq(refused(relocate(B21, beq, 0, 0, 0x20_0002)),
+        "B21: the target is -2097154 bytes away, and a 21-bit branch reaches −2097152…2097150")
+    assert_eq(refused(relocate(B21, beq, 0x101, 0, 0x100)),
+        "B21: the target is 1 bytes away, an odd distance a branch cannot encode")
+end relocate_b21_at_both_ends

@@ -1,0 +1,165 @@
+module sh.sysl.isa79.asm
+@tests
+
+import sh.sysl.parsing.source_of
+
+// What the assembler refuses, and how it says so: each message names what is wrong, every error of
+// a file is reported, and each carries its file, line and column.
+
+@test
+errors_carry_file_line_and_column()
+    val src = source_of("prog.s", "NOP\n    FOO r1\nADDI r1, r2, 70000\n")
+    val r = assemble(src)
+    val text = r.report.render(src)
+
+    assert(r.report.has_errors())
+    assert(text.contains("prog.s:2:5"))
+    assert(text.contains("'FOO' is not an instruction of the 48K"))
+    assert(text.contains("prog.s:3:14"))
+    assert(text.contains("a 17-bit immediate is −65536 to 65535, and this one is 70000"))
+end errors_carry_file_line_and_column
+
+@test
+every_error_is_reported_once()
+    val got = refusals("FOO\nADD r1\nLW r1, [r0]\n.half 70000\nBEQ .+3\nok: NOP\nLI r1, x y")
+
+    assert_eq(got.len(), 6)
+
+@test
+instructions_and_operands()
+    assert_refused("FOO r1", "'FOO' is not an instruction of the 48K")
+    assert_refused("ADD r1", "ADD is written 'ADD rd, rs, rt' or 'ADD rd, rs'; 1 operand is written here")
+    assert_refused("MUL r1, r2", "MUL is written 'MUL rd, rs, rt'")
+    assert_refused("CLZ r1", "CLZ is written 'CLZ rd, rs'")
+    assert_refused("SYSCALL r1", "SYSCALL takes no operands")
+    assert_refused("ADD r1, r2, 5", "expected a register, r0 to r15")
+    assert_refused("ADD pc, r2, r3", "pc is only a base register")
+    assert_refused("ADDI r1, r2, r3", "expected a value, found a register")
+    assert_refused("ADDI r1, r2, 70000", "a 17-bit immediate is −65536 to 65535, and this one is 70000")
+    assert_refused("ADDI r1, r2, -65537", "this one is -65537")
+    assert_refused("x: ADDI r1, r2, x", "an address does not fit a 17-bit immediate")
+    assert_refused("CMPI r1, %hi(x)", "%hi(…) is LUI's field")
+    assert_refused("SLLI r1, r2, 32", "a shift amount is 0 to 31, and this one is 32")
+    assert_refused("SLLI r1, r2, x", "a shift amount must be a constant")
+    assert_refused("LUI r1, 0x200000", "LUI's immediate is 0 to 0x1FFFFF")
+    assert_refused("LUI r1, x", "LUI takes a constant or %hi(address)")
+    assert_refused("ADDPC r1, 0x100000", "ADDPC's immediate is -1048576 to 1048575")
+    assert_refused("COP 0x2000000", "COP's field is 0 to 33554431")
+    assert_refused("MFSR r1, FOO", "expected a system register")
+    assert_refused("LI r1, 1 << 32", "LI loads a 32-bit constant")
+    assert_refused("LI r1, %hi(x)", "LI takes a constant or an address")
+    assert_refused("LA r1, 5", "LA takes an address; a number is loaded with 'LI rd, n'")
+end instructions_and_operands
+
+@test
+memory_operands()
+    assert_refused("LW r1, [r0 + 4]", "a base of r0 is the instruction's own address, and it is written 'pc'")
+    assert_refused("LW r1, [r2 + r3]", "the index scale must match the access: LW takes [rs + rt*4]")
+    assert_refused("LB r1, [r2 + r3*2]", "LB takes [rs + rt] with no scale")
+    assert_refused("SW r1, [r2 + r3*4]", "there is no indexed store")
+    assert_refused("LW r1, r2", "expected a memory operand in brackets")
+    assert_refused("LW r1, [r2", "expected ']' to close the memory operand")
+    assert_refused("LW r1, [5]", "'[n]' with a number has no base")
+    assert_refused("LW r1, [x]\n.space 65536\nx:", "'[address]' reaches −65536…65535")
+    assert_refused("SWAP r1, [r2 + 4]", "SWAP takes its address as '[rs]', with no offset")
+    assert_refused("JALR r1, [r2]+", "JALR jumps to")
+    assert_refused("MOVEM {r1}, -[r2]", "a MOVEM load reads from '[rs]' or '[rs]+'")
+    assert_refused("MOVEM [r2]+, {r1}", "a MOVEM store writes to '[rs]' or '-[rs]'")
+    assert_refused("MOVEM {r1}, {r2}", "MOVEM is written")
+end memory_operands
+
+@test
+register_lists()
+    assert_refused("MOVEM {r3-r1}, [r2]", "the range r3-r1 runs downward; write it r1-r3")
+    assert_refused("MOVEM {r1, r1}, [r2]", "a register is named twice in the list")
+    assert_refused("MOVEM {r1-r4, r3}, [r2]", "a register is named twice in the list")
+    assert_refused("MOVEM {r0}, [r2]", "r0 has no place in a register list")
+    assert_refused("MOVEM {r1 r2}, [r2]", "expected ',' or '}' in the register list")
+    assert_refused("MOVEM {x}, [r2]", "expected a register or 'pc' in the list")
+end register_lists
+
+// The instructions `docs/isa.md` names illegal one by one, refused with its reason.
+@test
+illegal_instructions()
+    assert_refused("DBNZ r0, .-2", "'DBNZ r0, .-2' is not a legal instruction: DBNZ cannot count in r0")
+    assert_refused("LINK r15, 8", "LINK's frame pointer cannot be r0 or r15")
+    assert_refused("UNLK r0", "UNLK's frame pointer cannot be r0 or r15")
+    assert_refused("CAS r0, r1, [r2]", "CAS needs a destination other than r0")
+    assert_refused("LW r1, [pc]+", "an auto-modify load cannot write back pc")
+    assert_refused("SW r1, -[pc]", "an auto-modify store cannot write back pc")
+    assert_refused("MOVEM [r15], {pc}", "a MOVEM store cannot save pc")
+    assert_refused("MOVEM {r1}, [pc]+", "MOVEM cannot write back pc")
+    assert_refused("MOVEM {r2}, [r2]+", "a MOVEM load with writeback cannot load its own base")
+    assert_refused("JR r0", "'JR r0' would jump to itself: r0 as a base is pc")
+    assert_refused("JALR r0", "'JALR r0' would jump to itself")
+end illegal_instructions
+
+@test
+targets()
+    assert_refused("BEQ .+3", "the target is 3 bytes away; an instruction is at an even address")
+    assert_refused("BEQ 100", "a target is a label or '.±n'")
+    assert_refused("BEQ %lo(x)", "a target is a label or '.±n'; %hi and %lo are for LUI and ORI")
+    assert_refused("BEQ x\n.space 0x200000\nx:", "a branch reaches −2097152…2097150")
+    assert_refused("BEQ 1f", "'1f' refers forward to a label '1:', and there is none after it")
+    assert_refused("BEQ 2b\n2:", "'2b' refers back to a label '2:', and there is none before it")
+end targets
+
+@test
+labels_and_constants()
+    assert_refused("x:\nx:", "label 'x' is defined twice")
+    assert_refused("x: NOP\nx .equ 1", "'x' is both a label and an .equ constant")
+    assert_refused("A .equ 1\nA .equ 2", "'A' is defined twice")
+    assert_refused("r1: NOP", "'r1' is a register and cannot be a label")
+    assert_refused("pc .equ 4", "'pc' is a register and cannot be a constant")
+    assert_refused(".word r1", "'r1' is a register, and a register has no value in an expression")
+    assert_refused("N .equ N + 1\n.word N", "'N' is defined in terms of itself")
+    assert_refused(".equ X, .\n.word X", "'.' has no value in an .equ")
+    assert_refused(".globl X\nX .equ y", "'X' is not a constant or a place in this file, so it cannot be exported")
+end labels_and_constants
+
+@test
+expressions_refused()
+    assert_refused(".word 1 / 0", "division by zero")
+    assert_refused(".word 1 << 64", "a shift by 64; a shift amount is 0 to 63")
+    assert_refused("a: NOP\n.data\nb: .word a - b", "the distance between addresses in different sections is not known")
+    assert_refused("x: .word x * 2", "'*' cannot be applied to an address")
+    assert_refused("x: .word -x", "an address cannot be negated")
+    assert_refused(".word %lo(x) + 1", "%hi and %lo give a field the linker fills in")
+    assert_refused(".word %mid(x)", "a '%' before a value is '%hi(…)' or '%lo(…)'")
+    assert_refused(".word (1 + 2", "expected ')'")
+    assert_refused(".word 0x100000000", "the number does not fit 32 bits")
+    assert_refused(".word 12ab", "'12ab' is not a number")
+    assert_refused("NOP @", "'@' is not part of the assembly syntax")
+    assert_refused("ADD r1, r2, r3 r4", "unexpected 'r4' after the end of the statement")
+end expressions_refused
+
+@test
+directives_refused()
+    assert_refused(".foo", "'.foo' is not a directive; the directives are .text, .data")
+    assert_refused(".byte 256", "a .byte item is -128 to 255, and this one is 256")
+    assert_refused(".half -32769", "a .half item is -32768 to 65535")
+    assert_refused(".word 0xFFFFFFFF + 1", "a .word item is -2147483648 to 4294967295")
+    assert_refused(".half x", "an address is 32 bits: it goes in a .word, not a .half")
+    assert_refused(".word %hi(x)", "a data item cannot hold one")
+    assert_refused(".ascii 5", "expected a string, found the number 5")
+    assert_refused(".align 3", ".align takes a power of two from 1 to 4096")
+    assert_refused(".align 8192", ".align takes a power of two from 1 to 4096")
+    assert_refused(".space -1", ".space takes a constant from 0 to 2147483647")
+    assert_refused("x: .space x", ".space takes a constant")
+    assert_refused(".section foo, code", "'code' is not a section kind")
+    assert_refused(".section foo", "expected ',' and the section's kind")
+    assert_refused(".text\n.section .text, data", "section '.text' is text, not data")
+    assert_refused(".data\nNOP", "an instruction in data section '.data'; instructions go in a text section")
+    assert_refused(".bss\n.byte 1", "bss section '.bss' holds no contents; reserve room with .space")
+    assert_refused(".bss\n.asciz \"a\"", "bss section '.bss' holds no contents")
+    assert_refused(".byte 1\nNOP", "an instruction at an odd offset: put '.align 2' before it")
+    assert_refused(".globl 5", "expected a symbol to export")
+end directives_refused
+
+// A refused line defines nothing: its labels and constants are not there to collide with later.
+@test
+a_refused_line_defines_nothing()
+    assert_eq(refusals(".equ B, 3 4\nB: NOP").len(), 1)
+    assert_eq(refusals("A .equ 1 2\nA: NOP").len(), 1)
+    assert_eq(refusals("x: LI r1, 5 6\nx: NOP").len(), 1)
+    assert_eq(refusals("LW r1, [r2\nNOP").len(), 1)

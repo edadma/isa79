@@ -1,0 +1,122 @@
+module sh.sysl.isa79.obj
+@tests
+
+import sysl.buf.{Buf, buf}
+
+// The archive: its index read off the members, the writer against the reader, and refusals.
+
+private member(name: string, o: Object) -> Member = Member(name, write(o))
+
+private two_members() -> Buf[Member]
+    var a = object()
+
+    a.sections.push(Section(".text", Text, 1, 0, buf()))
+    a.symbols.push(Symbol(".text", 0, false, 0))
+    a.symbols.push(Symbol("memcpy", 0, true, 0))
+    a.symbols.push(Symbol("helper", 0, false, 0))
+    a.symbols.push(Symbol("abort", UNDEFINED, true, 0))
+
+    var b = object()
+
+    b.symbols.push(Symbol("PAGE", ABSOLUTE, true, 4096))
+    b.symbols.push(Symbol("strlen", UNDEFINED, true, 0))
+
+    var ms: Buf[Member] = buf()
+
+    ms.push(member("memcpy.k48o", a))
+    ms.push(member("page.k48o", b))
+    ms
+end two_members
+
+private must_archive(ms: Buf[Member]) -> Archive = archive_of(ms) match
+    Ok(a) -> a
+    Err(e) -> panic(e.message)
+
+@test
+archive_index_lists_defined_globals_only()
+    val a = must_archive(two_members())
+
+    assert_eq(a.index.len(), 2)
+    assert_eq(a.index[0].name, "memcpy")
+    assert_eq(a.index[0].member, 0)
+    assert_eq(a.index[1].name, "PAGE")
+    assert_eq(a.index[1].member, 1)
+end archive_index_lists_defined_globals_only
+
+@test
+archive_round_trip()
+    val a = must_archive(two_members())
+    val back = read_archive(write_archive(a).view()) match
+        Ok(x) -> x
+        Err(e) -> panic(e.message)
+
+    assert_eq(back.members.len(), 2)
+    assert_eq(back.index.len(), 2)
+
+    for i in 0..<2
+        assert_eq(back.members[i].name, a.members[i].name)
+        assert_eq(back.members[i].bytes.len(), a.members[i].bytes.len())
+
+        for j in 0..<a.members[i].bytes.len()
+            assert_eq(back.members[i].bytes[j], a.members[i].bytes[j])
+
+        assert_eq(back.index[i].name, a.index[i].name)
+        assert_eq(back.index[i].member, a.index[i].member)
+
+    // A member is a whole object: it reads back as one.
+    val o = read(back.members[1].bytes.view()) match
+        Ok(o) -> o
+        Err(e) -> panic(e.message)
+
+    assert_eq(o.symbols[0].value, 4096)
+end archive_round_trip
+
+@test
+archive_empty()
+    val bytes = write_archive(Archive(buf(), buf()))
+
+    assert_eq(bytes.len(), 13)
+
+    val back = read_archive(bytes.view()) match
+        Ok(x) -> x
+        Err(e) -> panic(e.message)
+
+    assert_eq(back.members.len(), 0)
+end archive_empty
+
+@test
+archive_refusals()
+    var ms: Buf[Member] = buf()
+
+    ms.push(Member("junk.k48o", bytes_of([1, 2, 3])))
+
+    archive_of(ms) match
+        Ok(_) -> panic("an archive was made of a member that is no object")
+        Err(e) -> assert_eq(e.message, "member 'junk.k48o': the file ends inside the header")
+
+    val good = write_archive(must_archive(two_members()))
+    var bad_magic = bytes_of(good.view())
+
+    bad_magic[3] = u8('O')
+
+    read_archive(bad_magic.view()) match
+        Ok(_) -> panic("read an archive with the wrong magic")
+        Err(e) -> assert_eq(e.message, "not a 48K archive: the file does not begin with 'K48A'")
+
+    // Index entry 0's member number is at 13 + 4: point it past the members.
+    var bad_member = bytes_of(good.view())
+
+    bad_member[17] = 9
+
+    read_archive(bad_member.view()) match
+        Ok(_) -> panic("read an index entry naming a member there is not")
+        Err(e) -> assert_eq(e.message, "index entry 0 names member 9, and the archive has 2")
+
+    for n in 0..<good.len() - 1
+        read_archive(good.view()[0..<n]) match
+            Ok(a) ->
+                // Cutting into the string table can leave a readable prefix only if every name is
+                // still whole, which it is not before the last byte.
+                panic(s"a truncated archive of ${n} bytes was read with ${a.members.len()} members")
+            Err(_) -> ()
+end archive_refusals

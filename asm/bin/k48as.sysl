@@ -1,0 +1,57 @@
+// `k48as in.s [-o out.k48o]`: assemble one file to a 48K object. Without `-o` the object is written
+// beside the source with `.k48o` in place of `.s`. Every diagnostic is printed to stderr with its
+// file, line and column, and the exit status is 1 when any of them is an error, in which case no
+// object is written.
+
+import sysl.fs.{read_bytes, write_bytes}
+import sh.sysl.isa79.asm.assemble
+import obj.sh.sysl.isa79.obj.write
+import sh.sysl.parsing.source
+
+private val usage = "usage: k48as <in.s> [-o <out.k48o>]"
+
+private fail(message: string) -> never
+    eprints(s"k48as: ${message}\n")
+    exit(1)
+
+main(args: []string)
+    var input = ""
+    var output = ""
+    var i = 1
+
+    while i < args.len
+        val arg = args[i]
+
+        if arg == "-o" then
+            if i + 1 >= args.len then fail(s"'-o' names no file\n${usage}")
+
+            output = args[i + 1]
+            i += 2
+        elif arg == "-h" || arg == "--help" then
+            print(usage)
+            exit(0)
+        elif input != "" then
+            fail(s"one source file at a time: '${input}' and '${arg}'\n${usage}")
+        else
+            input = arg
+            i += 1
+
+    if input == "" then fail(usage)
+
+    if output == "" then
+        output = if input.ends_with(".s") then s"${input[0..<input.bytes.len - 2]}.k48o" else s"${input}.k48o"
+
+    val bytes = read_bytes(input) match
+        Ok(b) -> b
+        Err(e) -> fail(s"cannot read '${input}': ${e}")
+    val src = source(input, bytes)
+    val result = assemble(src)
+
+    if !result.report.is_empty() then eprints(result.report.render(src))
+
+    if result.report.has_errors() then exit(1)
+
+    write_bytes(output, write(result.object).view()) match
+        Ok(_) -> ()
+        Err(e) -> fail(s"cannot write '${output}': ${e}")
+end main

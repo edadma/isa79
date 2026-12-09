@@ -1,0 +1,85 @@
+module sh.sysl.isa79.asm
+@tests
+
+import isa.sh.sysl.isa79.isa.{Cond, Form, Inst, Reg, encode}
+
+// Branch relaxation (`docs/asm-syntax.md` § Branch relaxation): a branch to a label in its own
+// section takes the 16-bit form exactly when the target is in its reach — Bcc −256…+254 bytes, J
+// −4096…+4094, DBNZ −128…−2 — and the 32-bit form otherwise, with the lengths settled together.
+
+private first4(text: string) -> string = hex(assembled(text).sections[0].bytes.view()[0..<4])
+
+private first2(text: string) -> string = hex(assembled(text).sections[0].bytes.view()[0..<2])
+
+private short_bcc(off: i8) -> string = half_hex(encode(Form.BccShort(Cond.Beq, off)))
+
+private long_bcc(off: i21) -> string = word_hex(encode(Inst.Bcc(Cond.Beq, off)))
+
+@test
+bcc_forward_at_the_edge()
+    // The target 254 bytes on: the last a 16-bit branch reaches.
+    assert_eq(first2("BEQ t\n.space 252\nt:"), short_bcc(127))
+    // 256 bytes on as a 16-bit branch is out of reach; as a 32-bit one the target is at 258.
+    assert_eq(first4("BEQ t\n.space 254\nt:"), long_bcc(129))
+    assert_eq(assembled("BEQ t\n.space 254\nt:").sections[0].size, 258)
+end bcc_forward_at_the_edge
+
+@test
+bcc_backward_at_the_edge()
+    assert_eq(hex(assembled("t: .space 256\nBEQ t").sections[0].bytes.view()[256..<258]), short_bcc(-128))
+    assert_eq(hex(assembled("t: .space 258\nBEQ t").sections[0].bytes.view()[258..<262]), long_bcc(-129))
+    assert_eq(hex(assembled("t: BEQ t").sections[0].bytes.view()), short_bcc(0))
+
+@test
+j_at_the_edges()
+    assert_eq(first2("J t\n.space 4092\nt:"), half_hex(encode(Form.JShort(2047))))
+    assert_eq(first4("J t\n.space 4094\nt:"), word_hex(encode(Inst.Jal(Reg.R0, 2049))))
+    assert_eq(hex(assembled("t: .space 4096\nJ t").sections[0].bytes.view()[4096..<4098]), half_hex(encode(Form.JShort(-2048))))
+    assert_eq(hex(assembled("t: .space 4098\nJ t").sections[0].bytes.view()[4098..<4102]), word_hex(encode(Inst.Jal(Reg.R0, -2049))))
+
+@test
+dbnz_reaches_only_backward()
+    val short = "DBNZ r3, t"
+
+    assert_eq(hex(assembled(s"t: .space 2\n${short}").sections[0].bytes.view()[2..<4]), half_hex(encode(Form.DbnzBack(Reg.R3, 0))))
+    assert_eq(hex(assembled(s"t: .space 128\n${short}").sections[0].bytes.view()[128..<130]), half_hex(encode(Form.DbnzBack(Reg.R3, 63))))
+    assert_eq(hex(assembled(s"t: .space 130\n${short}").sections[0].bytes.view()[130..<134]), word_hex(encode(Inst.Dbnz(Reg.R3, -65))))
+    // To itself and forward: the 32-bit form.
+    assert_eq(first4(s"t: ${short}"), word_hex(encode(Inst.Dbnz(Reg.R3, 0))))
+    assert_eq(first4(s"${short}\nt:"), word_hex(encode(Inst.Dbnz(Reg.R3, 2))))
+end dbnz_reaches_only_backward
+
+// One branch growing pushes another out of reach, and the second grows too.
+@test
+lengths_settle_together()
+    // BNE's target is far, so BNE is 32 bits, so `t` is 256 bytes past BEQ: BEQ is 32 bits.
+    val cascade = assembled("BEQ t\nBNE u\n.space 250\nt: .space 300\nu:").sections[0].bytes
+
+    assert_eq(hex(cascade.view()[0..<4]), long_bcc(129))
+    assert_eq(hex(cascade.view()[4..<8]), word_hex(encode(Inst.Bcc(Cond.Bne, 277))))
+    // Two bytes less between them and BEQ stays 16 bits.
+    val kept = assembled("BEQ t\nBNE u\n.space 248\nt: .space 300\nu:").sections[0].bytes
+
+    assert_eq(hex(kept.view()[0..<2]), short_bcc(127))
+    // A chain: each branch reaches the next label only while every later branch is short. Each
+    // label is 254 bytes past its branch when they all are, so they all are.
+    val chain = assembled("BEQ a\nBEQ b\n.space 250\na: .space 2\nb:").sections[0].bytes
+
+    assert_eq(hex(chain.view()[0..<2]), short_bcc(127))
+    assert_eq(hex(chain.view()[2..<4]), short_bcc(127))
+end lengths_settle_together
+
+// A branch whose target an `.align` moves keeps a correct offset whatever the padding becomes.
+@test
+alignment_padding_and_relaxation()
+    val b = assembled("BEQ t\n.align 8\nt: NOP").sections[0].bytes
+
+    // BEQ is 16 bits, then three NOPs pad to 8.
+    assert_eq(hex(b.view()), s"${short_bcc(4)} 01 00 01 00 01 00 01 00")
+
+// A branch to a label in another section, or to an undefined one, is 32 bits with a `B21`.
+@test
+branches_out_of_the_section_are_32_bits()
+    assert_eq(first4("BEQ ext"), long_bcc(0))
+    assert_eq(first4("J ext"), word_hex(encode(Inst.Jal(Reg.R0, 0))))
+    assert_eq(first4("BEQ d\n.data\nd:"), long_bcc(0))

@@ -1,0 +1,140 @@
+module sh.sysl.isa79.obj
+
+import sysl.buf.{Buf, buf}
+import sysl.container.map
+
+// The `.k48a` archive (`docs/object-format.md` § Archive): whole `.k48o` files kept side by side
+// under their names, with an index from every global symbol a member defines to that member, so a
+// linker can tell which members it needs without reading any of them.
+//
+// Layout: magic `K48A`, version 1, u32 member count, u32 index entry count; the index (u32 name,
+// u32 member number per entry); the members (u32 name, u32 size, then the object's bytes); the
+// string table, which runs from there to the end of the file, since the header carries no size for
+// it.
+
+// One member: the object file `bytes`, stored under `name` (the file's name without its directory).
+struct Member
+    name: string
+    bytes: Buf[u8]
+
+// One index entry: member number `member` defines the global symbol `name`.
+struct IndexEntry
+    name: string
+    member: u32
+
+// A whole archive. `index` lists every global symbol each member defines (absolute ones included),
+// in member order and, within a member, in the order of its symbol table.
+struct Archive
+    members: Buf[Member]
+    index: Buf[IndexEntry]
+
+// The archive holding `members`, in that order, with the index read off each one's symbol table.
+// A member that is not an object is refused, naming it.
+archive_of(members: Buf[Member]) -> Result[Archive, ObjError]
+    var index: Buf[IndexEntry] = buf()
+
+    for m in 0..<members.len()
+        val member = members[m]
+        val o = read(member.bytes.view()) match
+            Ok(o) -> o
+            Err(e) -> return Err(ObjError(e.at, s"member '${member.name}': ${e.message}"))
+
+        for i in 0..<o.symbols.len()
+            val y = o.symbols[i]
+
+            if y.global && y.section != UNDEFINED then index.push(IndexEntry(y.name, u32.wrap(m)))
+
+    Ok(Archive(members, index))
+end archive_of
+
+// `a` as the bytes of a `.k48a` file.
+write_archive(a: Archive) -> Buf[u8]
+    var strings = Strings(buf(), map())
+    var body: Buf[u8] = buf()
+
+    for i in 0..<a.index.len()
+        val e = a.index[i]
+
+        push32(&body, strings.offset_of(e.name))
+        push32(&body, e.member)
+
+    for i in 0..<a.members.len()
+        val m = a.members[i]
+
+        push32(&body, strings.offset_of(m.name))
+        push32(&body, u32.wrap(m.bytes.len()))
+        body.extend(m.bytes.view())
+
+    var out: Buf[u8] = buf()
+
+    out.extend("K48A".bytes)
+    out.push(1)
+    push32(&out, u32.wrap(a.members.len()))
+    push32(&out, u32.wrap(a.index.len()))
+    out.extend(body.view())
+    out.extend(strings.bytes.view())
+    out
+end write_archive
+
+// The archive a `.k48a` file holds, or why it is not one. It checks the magic and version, that every
+// entry and member is matched by bytes, that every index entry names a member there is, and that
+// every name is a NUL-terminated string in the table. The members are not read as objects here: a
+// linker reads only the ones it pulls in.
+read_archive(bytes: []const u8) -> Result[Archive, ObjError]
+    var r = Reader(bytes, 0)
+
+    r.need(13, "the header")?
+
+    if bytes[0] != u8('K') || bytes[1] != u8('4') || bytes[2] != u8('8') || bytes[3] != u8('A') then
+        return Err(ObjError(0, "not a 48K archive: the file does not begin with 'K48A'"))
+
+    if bytes[4] != 1 then
+        return Err(ObjError(4, s"archive format version ${bytes[4]}; this reader knows version 1"))
+
+    r.at = 5
+
+    val nmembers = r.word("the header")?
+    val nindex = r.word("the header")?
+    var index_names: Buf[u32] = buf()
+    var index_members: Buf[u32] = buf()
+
+    for i in 0..<usize(nindex)
+        val name = r.word("an index entry")?
+        val member = r.word("an index entry")?
+
+        if member >= nmembers then
+            return Err(ObjError(r.at - 4, s"index entry ${i} names member ${member}, and the archive has ${nmembers}"))
+
+        index_names.push(name)
+        index_members.push(member)
+
+    var member_names: Buf[u32] = buf()
+    var contents: Buf[Buf[u8]] = buf()
+
+    for i in 0..<usize(nmembers)
+        val name = r.word("a member entry")?
+        val size = usize(r.word("a member entry")?)
+
+        r.need(size, s"the contents of member ${i}")?
+
+        var b: Buf[u8] = buf()
+
+        b.extend(bytes[r.at..<r.at + size])
+        member_names.push(name)
+        contents.push(b)
+        r.at += size
+
+    val at = r.at
+    val table = bytes[at..]
+    var members: Buf[Member] = buf()
+
+    for i in 0..<member_names.len()
+        members.push(Member(name_at(table, at, member_names[i], s"member ${i}")?, contents[i]))
+
+    var index: Buf[IndexEntry] = buf()
+
+    for i in 0..<index_names.len()
+        index.push(IndexEntry(name_at(table, at, index_names[i], s"index entry ${i}")?, index_members[i]))
+
+    Ok(Archive(members, index))
+end read_archive

@@ -1,0 +1,246 @@
+module sh.sysl.isa79.asm
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.text.str_builder
+import isa.sh.sysl.isa79.isa.{AluOp, Auto, Cond, Form, ImmOp, Inst, LoadWidth, Reg, Shift, StoreWidth, SysReg, UnaryOp,
+    compress, cond, decode_form, encode, expand, format, legal, reg, sys_reg}
+
+// The assembler against the `isa` library: every kind of instruction, written as `format` writes it,
+// assembles to the bytes `encode` gives — the 16-bit form's whenever `compress` has one, the 32-bit
+// encoding under `.W` — and every legal 16-bit halfword, written as `format` writes it, assembles back
+// to itself or to its canonical twin.
+
+private val ALU_OPS: []AluOp = [AluOp.Add, AluOp.Addc, AluOp.Sub, AluOp.Subc, AluOp.And, AluOp.Or, AluOp.Xor,
+    AluOp.Sll, AluOp.Srl, AluOp.Sra, AluOp.Slt, AluOp.Sltu, AluOp.Mul, AluOp.Mulh, AluOp.Mulhu, AluOp.Div, AluOp.Divu,
+    AluOp.Rem, AluOp.Remu]
+private val UNARY_OPS: []UnaryOp = [UnaryOp.Clz, UnaryOp.Sextb, UnaryOp.Sexth, UnaryOp.Zextb, UnaryOp.Zexth]
+private val IMM_OPS: []ImmOp = [ImmOp.Addi, ImmOp.Slti, ImmOp.Sltiu, ImmOp.Andi, ImmOp.Ori, ImmOp.Xori]
+private val SHIFTS: []Shift = [Shift.Slli, Shift.Srli, Shift.Srai]
+private val LOADS: []LoadWidth = [LoadWidth.Lb, LoadWidth.Lbu, LoadWidth.Lh, LoadWidth.Lhu, LoadWidth.Lw]
+private val STORES: []StoreWidth = [StoreWidth.Sb, StoreWidth.Sh, StoreWidth.Sw]
+private val MODES: []Auto = [Auto.PostInc, Auto.PreDec]
+
+// Registers in every role: r0 (pc as a base), the ends, a middle one, the stack and link registers.
+private val REG_SAMPLE: []u32 = [0, 1, 7, 13, 14, 15]
+// 17-bit immediates at the edges of every 16-bit form's field and of the field itself.
+private val IMM17: []long = [0, 1, -1, 7, 8, 31, -32, 32, -33, 124, 128, 252, 256, -65536, 65535, 0x5555, -0x5556]
+// Branch offsets in halfwords at the edges of the 16-bit and 32-bit reaches.
+private val OFF21: []long = [0, 1, -1, -64, -65, 127, -128, 128, -129, 2047, -2048, 2048, -2049, 1048575, -1048576]
+private val MASKS: []u32 = [0, 1, 2, 0x8000, 0xFFFE, 0x3E01, 0x7E00, 0xFFFF]
+private val INDEX_REGS: []u32 = [0, 1, 15]
+
+// A broad sample of every variant of `Inst`, legal and not.
+private sample() -> Buf[Inst]
+    var out: Buf[Inst] = buf()
+
+    for a in REG_SAMPLE
+        val ra = reg(a)
+
+        for b in REG_SAMPLE
+            val rb = reg(b)
+
+            for op in ALU_OPS
+                for c in INDEX_REGS
+                    out.push(Inst.Op(op, ra, rb, reg(c)))
+                out.push(Inst.Op(op, ra, ra, rb))
+
+            for op in UNARY_OPS
+                out.push(Inst.Unary(op, ra, rb))
+
+            for op in IMM_OPS
+                for k in IMM17
+                    out.push(Inst.AluImm(op, ra, rb, i17.wrap(k)))
+
+            for kind in SHIFTS
+                for s in [0, 1, 31]
+                    out.push(Inst.Shi(kind, ra, rb, u5.wrap(s)))
+
+            for w in LOADS
+                for k in IMM17
+                    out.push(Inst.Load(w, ra, rb, i17.wrap(k)))
+                for c in INDEX_REGS
+                    out.push(Inst.LoadIdx(w, ra, rb, reg(c)))
+                for m in MODES
+                    out.push(Inst.LoadAuto(w, m, ra, rb))
+
+            for w in STORES
+                for k in IMM17
+                    out.push(Inst.Store(w, ra, rb, i17.wrap(k)))
+                for m in MODES
+                    out.push(Inst.StoreAuto(w, m, ra, rb))
+
+            for k in IMM17
+                out.push(Inst.Jalr(ra, rb, i17.wrap(k)))
+
+            out.push(Inst.Swap(ra, rb))
+            out.push(Inst.Cas(ra, reg(5), rb))
+
+        for k in IMM17
+            out.push(Inst.Cmpi(ra, i17.wrap(k)))
+            out.push(Inst.Link(ra, i17.wrap(k)))
+
+        for u in [0, 1, 0x10_0000, 0x1F_FFFF]
+            out.push(Inst.Lui(ra, u21.wrap(u)))
+        for k in [0, 1, -1, 0xF_FFFF, -0x10_0000]
+            out.push(Inst.Addpc(ra, i21.wrap(k)))
+
+        for off in OFF21
+            out.push(Inst.Dbnz(ra, i21.wrap(off)))
+            out.push(Inst.Jal(ra, i21.wrap(off)))
+
+        for m in MASKS
+            for load in [true, false]
+                for wb in [true, false]
+                    out.push(Inst.Movem(load, wb, ra, u16.wrap(m)))
+
+        for n in 0..<10
+            val sr = sys_reg(u32(n)).unwrap()
+
+            out.push(Inst.Mfsr(ra, sr))
+            out.push(Inst.Mtsr(sr, ra))
+            out.push(Inst.Xsr(ra, sr))
+
+        out.push(Inst.Unlk(ra))
+
+    for c in 0..<16
+        for off in OFF21
+            out.push(Inst.Bcc(cond(u32(c)), i21.wrap(off)))
+
+    for i in [Inst.Syscall, Inst.Break, Inst.Eret, Inst.Wait, Inst.Tlbp, Inst.Tlbwi, Inst.Tlbwr]
+        out.push(i)
+
+    for b in [0, 1, 0x1FF_FFFF, 0x0AA_AAAA]
+        out.push(Inst.Cop(u25.wrap(b)))
+
+    out
+end sample
+
+// The bytes `i` is emitted as: its 16-bit form when it has one and `wide` is false, else its word.
+private expected(i: Inst, wide: bool, out: *Buf[u8])
+    compress(i) match
+        Some(f) if !wide ->
+            val h = encode(f)
+
+            out.push(u8.wrap(h))
+            out.push(u8.wrap(h >> 8))
+        _ ->
+            val w = encode(i)
+
+            for k in 0..<4
+                out.push(u8.wrap(w >> (8 * k)))
+end expected
+
+// `line` with `.W` after its mnemonic.
+private widened(line: string) -> string
+    val b = line.bytes
+
+    for i in 0..<b.len
+        if b[i] == u8(' ') then return s"${line[0..<i]}.W${line[i..<b.len]}"
+
+    s"${line}.W"
+end widened
+
+// Assembles `lines` as one source and checks the text against `want`; on a mismatch, names the
+// first line whose bytes differ, with `lens` giving each line's length.
+private check_lines(lines: Buf[string], lens: Buf[usize], want: Buf[u8])
+    var text = str_builder()
+
+    for i in 0..<lines.len()
+        text.push(lines[i])
+        text.push("\n")
+
+    val got = assembled(text.finish()).sections[0].bytes
+    var at: usize = 0
+
+    for i in 0..<lines.len()
+        val n = lens[i]
+
+        for k in 0..<n
+            if at + k >= got.len() || got[at + k] != want[at + k] then
+                val end = if at + n <= got.len() then at + n else got.len()
+
+                panic(s"'${lines[i]}' assembled to ${hex(got.view()[at..<end])}, and encode gives ${hex(want.view()[at..<at + n])}")
+
+        at += n
+
+    assert_eq(got.len(), want.len())
+end check_lines
+
+@test
+every_kind_of_instruction_assembles_as_encode_gives()
+    val insts = sample()
+    var lines: Buf[string] = buf()
+    var lens: Buf[usize] = buf()
+    var want: Buf[u8] = buf()
+    var narrow = 0
+
+    for i in 0..<insts.len()
+        val inst = insts[i]
+
+        if !legal(inst) then continue
+
+        val before = want.len()
+
+        expected(inst, false, &want)
+        lines.push(format(inst))
+        lens.push(want.len() - before)
+
+        if want.len() - before == 2 then narrow += 1
+
+    // The sample reaches far into both lengths.
+    assert(narrow > 1000)
+    assert(lines.len() - narrow > 10000)
+    check_lines(lines, lens, want)
+end every_kind_of_instruction_assembles_as_encode_gives
+
+@test
+the_wide_suffix_keeps_every_instruction_32_bits()
+    val insts = sample()
+    var lines: Buf[string] = buf()
+    var lens: Buf[usize] = buf()
+    var want: Buf[u8] = buf()
+
+    for i in 0..<insts.len()
+        val inst = insts[i]
+
+        if !legal(inst) then continue
+
+        expected(inst, true, &want)
+        lines.push(widened(format(inst)))
+        lens.push(4)
+
+    check_lines(lines, lens, want)
+end the_wide_suffix_keeps_every_instruction_32_bits
+
+// Every legal halfword, written as `format` writes a 16-bit form, assembles to the form `compress`
+// chooses for its expansion: itself, or the canonical twin `docs/isa.md` § Forms with the same
+// expansion names.
+@test
+every_legal_halfword_reassembles()
+    var lines: Buf[string] = buf()
+    var lens: Buf[usize] = buf()
+    var want: Buf[u8] = buf()
+    var same = 0
+
+    for k in 0..<65536
+        val h = u16(k)
+
+        decode_form(h) match
+            None -> ()
+            Some(f) ->
+                val canonical = compress(expand(f)).unwrap()
+                val e = encode(canonical)
+
+                if e == h then same += 1
+
+                lines.push(format(f))
+                lens.push(2)
+                want.push(u8.wrap(e))
+                want.push(u8.wrap(e >> 8))
+
+    // The counts `isa`'s own tests derive from the reference: every legal form, and the twins.
+    assert_eq(lines.len(), 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920) + 12288)
+    assert_eq(lines.len() - same, 16 + 16 + 64 + 1024)
+    check_lines(lines, lens, want)
+end every_legal_halfword_reassembles

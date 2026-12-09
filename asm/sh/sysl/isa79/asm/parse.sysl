@@ -1,0 +1,728 @@
+module sh.sysl.isa79.asm
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.text.{from_utf8_lossy, to_lower, to_upper}
+import isa.sh.sysl.isa79.isa.{Reg, reg}
+import obj.sh.sysl.isa79.obj.{SectionKind, kind_named}
+import sh.sysl.parsing.{Diagnostic, Report, Span, Spanned, TokenStream, error, pratt}
+
+// Tokens to statements.
+//
+// A line is any number of labels (`name:` or a numeric `1:`), then at most one instruction or
+// directive, or a constant `name .equ e`. Operands are read by their syntax alone — a register, a
+// memory operand, a register list, or an expression — and which ones an instruction takes is
+// `build.sysl`'s business. Expressions are a Pratt loop over an arena of nodes.
+//
+// **A line with an error in it becomes no statement.** Its diagnostic is reported, the rest of the
+// line is skipped, and the passes never meet a half-read statement — so one mistake is one message.
+
+// An expression node. Children are indices into the same arena.
+enum Node
+    Num(v: long)
+    // A symbol, as the passes know it: numeric label n's k-th definition (from 0) is `.Ln_k`, a
+    // name no label can be written as.
+    Name(name: string)
+    // `.`, the address of the statement.
+    Here
+    Neg(a: usize)
+    Not(a: usize)
+    // A binary operator: one of `+ - * / % & | ^`, or `<` for `<<` and `>` for `>>`.
+    Bin(op: u8, a: usize, b: usize)
+    // `%hi(e)`: bits 31:11 of an address, LUI's field.
+    Hi(a: usize)
+    // `%lo(e)`: bits 10:0 of an address, ORI's field.
+    Lo(a: usize)
+    // A missing or unreadable operand, already reported.
+    Bad
+end Node
+
+// A memory operand (`docs/asm-syntax.md` § Memory operands). A base of `pc` is `R0`.
+enum Mem
+    // `[rs]` (no offset) or `[rs + e]`, `[rs - e]` (the subtraction is a `Neg` node).
+    Off(base: Reg, e: Option[usize])
+    // `[rs + rt]`, `[rs + rt*2]`, `[rs + rt*4]`; `scale` is 0 when none is written.
+    Idx(base: Reg, index: Reg, scale: long)
+    // `[rs]+`.
+    Post(base: Reg)
+    // `-[rs]`.
+    Pre(base: Reg)
+    // `[e]`: the address `e`, reached from pc.
+    Addr(e: usize)
+end Mem
+
+// One instruction operand, by its syntax.
+enum Operand
+    Reg(r: Reg)
+    // `pc` outside brackets, which no instruction takes.
+    Pc
+    Value(e: usize)
+    Mem(m: Mem)
+    // `{…}`: mask bit i is ri, bit 0 is pc.
+    List(mask: u16)
+end Operand
+
+// One statement.
+enum Stmt
+    // `name:`; a numeric label is `.Ln_k`.
+    Label(name: string)
+    // An instruction: the mnemonic upper-cased without its suffix, whether `.W` forced the 32-bit
+    // encodings, and the operands.
+    Inst(mn: string, wide: bool, ops: Buf[Spanned[Operand]])
+    // `.byte`, `.half`, `.word`: `width` bytes per item.
+    Data(width: u32, items: Buf[Spanned[usize]])
+    // `.ascii` / `.asciz`: the bytes, NULs already appended.
+    Bytes(bytes: Buf[u8])
+    // `.space e`.
+    Space(e: usize)
+    // `.align e`.
+    Align(e: usize)
+    // `.text` and its kind, or `.section name, kind`.
+    Switch(name: string, kind: SectionKind)
+    // `.globl name`, one statement per name.
+    Global(name: string)
+end Stmt
+
+// A constant from `name .equ e` or `.equ name, e`.
+struct Equ
+    e: usize
+    span: Span
+
+// A `1f` read before its label: the name it was given, checked once every line is read.
+struct Pending
+    name: string
+    span: Span
+
+// The parser's state, which is also the token stream the Pratt loop reads.
+struct Parser
+    toks: Buf[Spanned[Tok]]
+    at: usize
+    nodes: Buf[Spanned[Node]]
+    stmts: Buf[Spanned[Stmt]]
+    equs: Map[string, Equ]
+    report: Report
+    // How many times each numeric label has been defined so far.
+    numeric: Map[long, long]
+    forward: Buf[Pending]
+    // Whether the line being read has reported an error.
+    bad: bool
+    // The constant the line being read defined, if any.
+    defined: Option[string]
+
+    peek(self) -> Tok = self.toks[self.at].value
+
+    peek_at(self, n: usize) -> Tok =
+        if self.at + n < self.toks.len() then self.toks[self.at + n].value else Newline
+
+    here(self) -> Span = self.toks[self.at].span
+
+    // The span of the last token taken.
+    previous(self) -> Span = self.toks[if self.at == 0 then 0 else self.at - 1].span
+
+    bump(*self)
+        if self.at + 1 < self.toks.len() then self.at += 1
+
+    fail(*self, d: Diagnostic)
+        if !self.bad then self.report.add(d)
+
+        self.bad = true
+
+    // Take the mark `c`, or report that it was wanted.
+    expect(*self, c: u8, why: string) -> bool
+        if is_mark(self.peek(), c) then
+            self.bump()
+            return true
+
+        self.fail(error(self.here(), s"expected ${why}, found ${describe(self.peek())}"))
+        false
+    end expect
+
+    node(*self, n: Node, span: Span) -> usize
+        self.nodes.push(Spanned(n, span))
+        self.nodes.len() - 1
+
+    span_of(self, e: usize) -> Span = self.nodes[e].span
+
+    // The name the next definition of numeric label `n` gets, or the last one's.
+    numeric_name(self, n: long, next: bool) -> Option[string]
+        val count = self.numeric.get(n).unwrap_or(0)
+
+        if next then Some(s".L${n}_${count}")
+        elif count == 0 then None
+        else Some(s".L${n}_${count - 1}")
+    end numeric_name
+end Parser
+
+impl TokenStream for Parser
+    type Token = Spanned[Tok]
+
+    look(self) -> Option[Spanned[Tok]] = if self.at < self.toks.len() then Some(self.toks[self.at]) else None
+
+    take(*self) -> Option[Spanned[Tok]]
+        if self.at >= self.toks.len() then return None
+
+        val t = self.toks[self.at]
+
+        self.at += 1
+        Some(t)
+    end take
+
+// The binding power of a unary operator: above every binary one.
+private val unary_bp: u16 = 70
+
+// How strongly a binary operator pulls its left operand; 0 for anything that is not one. C's order:
+// `* / %`, then `+ -`, then the shifts, then `&`, `^`, `|`.
+private binary_bp(t: Spanned[Tok]) -> u16 = t.value match
+    Mark(c) ->
+        if c == u8('*') || c == u8('/') || c == u8('%') then 60
+        elif c == u8('+') || c == u8('-') then 50
+        elif c == u8('&') then 30
+        elif c == u8('^') then 20
+        elif c == u8('|') then 10
+        else 0
+    Shl -> 40
+    Shr -> 40
+    _ -> 0
+
+// The operand after a prefix token.
+private prefix(t: Spanned[Tok], p: *Parser) -> usize
+    t.value match
+        Num(v) -> p.node(Node.Num(v), t.span)
+        Ident(name) ->
+            if register_named(name) is Some(_) || to_lower(name) == "pc" then
+                p.fail(error(t.span, s"'${name}' is a register, and a register has no value in an expression"))
+                p.node(Node.Bad, t.span)
+            else
+                p.node(Node.Name(name), t.span)
+        Here -> p.node(Node.Here, t.span)
+        LabelRef(n, forward) ->
+            p.numeric_name(n, forward) match
+                Some(name) ->
+                    if forward then p.forward.push(Pending(name, t.span))
+
+                    p.node(Node.Name(name), t.span)
+                None ->
+                    p.fail(error(t.span, s"'${n}b' refers back to a label '${n}:', and there is none before it"))
+                    p.node(Node.Bad, t.span)
+        Mark(c) ->
+            if c == u8('(') then
+                val inner = expression(p)
+
+                p.expect(u8(')'), "')'")
+                inner
+            elif c == u8('%') then
+                selector(t, p)
+            elif c == u8('-') || c == u8('~') || c == u8('+') then
+                val a = pratt(p, unary_bp, prefix, infix, binary_bp).unwrap_or(0)
+                val span = t.span.to(p.span_of(a))
+
+                if c == u8('-') then p.node(Node.Neg(a), span)
+                elif c == u8('~') then p.node(Node.Not(a), span)
+                else a
+            else
+                missing(t, p)
+        _ -> missing(t, p)
+end prefix
+
+// `%hi(e)` or `%lo(e)`, after the `%`.
+private selector(t: Spanned[Tok], p: *Parser) -> usize
+    val which = p.peek() match
+        Ident(name) -> to_lower(name)
+        _ -> ""
+
+    if (which != "hi" && which != "lo") || !is_mark(p.peek_at(1), u8('(')) then
+        p.fail(error(t.span, "a '%' before a value is '%hi(…)' or '%lo(…)'"))
+        return p.node(Node.Bad, t.span)
+
+    p.bump()
+    p.bump()
+
+    val inner = expression(p)
+
+    p.expect(u8(')'), s"')' to close %${which}(")
+
+    val span = t.span.to(p.previous())
+
+    if which == "hi" then p.node(Node.Hi(inner), span) else p.node(Node.Lo(inner), span)
+end selector
+
+// A token that cannot begin an expression: reported, and left for the line to deal with.
+private missing(t: Spanned[Tok], p: *Parser) -> usize
+    p.at -= 1
+    p.fail(error(t.span, s"expected a value, found ${describe(t.value)}"))
+    p.node(Node.Bad, t.span)
+
+// The right operand of a binary operator, and the node for both.
+private infix(left: usize, t: Spanned[Tok], p: *Parser) -> usize
+    val right = pratt(p, binary_bp(t), prefix, infix, binary_bp).unwrap_or(left)
+    val op = t.value match
+        Mark(c) -> c
+        Shl -> u8('<')
+        _ -> u8('>')
+
+    p.node(Node.Bin(op, left, right), p.span_of(left).to(p.span_of(right)))
+end infix
+
+// One expression.
+expression(p: *Parser) -> usize = pratt(p, 0, prefix, infix, binary_bp).unwrap_or(0)
+
+// The register `r0`–`r15` that `name` spells, in either case.
+register_named(name: string) -> Option[Reg]
+    val b = to_lower(name).bytes
+
+    if b.len < 2 || b.len > 3 || b[0] != u8('r') then return None
+
+    var n: u32 = 0
+
+    for i in 1..<b.len
+        if b[i] < u8('0') || b[i] > u8('9') then return None
+
+        n = n * 10 + u32(b[i] - u8('0'))
+
+    // `r01` is not a register name.
+    if b.len == 3 && b[1] == u8('0') then return None
+
+    if n < 16 then Some(reg(n)) else None
+end register_named
+
+// A base register inside brackets: `r1`–`r15`, or `pc` for r0. `r0` is refused there: a base of r0
+// is the instruction's own address, and it is written `pc`.
+private base(p: *Parser) -> Option[Reg]
+    val span = p.here()
+
+    p.peek() match
+        Ident(name) ->
+            if to_lower(name) == "pc" then
+                p.bump()
+                return Some(Reg.R0)
+
+            register_named(name) match
+                Some(r) ->
+                    p.bump()
+
+                    if r == Reg.R0 then
+                        p.fail(error(span, "a base of r0 is the instruction's own address, and it is written 'pc'"))
+                        return None
+
+                    Some(r)
+                None -> None
+        _ -> None
+end base
+
+// Whether the token after `[` is a base register, a register or `pc`; anything else begins an address.
+private at_base(p: *Parser) -> bool = p.peek() match
+    Ident(name) -> register_named(name) is Some(_) || to_lower(name) == "pc"
+    _ -> false
+
+// A memory operand after its `[`.
+private memory(p: *Parser) -> Option[Mem]
+    if !at_base(p) then
+        val e = expression(p)
+
+        if !p.expect(u8(']'), "']' to close the address") then return None
+
+        return Some(Mem.Addr(e))
+
+    val b = base(p)?
+
+    if is_mark(p.peek(), u8(']')) then
+        p.bump()
+
+        if is_mark(p.peek(), u8('+')) then
+            p.bump()
+            return Some(Mem.Post(b))
+
+        return Some(Mem.Off(b, None))
+
+    val minus = is_mark(p.peek(), u8('-'))
+
+    if !minus && !is_mark(p.peek(), u8('+')) then
+        p.fail(error(p.here(), s"expected ']' to close the memory operand, or '+' or '-' and an offset, found ${describe(p.peek())}"))
+        return None
+
+    p.bump()
+
+    // `[rs + rt]` or `[rs + rt*n]`.
+    if !minus then
+        val idx = p.peek() match
+            Ident(name) -> register_named(name)
+            _ -> None
+
+        if idx is Some(rt) then
+            p.bump()
+
+            var scale: long = 0
+
+            if is_mark(p.peek(), u8('*')) then
+                p.bump()
+
+                p.peek() match
+                    Num(v) ->
+                        scale = v
+                        p.bump()
+                    other ->
+                        p.fail(error(p.here(), s"expected the index scale 2 or 4, found ${describe(other)}"))
+                        return None
+
+            if !p.expect(u8(']'), "']' to close the memory operand") then return None
+
+            return Some(Mem.Idx(b, rt, scale))
+
+    val start = p.here()
+    val e = expression(p)
+    val off = if minus then p.node(Node.Neg(e), start.to(p.span_of(e))) else e
+
+    if !p.expect(u8(']'), "']' to close the memory operand") then return None
+
+    Some(Mem.Off(b, Some(off)))
+end memory
+
+// A register list after its `{`: registers and ranges `ra-rb`, and `pc`, in any order, none twice.
+private list(p: *Parser) -> Option[u16]
+    var mask: u32 = 0
+
+    if is_mark(p.peek(), u8('}')) then
+        p.bump()
+        return Some(0)
+
+    loop
+        val span = p.here()
+        val name = p.peek() match
+            Ident(n) -> n
+            other ->
+                p.fail(error(span, s"expected a register or 'pc' in the list, found ${describe(other)}"))
+                return None
+
+        p.bump()
+
+        var bits: u32 = 0
+
+        if to_lower(name) == "pc" then
+            bits = 1
+        else
+            val first = register_named(name) match
+                Some(r) -> r.num()
+                None ->
+                    p.fail(error(span, s"expected a register or 'pc' in the list, found '${name}'"))
+                    return None
+            var last = first
+
+            if is_mark(p.peek(), u8('-')) then
+                p.bump()
+
+                val end_span = p.here()
+
+                last = register_named(if p.peek() is Ident(n) then n else "") match
+                    Some(r) -> r.num()
+                    None ->
+                        p.fail(error(end_span, s"expected the register that ends the range, found ${describe(p.peek())}"))
+                        return None
+
+                p.bump()
+
+                if last < first then
+                    p.fail(error(span.to(end_span), s"the range r${first}-r${last} runs downward; write it r${last}-r${first}"))
+                    return None
+
+            if first == 0 then
+                p.fail(error(span, "r0 has no place in a register list: mask bit 0 is pc"))
+                return None
+
+            for i in first..last
+                bits |= u32(1) << i
+
+        if mask & bits != 0 then
+            p.fail(error(span.to(p.previous()), "a register is named twice in the list"))
+            return None
+
+        mask |= bits
+
+        if is_mark(p.peek(), u8('}')) then
+            p.bump()
+            return Some(u16.wrap(mask))
+
+        if !p.expect(u8(','), "',' or '}' in the register list") then return None
+end list
+
+// One instruction operand.
+private operand(p: *Parser) -> Spanned[Operand]
+    val start = p.here()
+
+    p.peek() match
+        Ident(name) ->
+            if to_lower(name) == "pc" then
+                p.bump()
+                return Spanned(Operand.Pc, start)
+
+            if register_named(name) is Some(r) then
+                p.bump()
+                return Spanned(Operand.Reg(r), start)
+        Mark(c) ->
+            if c == u8('[') then
+                p.bump()
+
+                return memory(p) match
+                    Some(m) -> Spanned(Operand.Mem(m), start.to(p.previous()))
+                    None -> Spanned(Operand.Value(p.node(Node.Bad, start)), start)
+
+            if c == u8('-') && is_mark(p.peek_at(1), u8('[')) then
+                p.bump()
+                p.bump()
+
+                val b = base(p)
+
+                if b is None then
+                    p.fail(error(p.here(), s"expected the base register of '-[rs]', found ${describe(p.peek())}"))
+                    return Spanned(Operand.Value(p.node(Node.Bad, start)), start)
+
+                p.expect(u8(']'), "']' to close '-[rs]'")
+                return Spanned(Operand.Mem(Mem.Pre(b.unwrap())), start.to(p.previous()))
+
+            if c == u8('{') then
+                p.bump()
+
+                return list(p) match
+                    Some(mask) -> Spanned(Operand.List(mask), start.to(p.previous()))
+                    None -> Spanned(Operand.Value(p.node(Node.Bad, start)), start)
+        _ -> ()
+
+    val e = expression(p)
+
+    Spanned(Operand.Value(e), p.span_of(e))
+end operand
+
+private push(p: *Parser, s: Stmt, span: Span)
+    if !p.bad then p.stmts.push(Spanned(s, span))
+
+// One line, up to and including its `Newline`.
+private line(p: *Parser)
+    p.bad = false
+
+    val before = p.stmts.len()
+
+    p.defined = None
+
+    // Labels, any number of them, each `name:` or `n:`.
+    loop
+        if !is_mark(p.peek_at(1), u8(':')) then break
+
+        val span = p.here()
+
+        p.peek() match
+            Ident(name) ->
+                if register_named(name) is Some(_) || to_lower(name) == "pc" then
+                    p.fail(error(span, s"'${name}' is a register and cannot be a label"))
+                else
+                    push(p, Stmt.Label(name), span)
+            Num(n) ->
+                val name = p.numeric_name(n, true).unwrap()
+
+                p.numeric.put(n, p.numeric.get(n).unwrap_or(0) + 1)
+                push(p, Stmt.Label(name), span)
+            _ -> break
+
+        p.bump()
+        p.bump()
+
+    val head = p.here()
+
+    p.peek() match
+        Newline -> ()
+        Ident(name) ->
+            p.bump()
+
+            val is_equ = p.peek() match
+                Dot(d) -> to_lower(d) == "equ"
+                _ -> false
+
+            if is_equ then
+                p.bump()
+                equ(p, name, head)
+            else
+                instruction(p, name, head)
+        Dot(name) ->
+            p.bump()
+            directive(p, name, head)
+        other -> p.fail(error(head, s"expected a label, an instruction or a directive, found ${describe(other)}"))
+
+    if p.peek() != Newline then
+        p.fail(error(p.here(), s"unexpected ${describe(p.peek())} after the end of the statement"))
+
+        while p.peek() != Newline
+            p.bump()
+
+    // A refused line defines nothing, so no later pass meets half of it.
+    if p.bad then
+        while p.stmts.len() > before
+            val _ = p.stmts.pop()
+
+        if p.defined is Some(name) then
+            val _ = p.equs.remove(name)
+
+    p.at += 1
+end line
+
+private equ(p: *Parser, name: string, head: Span)
+    if register_named(name) is Some(_) || to_lower(name) == "pc" then
+        p.fail(error(head, s"'${name}' is a register and cannot be a constant"))
+        return
+
+    val e = expression(p)
+
+    if p.bad then return
+
+    if p.equs.get(name) is Some(_) then
+        p.fail(error(head, s"'${name}' is defined twice"))
+        return
+
+    p.equs.put(name, Equ(e, head))
+    p.defined = Some(name)
+end equ
+
+private instruction(p: *Parser, written: string, head: Span)
+    var mn = to_upper(written)
+    var wide = false
+
+    if mn.ends_with(".W") then
+        mn = mn[0..<mn.bytes.len - 2]
+        wide = true
+
+    var ops: Buf[Spanned[Operand]] = buf()
+
+    if p.peek() != Newline then
+        loop
+            ops.push(operand(p))
+
+            if !is_mark(p.peek(), u8(',')) then break
+
+            p.bump()
+
+    push(p, Stmt.Inst(mn, wide, ops), head)
+end instruction
+
+// A comma-separated list of expressions, for `.byte`, `.half` and `.word`.
+private items(p: *Parser) -> Buf[Spanned[usize]]
+    var out: Buf[Spanned[usize]] = buf()
+
+    loop
+        val e = expression(p)
+
+        out.push(Spanned(e, p.span_of(e)))
+
+        if !is_mark(p.peek(), u8(',')) then break
+
+        p.bump()
+
+    out
+end items
+
+// A name a directive takes: a symbol, or for `.section` a dotted name such as `.text.boot`.
+private name_operand(p: *Parser, what: string, dotted: bool) -> Option[string]
+    val t = p.peek()
+    val name = t match
+        Ident(n) -> n
+        Dot(n) if dotted -> s".${n}"
+        Str(n) if dotted -> n
+        _ ->
+            p.fail(error(p.here(), s"expected ${what}, found ${describe(t)}"))
+            return None
+
+    p.bump()
+    Some(name)
+end name_operand
+
+private val directives: []string = ["text", "data", "rodata", "bss", "section", "globl", "global", "byte", "half",
+    "word", "ascii", "asciz", "space", "align", "equ"]
+
+private directive(p: *Parser, written: string, head: Span)
+    val name = to_lower(written)
+
+    if name == "text" then push(p, Stmt.Switch(".text", SectionKind.Text), head)
+    elif name == "rodata" then push(p, Stmt.Switch(".rodata", SectionKind.Rodata), head)
+    elif name == "data" then push(p, Stmt.Switch(".data", SectionKind.Data), head)
+    elif name == "bss" then push(p, Stmt.Switch(".bss", SectionKind.Bss), head)
+    elif name == "section" then
+        val sec = name_operand(p, "a section name", true)
+
+        if sec is None then return
+
+        if !p.expect(u8(','), "',' and the section's kind") then return
+
+        val kind_span = p.here()
+        val kind = name_operand(p, "the kind text, rodata, data or bss", false)
+
+        if kind is None then return
+
+        kind_named(to_lower(kind.unwrap())) match
+            Some(k) -> push(p, Stmt.Switch(sec.unwrap(), k), head)
+            None -> p.fail(error(kind_span, s"'${kind.unwrap()}' is not a section kind: the kinds are text, rodata, data and bss"))
+    elif name == "globl" || name == "global" then
+        loop
+            val g = name_operand(p, "a symbol to export", false)
+
+            if g is None then return
+
+            push(p, Stmt.Global(g.unwrap()), head)
+
+            if !is_mark(p.peek(), u8(',')) then break
+
+            p.bump()
+    elif name == "byte" then push(p, Stmt.Data(1, items(p)), head)
+    elif name == "half" then push(p, Stmt.Data(2, items(p)), head)
+    elif name == "word" then push(p, Stmt.Data(4, items(p)), head)
+    elif name == "ascii" || name == "asciz" then
+        var bytes: Buf[u8] = buf()
+
+        loop
+            p.peek() match
+                Str(text) ->
+                    bytes.extend(text.bytes)
+
+                    if name == "asciz" then bytes.push(0)
+
+                    p.bump()
+                other ->
+                    p.fail(error(p.here(), s"expected a string, found ${describe(other)}"))
+                    return
+
+            if !is_mark(p.peek(), u8(',')) then break
+
+            p.bump()
+
+        push(p, Stmt.Bytes(bytes), head)
+    elif name == "space" then push(p, Stmt.Space(expression(p)), head)
+    elif name == "align" then push(p, Stmt.Align(expression(p)), head)
+    elif name == "equ" then
+        val n = name_operand(p, "the constant's name", false)
+
+        if n is None then return
+
+        if !p.expect(u8(','), "',' and the constant's value") then return
+
+        equ(p, n.unwrap(), head)
+    else
+        var known = ""
+
+        for i in 0..<directives.len
+            known = if i == 0 then s".${directives[i]}" else s"${known}, .${directives[i]}"
+
+        p.fail(error(head, s"'.${written}' is not a directive; the directives are ${known}"))
+end directive
+
+// What `parse` hands the passes.
+struct Parsed
+    nodes: Buf[Spanned[Node]]
+    stmts: Buf[Spanned[Stmt]]
+    equs: Map[string, Equ]
+    forward: Buf[Pending]
+    report: Report
+
+// Every statement of `toks`, with the diagnostics of `report` (the lexer's) and the parser's own.
+parse(toks: Buf[Spanned[Tok]], report: Report) -> Parsed
+    var p = Parser(toks, 0, buf(), buf(), map(), report, map(), buf(), false, None)
+
+    while p.at < p.toks.len()
+        line(&p)
+
+    Parsed(p.nodes, p.stmts, p.equs, p.forward, p.report)
+end parse

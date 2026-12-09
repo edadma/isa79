@@ -1,0 +1,143 @@
+module sh.sysl.isa79.asm
+@tests
+
+import isa.sh.sysl.isa79.isa.{Cond, Form, encode}
+import obj.sh.sysl.isa79.obj.{ABSOLUTE, Object, SectionKind, Symbol, UNDEFINED}
+
+// The directives, labels and expressions (`docs/asm-syntax.md` § Directives, § Labels and
+// expressions).
+
+// The symbol of `o` named `name`.
+private symbol(o: Object, name: string) -> Symbol
+    for i in 0..<o.symbols.len()
+        if o.symbols[i].name == name then return o.symbols[i]
+
+    panic(s"no symbol '${name}'")
+
+@test
+data_items()
+    assert_eq(text_hex(".byte 1, -1, 255, -128, 'a'"), "01 FF FF 80 61")
+    assert_eq(text_hex(".half 0x1234, -1, 65535, -32768"), "34 12 FF FF FF FF 00 80")
+    assert_eq(text_hex(".word 0x12345678, -1, 4294967295, -2147483648"), "78 56 34 12 FF FF FF FF FF FF FF FF 00 00 00 80")
+
+@test
+strings()
+    assert_eq(text_hex(".ascii \"ab\", \"c\""), "61 62 63")
+    assert_eq(text_hex(".asciz \"ab\", \"\""), "61 62 00 00")
+    assert_eq(text_hex(".ascii \"a\\n\\0\""), "61 0A 00")
+
+@test
+align_pads_text_with_nops_and_data_with_zeros()
+    assert_eq(text_hex("NOP\n.align 8\nNOP"), "01 00 01 00 01 00 01 00 01 00")
+    // From an odd offset: one zero byte, then NOPs.
+    assert_eq(text_hex(".byte 7\n.align 4\nNOP"), "07 00 01 00 01 00")
+    assert_eq(text_hex(".data\n.byte 1\n.align 4\n.byte 2"), "01 00 00 00 02")
+    assert_eq(text_hex(".data\n.align 1\n.byte 1\n.align 2"), "01 00")
+
+    val o = assembled(".data\n.align 16\n.text\nNOP\n.align 4096")
+
+    assert_eq(o.sections[0].align_log2, 4)
+    assert_eq(o.sections[1].align_log2, 12)
+    // A text section is 2-aligned whatever it asks for; a data section 1.
+    assert_eq(assembled("NOP").sections[0].align_log2, 1)
+    assert_eq(assembled(".data\n.byte 1").sections[0].align_log2, 0)
+end align_pads_text_with_nops_and_data_with_zeros
+
+@test
+space_and_bss()
+    assert_eq(text_hex(".data\n.space 3\n.byte 9"), "00 00 00 09")
+    assert_eq(text_hex("NOP\n.space 2"), "01 00 00 00")
+
+    val o = assembled(".bss\nb: .space 100\n.align 8\nc: .space 4")
+
+    assert_eq(o.sections[0].kind, SectionKind.Bss)
+    assert_eq(o.sections[0].size, 108)
+    assert_eq(o.sections[0].bytes.len(), 0)
+    assert_eq(o.sections[0].align_log2, 3)
+    assert_eq(symbol(o, "c").value, 104)
+end space_and_bss
+
+@test
+sections_open_and_reopen()
+    val o = assembled(".data\n.byte 1\n.text\nNOP\n.data\n.byte 2\n.section .text.boot, text\nNOP\n.section tables, rodata\n.byte 3\n.rodata\n.byte 4")
+
+    assert_eq(o.sections.len(), 5)
+    assert_eq(o.sections[0].name, ".data")
+    assert_eq(hex(o.sections[0].bytes.view()), "01 02")
+    assert_eq(o.sections[1].name, ".text")
+    assert_eq(o.sections[2].name, ".text.boot")
+    assert_eq(o.sections[2].kind, SectionKind.Text)
+    assert_eq(o.sections[3].name, "tables")
+    assert_eq(o.sections[3].kind, SectionKind.Rodata)
+    assert_eq(o.sections[4].name, ".rodata")
+    // Every section has its local symbol, first and in section order.
+    for i in 0..<5
+        assert_eq(o.symbols[i].name, o.sections[i].name)
+        assert_eq(usize(o.symbols[i].section), i)
+        assert_eq(o.symbols[i].global, false)
+    // Nothing before the first directive: the implicit `.text`.
+    assert_eq(assembled("NOP").sections[0].name, ".text")
+    assert_eq(assembled("").sections.len(), 0)
+end sections_open_and_reopen
+
+@test
+symbols_local_global_absolute_undefined()
+    val o = assembled(".globl main, LIMIT\n.global puts\nmain: NOP\nhelper: CALL ext\nLIMIT .equ 0x10000 - 1\n.equ HIDDEN, 5\n.data\nd: .word 0")
+    val main = symbol(o, "main")
+    val helper = symbol(o, "helper")
+    val limit = symbol(o, "LIMIT")
+    val puts = symbol(o, "puts")
+    val ext = symbol(o, "ext")
+    val d = symbol(o, "d")
+
+    assert_eq(main.global, true)
+    assert_eq(main.value, 0)
+    assert_eq(helper.global, false)
+    assert_eq(helper.value, 2)
+    assert_eq(limit.section, ABSOLUTE)
+    assert_eq(limit.value, 0xFFFF)
+    assert_eq(limit.global, true)
+    assert_eq(puts.section, UNDEFINED)
+    assert_eq(ext.section, UNDEFINED)
+    assert_eq(ext.global, true)
+    assert_eq(d.section, 1)
+    // A constant that is not exported is no symbol.
+    for i in 0..<o.symbols.len()
+        assert(o.symbols[i].name != "HIDDEN")
+end symbols_local_global_absolute_undefined
+
+@test
+equ_both_spellings_and_forward()
+    assert_eq(text_hex(".byte A, B, C\nA .equ 1\n.equ B, A + 1\nC .equ B * B"), "01 02 04")
+    // An .equ of a place: a label's alias, exported as a defined symbol.
+    val o = assembled(".globl entry\nentry .equ start + 2\nstart: NOP\nNOP")
+
+    assert_eq(symbol(o, "entry").value, 2)
+    assert_eq(symbol(o, "entry").section, 0)
+end equ_both_spellings_and_forward
+
+@test
+expressions()
+    assert_eq(text_hex(".byte 1 + 2 * 3, (1 + 2) * 3, 1 << 4 | 1, -8 >> 1, ~0 & 0xFF, 7 / 2, 7 % 2, 'A' + 1, 0b101 ^ 1"),
+        "07 09 11 FC FF 03 01 42 04")
+    assert_eq(text_hex(".word %hi(0x12345678), %lo(0x12345678)"), "8A 46 02 00 78 06 00 00")
+    // Label arithmetic: a difference in one section is a constant; `.` is the statement's address.
+    assert_eq(text_hex("a: NOP\nb: .byte b - a, . - a, end - a\nend:"), "01 00 02 02 05")
+    assert_eq(section_hex(".data\nx: .space 3\ny: .byte y - x\n.text\n.byte y - x", 1), "03")
+end expressions
+
+private beq(off: i8) -> string = half_hex(encode(Form.BccShort(Cond.Beq, off)))
+
+@test
+numeric_labels()
+    // Each `1b` is the nearest `1:` before it, each `1f` the nearest after.
+    val o = assembled("1: NOP\nBEQ 1b\nBEQ 1f\n1: NOP\nBEQ 1b")
+
+    assert_eq(hex(o.sections[0].bytes.view()), s"01 00 ${beq(-1)} ${beq(1)} 01 00 ${beq(-1)}")
+    assert_eq(symbol(o, ".L1_0").value, 0)
+    assert_eq(symbol(o, ".L1_1").value, 6)
+end numeric_labels
+
+@test
+character_literals_and_unary_plus()
+    assert_eq(text_hex(".byte '\\n', '\\0', 'z', +5, -+5"), "0A 00 7A 05 FB")

@@ -20,6 +20,13 @@ The toolchain is written in [sysl](https://sysl.sh) (0.18.1 or later) as a works
 first member, the instruction set as data (`decode`, `encode`, `expand`, `compress`, `format`). The
 assembly syntax is in [docs/asm-syntax.md](docs/asm-syntax.md).
 
+- `obj/` — the `.k48o` object and `.k48a` archive, read and written, and the relocation arithmetic
+  ([docs/object-format.md](docs/object-format.md)).
+- `asm/` — the assembler, `k48as in.s [-o out.k48o]`: picks 16-bit forms itself and relaxes branches.
+
 ```
 sysl test .
+sysl build .
 ```
+
+`sysl build .` writes `asm/k48as`.

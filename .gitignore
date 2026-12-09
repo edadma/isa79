@@ -1,3 +1,6 @@
 target/
 .sysl/
 isa/isa
+obj/obj
+asm/asm
+asm/k48as

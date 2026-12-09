@@ -1,0 +1,26 @@
+// The 48K assembler as a library: assembly text to a relocatable object (`.k48o`). The syntax is
+// `docs/asm-syntax.md`; the object is `docs/object-format.md`. Module `sh.sysl.isa79.asm`; the
+// command `k48as` is `bin/k48as.sysl`.
+//
+// Every instruction is built as an `isa` value and encoded by `isa.encode`, and its 16-bit form is
+// the one `isa.compress` answers, so the encodings are read from the one place they are written.
+
+package {
+  name    = "asm"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+dependencies {
+  isa { workspace = true }
+  obj { workspace = true }
+  // The scanner, the literal readers, the Pratt loop for expressions, spans and diagnostics.
+  parsing { git = "github.com/sysl-lang/parsing", version = "0.15.2" }
+}
+
+// **`os`** for `k48as` to read the source and write the object; **`heap`** for the tables and the
+// contents.
+requires {
+  os   = true
+  heap = true
+}

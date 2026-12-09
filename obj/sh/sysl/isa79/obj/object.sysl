@@ -1,0 +1,179 @@
+module sh.sysl.isa79.obj
+
+import sysl.buf.{Buf, buf}
+
+// The `.k48o` object model (`docs/object-format.md` § Object file).
+//
+// **An object is three tables and the section contents**, and the string table of the file is not
+// one of them: names are held as strings here, and `write` builds the table (each distinct name
+// once) while `read` resolves every offset through it. So a reader and a writer agree on an object
+// when they agree on its names.
+
+// What a section holds (§ Object file, "Section kinds"). The order is the kind byte: 0 to 3.
+enum SectionKind derives Display
+    Text
+    Rodata
+    Data
+    Bss
+
+// The kind byte for `k`.
+kind_code(k: SectionKind) -> u8 = k match
+    Text -> 0
+    Rodata -> 1
+    Data -> 2
+    Bss -> 3
+
+// The kind as the format spells it: `text`, `rodata`, `data` or `bss`.
+kind_name(k: SectionKind) -> string = k match
+    Text -> "text"
+    Rodata -> "rodata"
+    Data -> "data"
+    Bss -> "bss"
+
+// The kind for a kind byte, if it is one.
+kind_of(code: u8) -> Option[SectionKind] = code match
+    0 -> Some(Text)
+    1 -> Some(Rodata)
+    2 -> Some(Data)
+    3 -> Some(Bss)
+    _ -> None
+
+// The kind a `.section name, kind` directive names.
+kind_named(name: string) -> Option[SectionKind] =
+    if name == "text" then Some(Text)
+    elif name == "rodata" then Some(Rodata)
+    elif name == "data" then Some(Data)
+    elif name == "bss" then Some(Bss)
+    else None
+
+// The largest alignment a section may ask for, as a power of two: 2¹² = 4096 bytes.
+val MAX_ALIGN_LOG2: u8 = 12
+
+// One section. `bytes` is the contents and `size` its length, except in a `bss` section, which has
+// a size and no contents (the file stores none). The linker places it at a multiple of
+// 2^`align_log2` bytes.
+struct Section
+    name: string
+    kind: SectionKind
+    align_log2: u8
+    size: u32
+    bytes: Buf[u8]
+
+// The section index of a symbol that no section defines: an import.
+val UNDEFINED: u16 = 0xFFFF
+
+// The section index of a symbol whose value is a number rather than a place.
+val ABSOLUTE: u16 = 0xFFFE
+
+// One symbol. `section` is an index into the object's sections, `UNDEFINED` or `ABSOLUTE`; `value`
+// is the offset within the section (or the number, for an absolute one).
+struct Symbol
+    name: string
+    section: u16
+    global: bool
+    value: u32
+
+// How a relocation patches its bytes (§ Relocation types). S is the symbol's final address, A the
+// addend, P the final address of the patched instruction or word. Every type patches the four
+// bytes at the relocation's offset, read as a little-endian word.
+enum RelocKind derives Display
+    // S + A: the whole word (`.word sym`).
+    Abs32
+    // (S + A) >> 11 into bits 31:11: LUI's imm21.
+    Hi21
+    // (S + A) & 0x7FF into bits 31:15: the simm17 of ORI, ADDI, a load or a store.
+    Lo11
+    // (S + A − P) >> 11 into bits 31:11: ADDPC's imm21.
+    Pchi21
+    // (S + A − P) & 0x7FF into bits 31:15: the instruction after an ADDPC, its addend counting from
+    // the ADDPC.
+    Pclo11
+    // S + A − P into bits 31:15, which must fit −65536…65535: a load, store or JALR with base pc.
+    Pcrel17
+    // (S + A − P) / 2 into bits 31:11, which must be even and fit 21 signed bits: Bcc, DBNZ, JAL.
+    B21
+end RelocKind
+
+// The type byte for `k`: 1 to 7.
+reloc_code(k: RelocKind) -> u8 = k match
+    Abs32 -> 1
+    Hi21 -> 2
+    Lo11 -> 3
+    Pchi21 -> 4
+    Pclo11 -> 5
+    Pcrel17 -> 6
+    B21 -> 7
+
+// The kind for a type byte, if it is one.
+reloc_of(code: u8) -> Option[RelocKind] = code match
+    1 -> Some(Abs32)
+    2 -> Some(Hi21)
+    3 -> Some(Lo11)
+    4 -> Some(Pchi21)
+    5 -> Some(Pclo11)
+    6 -> Some(Pcrel17)
+    7 -> Some(B21)
+    _ -> None
+
+// The type as `docs/object-format.md` names it: `ABS32`, `HI21`, ….
+reloc_name(k: RelocKind) -> string = k match
+    Abs32 -> "ABS32"
+    Hi21 -> "HI21"
+    Lo11 -> "LO11"
+    Pchi21 -> "PCHI21"
+    Pclo11 -> "PCLO11"
+    Pcrel17 -> "PCREL17"
+    B21 -> "B21"
+
+// How many bytes every relocation patches.
+val RELOC_WIDTH: u32 = 4
+
+// One relocation: in section `section`, the word at `offset` is patched with symbol number `symbol`
+// plus `addend`, as `kind` says.
+struct Reloc
+    section: u16
+    kind: RelocKind
+    offset: u32
+    symbol: u32
+    addend: i32
+
+// A whole object.
+struct Object
+    sections: Buf[Section]
+    symbols: Buf[Symbol]
+    relocs: Buf[Reloc]
+
+// An object with nothing in it.
+object() -> Object = Object(buf(), buf(), buf())
+
+// The word `word` patched by a relocation of kind `k` whose symbol is at `s`, with addend `a`, at
+// final address `p` (§ Linking): the bits the type writes are replaced and every other bit kept.
+// Addresses wrap at 32 bits, as the machine's own address arithmetic does. A value that does not
+// fit its field is refused with the reason.
+relocate(k: RelocKind, word: u32, s: u32, a: i32, p: u32) -> Result[u32, string]
+    val v = s +% u32.wrap(a)
+    val d = v -% p
+
+    k match
+        Abs32 -> Ok(v)
+        Hi21 -> Ok(word & 0x7FF | v & 0xFFFF_F800)
+        Lo11 -> Ok(word & 0x7FFF | (v & 0x7FF) << 15)
+        Pchi21 -> Ok(word & 0x7FF | d & 0xFFFF_F800)
+        Pclo11 -> Ok(word & 0x7FFF | (d & 0x7FF) << 15)
+        Pcrel17 ->
+            val n = i32.wrap(d)
+
+            if n < -65536 || n > 65535 then
+                Err(s"PCREL17: the target is ${n} bytes away, and a 17-bit offset reaches −65536…65535")
+            else
+                Ok(word & 0x7FFF | (d & 0x1_FFFF) << 15)
+        B21 ->
+            val n = i32.wrap(d)
+
+            if n & 1 != 0 then
+                Err(s"B21: the target is ${n} bytes away, an odd distance a branch cannot encode")
+            elif n < -0x20_0000 || n > 0x1F_FFFE then
+                Err(s"B21: the target is ${n} bytes away, and a 21-bit branch reaches −2097152…2097150")
+            else
+                Ok(word & 0x7FF | (d >> 1 & 0x1F_FFFF) << 11)
+end relocate

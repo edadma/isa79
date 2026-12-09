@@ -7,5 +7,13 @@
 //   and one for every 16-bit form, and `decode`, `encode`, `expand`, `compress`, `format` and
 //   `length` over them. It is the one source of truth the assembler, the disassembler and the
 //   emulator all read, so the encodings in `docs/isa.md` are written down exactly once.
+// - **`obj/`**, the library `obj` (module `sh.sysl.isa79.obj`): the `.k48o` relocatable object —
+//   sections, symbols, relocations — and the `.k48a` archive with its symbol index, each with its
+//   binary writer and reader, and `relocate`, the arithmetic of every relocation type
+//   (`docs/object-format.md`).
+// - **`asm/`**, the library `asm` (module `sh.sysl.isa79.asm`): the assembler — assembly text
+//   (`docs/asm-syntax.md`) to a `.k48o`, building each instruction as an `isa` value, encoding it
+//   with `isa.encode` in its 16-bit form wherever `isa.compress` has one, and relaxing branches to a
+//   fixed point. Its command is `bin/k48as.sysl`: `k48as in.s [-o out.k48o]`.
 
-workspace = ["isa"]
+workspace = ["isa", "obj", "asm"]
