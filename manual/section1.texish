@@ -1,0 +1,12 @@
+// Section 1 — Introduction. Included by manual.texish.
+
+\section{1}{Introduction}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{1}{Introduction}
+
+// To be written.
+\vfill\eject
+
+\def headline {\headrule}

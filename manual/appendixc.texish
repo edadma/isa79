@@ -1,0 +1,12 @@
+// Appendix C — Pin Assignments. Included by manual.texish.
+
+\section{C}{Pin Assignments}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{C}{Pin Assignments}
+
+// To be written.
+\vfill\eject
+
+\def headline {\headrule}

@@ -1,0 +1,12 @@
+// Section 4 — Instruction Set Summary. Included by manual.texish.
+
+\section{4}{Instruction Set Summary}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{4}{Instruction Set Summary}
+
+// To be written.
+\vfill\eject
+
+\def headline {\headrule}

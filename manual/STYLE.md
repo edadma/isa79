@@ -1,0 +1,106 @@
+# Writers' guide to the 48K Programmer's Reference Manual
+
+The manual is one document in many files. `manual.texish` holds the type and frame macros, the cover,
+title, notice, preface, contents and colophon, and `\include`s one file per part, in order:
+`section1.texish` to `section8.texish`, then `appendixa.texish`, `appendixb.texish`,
+`appendixc.texish`. **You write one of those files and touch no other.** The page numbers on the
+contents page are the director's to reconcile; report the number of pages your part runs to instead.
+
+## Building
+
+Render from this directory with the development texish build, which the manual needs until the next
+texish release (the released 0.32.3 cannot set `&` and `#` in an included file):
+
+    /Users/ed/.claude/tmp/claude-501/s/869233372708/scratchpad/texish-dev/prefix/bin/texish manual.texish
+
+`formats.texish` is generated and git-ignored. Regenerate it from the repo root with
+`sysl run -p mangen --bin k48mangen . -- manual/formats.texish`, under marshal. Look at your pages
+(`pdftocairo -png`) before reporting.
+
+## The voice
+
+The text is a microprocessor manual of 1979, in the manner of the 68000, Z8000 and 8086 manuals:
+third person, present tense, plain and exact. "The processor takes the exception." Never "you", never
+"we", never "let's", never a joke, never a promise. A sentence states what the processor does or what
+a value is. Define a term where it first appears. Write numbers as decimal unless marked; a
+hexadecimal number is written with the prefix 0x. Register names are lower case (r0, r15); mnemonics
+are capitals (ADD, LW). Bits are numbered from 0 and a field is written high bit first, as bits 10:7.
+
+Paragraphs are numbered decimally with `\para{6.2}{The Translation Lookaside Buffer}`, which sets
+"6.2 THE TRANSLATION LOOKASIDE BUFFER". Figures and tables are captioned with `\caption{Figure 6-1.
+Address Map}` or `\caption{Table 6-1. ...}`, numbered within the section, and referred to in the text
+as "Figure 6-1" and "paragraph 6.2".
+
+## Sources of fact
+
+The only sources are `docs/isa.md`, `docs/spec.md`, `docs/timing.md`, `docs/abi.md`,
+`docs/asm-syntax.md` and `docs/kernel.md`. Nothing is invented: no opcode, cycle count, field width
+or behaviour that those documents do not state. When they are silent or contradict each other, **stop
+and report** the question and the places you looked; do not fill the gap.
+
+Nothing from after 1979 appears in the text: no Bitty ST, no sysl, no 2026, no later processor. The
+colophon in `manual.texish` is the one exception, and it is not yours.
+
+Assembler syntax is written exactly as `docs/asm-syntax.md` writes it: operand order, register
+names, the 0x prefix, directives. Set assembly in `\tt{...}` or in an instruction page's `\form`.
+
+## The macros
+
+In `manual.texish`:
+
+- `\section{n}{Name}` names the section for the running head and folio and restarts page numbering at
+  1; the folio is `n-page`. Appendices use a letter for `n` (`\section{A}{Opcode Map}` gives A-1).
+- `\opener{n}{Name}` draws the section opener, "SECTION n" and the name between rules. It always
+  prints the word SECTION, also for an appendix.
+- `\para{n.m}{Title}`, `\caption{text}`, `\tt{text}` (typewriter), `\italic{text}`, `\larrow{}`.
+- `\sansbold{pt}`, `\sansreg{pt}`, `\sansblack{pt}` select the heading face at a size.
+- `\vfill\eject` ends a page. The headline is off on an opener page and on afterwards:
+  `\def headline {}` then, after the opener page, `\def headline {\headrule}`. The stub files show it.
+
+Figures, as Section 2 builds them (read `section2.texish` for working examples):
+
+- `\picture width:\hsize height:N { ... }` opens a drawing; inside, `\rect{x y w h}`, `\line{x1 y1 x2 y2}`,
+  `\at anchor:west {x y}{{text}}`, `\dash{3 2}`, `\linetype{solid}`, `\calc{...}` and `\for`.
+- `\regrow{n}{label}{note}` is one 32-bit register box with its label (Figure 2-1); `\bitends{y}` writes
+  the bit numbers 31 and 0 above a box; `\sidelabel{y}{label}{note}` a label at the right;
+  `\statussplit{k}` and `\statusname{k}{text}` divide and name a register at bit k.
+- `\bitformat{width}{cells}` draws a bit diagram from `\bitfield{hi}{lo}{name}` and `\bitfixed{bit}{value}`,
+  high bit first. `\set cw {n}` sets the cell width; redefine `\fieldlabel` to restyle names.
+- A ruled table is `\halign{\ruled...\cr ...}` as in Table 2-1; `\ruled` is the cell template.
+- `\example{asm}{hex}{expansion}` is one row of an examples table.
+
+Instruction pages (`instructions.texish`, Section 8). A page is one call: `\regop` (a register
+operation), `\immop` (a register-and-constant operation), or `\instruction{MN}{Name}{ ... }` with
+entries written out. Read the header comment of the file for the argument lists, and the ADD, ADDI
+and ADDPC pages of `section8.texish` for working calls.
+
+- Entries: `\operation{words}{formula}`, `\syntax{rows}`, `\attributes{text}`, `\description{text}`,
+  `\ccodes{N}{Z}{V}{C}{notes}`, `\formats{long}{shorts}`, `\fields{...}`, `\examples{rows}`.
+- Rows and pieces: `\form{assembly}{note}`, `\shortforms{heading}{body}`,
+  `\shortform{diagram}{assembly}`, `\field{name}{text}`, `\fieldsplit{names}{text}`.
+- Standard wording: `\ccN \ccZ \ccZsticky \ccV \ccC \ccnot{flag} \ccnone`, `\longonly`,
+  `\withshort{count}`, `\sameas{}`, `\fieldrd`, `\fieldimm`.
+- Diagrams and examples are generated: `formats.texish` defines `\fmt<mnemonic>long`,
+  `\fmt<mnemonic>short`, `\ex<mnemonic>long` and `\ex<mnemonic>short` (for example `\fmtaddlong`,
+  `\exaddshort`). Its header comment does not list them; `grep "^\\\\def" manual/formats.texish`
+  does. Never edit that file; if an encoding is wrong, report it.
+
+## texish rules writers trip on
+
+- A document macro call may put its arguments on separate lines, each line break followed by `{`.
+  A bare word after a line break is text, not an argument.
+- `&`, `#`, `$`, `%` and `\` are special in text: write `\&`, `\#`, `\$`, `\%`, and `\textbackslash{}`
+  where a backslash is wanted. A `//` starts a comment.
+- A control-sequence name is letters only: `\fmtaddlong`, never `\fmt_add_long` or `\ex2`.
+- A command does not swallow the space after it. Write `\larrow{} Source`, and close a symbol command
+  that must touch a word with `{}`.
+- Package files (`\use`, such as `instructions.texish`) treat line breaks as layout; document files,
+  yours included, do not: a line break in a document is a space.
+- A page ends with `\vfill\eject`. Use `\par`, `\medskip`, `\smallskip` for spacing.
+
+## Rule 9
+
+If texish cannot do something a page needs, or the only way to do it is a workaround, **stop and
+report**: the shortest input that shows it, and the exact diagnostic. Never work around it, and never
+simplify a page to avoid it. The same holds for a macro in `instructions.texish` that cannot express
+what a page owes: report it.

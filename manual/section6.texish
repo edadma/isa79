@@ -1,0 +1,12 @@
+// Section 6 — Memory Management. Included by manual.texish.
+
+\section{6}{Memory Management}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{6}{Memory Management}
+
+// To be written.
+\vfill\eject
+
+\def headline {\headrule}

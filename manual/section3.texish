@@ -1,0 +1,12 @@
+// Section 3 — Data Organization and Addressing. Included by manual.texish.
+
+\section{3}{Data Organization and Addressing}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{3}{Data Organization and Addressing}
+
+// To be written.
+\vfill\eject
+
+\def headline {\headrule}

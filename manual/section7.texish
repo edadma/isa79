@@ -1,0 +1,12 @@
+// Section 7 — Instruction Execution Times. Included by manual.texish.
+
+\section{7}{Instruction Execution Times}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{7}{Instruction Execution Times}
+
+// To be written.
+\vfill\eject
+
+\def headline {\headrule}

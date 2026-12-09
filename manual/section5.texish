@@ -1,0 +1,12 @@
+// Section 5 — Exception Processing. Included by manual.texish.
+
+\section{5}{Exception Processing}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{5}{Exception Processing}
+
+// To be written.
+\vfill\eject
+
+\def headline {\headrule}
