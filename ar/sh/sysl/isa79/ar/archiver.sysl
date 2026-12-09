@@ -1,0 +1,128 @@
+module sh.sysl.isa79.ar
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{read_bytes, write_bytes}
+import sysl.text.str_builder
+import obj.sh.sysl.isa79.obj.{Archive, Member, archive_of, read_archive, write_archive}
+
+// The archiver (`docs/object-format.md` § Tools): `c` builds an archive of objects, `t` lists its
+// members, `x` writes members back out as files.
+
+val AR_USAGE = "usage: k48ar c|t|x lib.k48a [file…]"
+
+// The name a file is stored under: its path without the directory.
+member_name(path: string) -> string = path.last_index_of("/") match
+    Some(k) -> path[k + 1..]
+    None -> path
+
+// The archive of `files`, each a path and its bytes, in that order, stored under their names. Two
+// files of one name, or a file that is not an object, are refused, naming them.
+create(files: Buf[(string, Buf[u8])]) -> Result[Archive, string]
+    var members: Buf[Member] = buf()
+
+    for i in 0..<files.len()
+        val (path, bytes) = files[i]
+        val name = member_name(path)
+
+        if name == "" then return Err(s"'${path}' names no file")
+
+        for k in 0..<members.len()
+            if members[k].name == name then return Err(s"two members would be named '${name}': '${files[k].0}' and '${path}'")
+
+        members.push(Member(name, bytes))
+
+    archive_of(members) match
+        Ok(a) -> Ok(a)
+        Err(e) -> Err(e.message)
+end create
+
+// What `t` prints: each member's name and size, one per line, in archive order.
+list(a: Archive) -> string
+    var t = str_builder()
+
+    for i in 0..<a.members.len()
+        t.push(s"${a.members[i].name} ${a.members[i].bytes.len()}\n")
+
+    t.finish()
+
+// The members `x` writes: every one when `names` is empty, else each named, in the order named. A
+// name no member has is refused.
+select(a: Archive, names: []const string) -> Result[Buf[Member], string]
+    var out: Buf[Member] = buf()
+
+    if names.len == 0 then
+        for i in 0..<a.members.len() do out.push(a.members[i])
+        return Ok(out)
+
+    for n in 0..<names.len
+        var found = false
+
+        for i in 0..<a.members.len()
+            if a.members[i].name == names[n]
+                out.push(a.members[i])
+                found = true
+                break
+
+        if !found then return Err(s"no member '${names[n]}'")
+
+    Ok(out)
+end select
+
+private complain(err: *Writer, msg: string) -> int
+    err.write(s"k48ar: ${msg}\n".bytes)
+    1
+
+// The whole command line, `args` with the program name first. Listings go to `out`, complaints to
+// `err`. Answers the exit status: 0, or 1 when anything went wrong.
+run_ar(args: []const string, out: *Writer, err: *Writer) -> int
+    if args.len < 3 then return complain(err, AR_USAGE)
+
+    val op = args[1]
+    val lib = args[2]
+
+    if op == "c"
+        var files: Buf[(string, Buf[u8])] = buf()
+
+        for i in 3..<args.len
+            read_bytes(args[i]) match
+                Ok(b) ->
+                    var bytes: Buf[u8] = buf()
+
+                    bytes.extend(b)
+                    files.push((args[i], bytes))
+                Err(e) -> return complain(err, s"cannot read '${args[i]}': ${e}")
+
+        val a = create(files) match
+            Ok(a) -> a
+            Err(msg) -> return complain(err, msg)
+
+        return write_bytes(lib, write_archive(a).view()) match
+            Ok(_) -> 0
+            Err(e) -> complain(err, s"cannot write '${lib}': ${e}")
+
+    if op != "t" && op != "x" then return complain(err, s"'${op}' is not an operation; they are c, t and x\n${AR_USAGE}")
+
+    val bytes = read_bytes(lib) match
+        Ok(b) -> b
+        Err(e) -> return complain(err, s"cannot read '${lib}': ${e}")
+    val a = read_archive(bytes) match
+        Ok(a) -> a
+        Err(e) -> return complain(err, s"${lib}: ${e.message}")
+
+    if op == "t"
+        if args.len > 3 then return complain(err, s"t takes no member names\n${AR_USAGE}")
+
+        out.write(list(a).bytes)
+        return 0
+
+    val chosen = select(a, args[3..]) match
+        Ok(c) -> c
+        Err(msg) -> return complain(err, s"${lib}: ${msg}")
+
+    for i in 0..<chosen.len()
+        write_bytes(chosen[i].name, chosen[i].bytes.view()) match
+            Ok(_) -> ()
+            Err(e) -> return complain(err, s"cannot write '${chosen[i].name}': ${e}")
+
+    0
+end run_ar

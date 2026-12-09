@@ -1,0 +1,129 @@
+module sh.sysl.isa79.ld
+@tests
+
+// The bare layout: a kernel linked to run in the supervisor's window at 0x8000_0000 and stored at
+// physical 0, run from reset; and one that maps a user page in the TLB and drops to user mode,
+// whose code the map links at the user's own address and stores elsewhere.
+
+@test
+a_bare_kernel_runs_from_reset()
+    val k = """
+        .globl _start
+        .text
+_start: LW   r1, [answer]
+        WAIT
+        .rodata
+answer: .word 7
+"""
+    val l = linked_by([obj_input("k.k48o", k)], bare_map(), LinkOptions(None, Some("_start")))
+
+    assert_eq(l.base, 0)
+    assert_eq(address_of(l, "_start"), 0x8000_0000)
+    assert_eq(address_of(l, "__stack_top"), 0x8100_0000)
+    assert_has(map_text(l), "section .text 0x80000000 size 0x00000008 in kernel stored 0x00000000\n")
+    assert_eq(run(l, true).status, 7)
+
+// The vectors: reset jumps to the kernel's start; a refill (none is expected) halts with 98; the
+// general vector checks that a SYSCALL from user mode brought it there and halts with the user's
+// r1, or with 99.
+val VECTORS = """
+        .section .vectors, text
+reset:  J    start
+        .align 64
+refill: LI   r1, 98
+        WAIT
+        .align 128
+general: MFSR r2, CAUSE
+        ANDI r2, r2, 31
+        CMPI r2, 9              ; SYSCALL
+        BNE  wrong
+        MFSR r2, STATUS
+        ANDI r2, r2, 0x2000     ; the level below: S clear, so the call came from user mode
+        BNE  wrong
+        WAIT
+wrong:  LI   r1, 99
+        WAIT
+
+        .text
+start:  LI   r1, 0x00400000     ; ENTRYHI: the user page, ASID 0
+        MTSR ENTRYHI, r1
+        LI   r1, __user_phys
+        ORI  r1, r1, 7          ; V | W | G
+        MTSR ENTRYLO, r1
+        LI   r1, 0
+        MTSR INDEX, r1
+        TLBWI
+        LI   r1, ustart
+        MTSR EPC, r1
+        MFSR r1, STATUS
+        ANDI r1, r1, -0x2001    ; the level ERET returns to is user mode
+        MTSR STATUS, r1
+        ERET
+"""
+
+val USER = """
+        .globl ustart
+        .section .utext, text
+ustart: LW   r1, [answer]
+        SYSCALL
+        .section .udata, data
+answer: .word 42
+"""
+
+val TWO_SPACES = """
+        region kernel 0x80000000 0x00010000 phys 0x00000000
+        region user   0x00400000 0x00001000 phys 0x00010000
+        place  .vectors kernel
+        place  .text    kernel
+        place  .rodata  kernel
+        place  .data    kernel
+        place  .bss     kernel
+        place  .utext   user
+        place  .udata   user
+        symbol __user_phys = 0x00010000
+"""
+
+@test
+a_kernel_maps_a_user_page_and_drops_to_user_mode()
+    val l = linked_by([obj_input("kernel.k48o", VECTORS), obj_input("user.k48o", USER)], map_of(TWO_SPACES), link_options())
+    val r = run(l, true)
+
+    assert_eq(r.err, "")
+    assert_eq(r.status, 42)
+    assert_eq(l.base, 0)
+    assert_eq(address_of(l, "ustart"), 0x0040_0000)
+    assert_eq(address_of(l, "general"), 0x8000_0080)
+    // The user's code is stored at physical 0x10000, so the image runs to there and past it.
+    assert_has(map_text(l), "section .utext 0x00400000 size 0x00000008 in user stored 0x00010000\n")
+    assert_eq(l.image.len(), 0x1_000C)
+
+@test
+data_loaded_in_one_region_runs_in_another()
+    // `.data` is stored after `.text` in rom and copied by the program to ram, where it runs.
+    val prog = """
+        .globl _start
+        .text
+_start: LI   r1, __data_load
+        LI   r2, __data_start
+        LI   r3, __data_end
+copy:   CMP  r2, r3
+        BHS  done
+        LBU  r4, [r1]
+        SB   r4, [r2]
+        ADDI r1, 1
+        ADDI r2, 1
+        J    copy
+done:   LW   r2, [value]
+        LI   r1, 0
+        SYSCALL
+        .data
+value:  .word 77
+"""
+    val m = map_of("region rom 0x1000 0x1000\nregion ram 0x8000 0x1000\nplace .text rom\nplace .data ram load rom\n")
+    val l = linked_by([obj_input("p.k48o", prog)], m, link_options())
+    val data = address_of(l, "__data_load")
+
+    assert_eq(address_of(l, "__data_start"), 0x8000)
+    assert_eq(word_at(l, data), 77)
+    assert_has(map_text(l), f"section .data 0x00008000 size 0x00000004 in ram load rom 0x${data}%08X stored 0x${data}%08X\n")
+    assert_eq(run(l, false).status, 77)

@@ -1,0 +1,209 @@
+module sh.sysl.isa79.objdump
+@tests
+
+// What `k48objdump` prints for an object, an archive and a linked image, held to golden text.
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{remove_dir_all, temp_dir, write_bytes, write_text}
+import sysl.io.bytes_writer
+import sysl.text.from_utf8_lossy
+import obj.sh.sysl.isa79.obj.{Member, Object, archive_of, write}
+import asm.sh.sysl.isa79.asm.assemble
+import ld.sh.sysl.isa79.ld.{HOSTED_BASE, Input, LinkOptions, bare_map, hosted_map, link, sym_text}
+import sh.sysl.parsing.source_of
+
+private assembled(text: string) -> Object
+    val src = source_of("t.s", text)
+    val r = assemble(src)
+
+    if r.report.has_errors() then panic(s"refused:\n${r.report.render(src)}")
+
+    r.object
+
+val HELLO = """
+        .text
+        .globl _start
+_start: LI   r1, 3
+        LI   r2, 1
+        LA   r3, msg
+        LI   r4, msg.end - msg
+        SYSCALL
+        LI   r1, 0
+        LI   r2, 0
+        SYSCALL
+        .rodata
+msg:    .ascii "hello, world\\n"
+msg.end:
+        .bss
+        .space 8
+"""
+
+@test
+an_object_dump_shows_every_table_and_its_text_disassembled()
+    assert_eq(dump_object("hello.k48o", assembled(HELLO)),
+        "hello.k48o: 3 sections, 6 symbols, 2 relocations\n" +
+        "\n" +
+        "sections\n" +
+        "    0  .text        text    align 2     size 0000001A\n" +
+        "    1  .rodata      rodata  align 1     size 0000000D\n" +
+        "    2  .bss         bss     align 1     size 00000008\n" +
+        "\n" +
+        "symbols\n" +
+        "    0  .text        00000000  local  .text\n" +
+        "    1  .rodata      00000000  local  .rodata\n" +
+        "    2  .bss         00000000  local  .bss\n" +
+        "    3  .text        00000000  global _start\n" +
+        "    4  .rodata      00000000  local  msg\n" +
+        "    5  .rodata      0000000D  local  msg.end\n" +
+        "\n" +
+        "relocations\n" +
+        "  .text+00000004        PCHI21  .rodata+0\n" +
+        "  .text+00000008        PCLO11  .rodata+4\n" +
+        "\n" +
+        "disassembly of .text\n" +
+        "_start:\n" +
+        "  00000000  18A9      LI r1, 3\n" +
+        "  00000002  0929      LI r2, 1\n" +
+        "  00000004  000001AB  ADDPC r3, 0  ; PCHI21 .rodata+0\n" +
+        "  00000008  00001987  ADDI r3, r3, 0  ; PCLO11 .rodata+4\n" +
+        "  0000000C  6A29      LI r4, 13\n" +
+        "  0000000E  0000006F  SYSCALL\n" +
+        "  00000012  00A9      LI r1, 0\n" +
+        "  00000014  0129      LI r2, 0\n" +
+        "  00000016  0000006F  SYSCALL\n" +
+        "\n" +
+        "contents of .rodata\n" +
+        "  00000000  68 65 6C 6C 6F 2C 20 77 6F 72 6C 64 0A           hello, world.\n")
+
+@test
+undefined_and_absolute_symbols_and_odd_ends()
+    val o = assembled(".globl ext, k\nk .equ 0x2A\n.text\nCALL ext\n.byte 1\n.data\n.word ext - 4\n")
+    val t = dump_object("x.k48o", o)
+
+    assert(t.contains("  *und*                  global ext\n"))
+    assert(t.contains("  *abs*        0000002A  global k\n"))
+    assert(t.contains("  .text+00000000        B21     ext+0\n"))
+    assert(t.contains("  .data+00000000        ABS32   ext-4\n"))
+    // A branch with its relocation; then the odd byte the section ends with.
+    assert(t.contains("  00000000  00000767  JAL r14, .+0  ; B21 ext+0\n  00000004  01        .byte 0x01\n"))
+
+@test
+a_halfword_or_word_that_is_no_instruction_is_data()
+    val o = assembled(".text\n.half 0\n.word 0xFFFFFFFF\n.half 0x0003\n")
+    val t = dump_object("d.k48o", o)
+
+    assert(t.contains("  00000000  0000      .half 0x0000\n"))
+    assert(t.contains("  00000002  FFFFFFFF  .word 0xFFFFFFFF\n"))
+    // The first halfword of a 32-bit instruction with no second one.
+    assert(t.contains("  00000006  0003      .half 0x0003\n"))
+
+@test
+an_archive_dump_shows_the_index_and_every_member()
+    var members: Buf[Member] = buf()
+
+    members.push(Member("one.k48o", write(assembled(".globl one\n.text\none: NOP\n"))))
+    members.push(Member("two.k48o", write(assembled(".globl two, deux\n.data\ntwo: deux: .word 2\n"))))
+
+    val a = archive_of(members).unwrap()
+    val t = dump_archive("lib.k48a", a)
+
+    assert(t.starts_with(
+        "lib.k48a: 2 members, 3 index entries\n" +
+        "\n" +
+        "index\n" +
+        "  one                      one.k48o\n" +
+        "  two                      two.k48o\n" +
+        "  deux                     two.k48o\n" +
+        "\n" +
+        "members\n" +
+        f"    0  one.k48o                 size ${members[0].bytes.len()}%08X\n" +
+        f"    1  two.k48o                 size ${members[1].bytes.len()}%08X\n" +
+        "\n" +
+        "lib.k48a(one.k48o): 1 sections, 2 symbols, 0 relocations\n"))
+    assert(t.contains("disassembly of .text\none:\n  00000000  0001      MV r0, r0\n"))
+    assert(t.contains("lib.k48a(two.k48o): 1 sections, 3 symbols, 0 relocations\n"))
+    assert(t.contains("contents of .data\n  00000000  02 00 00 00 "))
+
+@test
+an_image_dump_labels_the_linked_addresses()
+    val inputs: Buf[Input] = buf()
+
+    inputs.push(Input.ObjectInput("hello.k48o", assembled(HELLO)))
+
+    val l = link(inputs, hosted_map(HOSTED_BASE), LinkOptions(None, Some("_start"))).unwrap()
+    val syms = parse_syms(sym_text(l)).unwrap()
+    val t = dump_image("hello.bin", l.image.view(), l.base, syms)
+
+    assert(t.starts_with(
+        "hello.bin: 39 bytes from 00001000\n" +
+        "\n" +
+        "disassembly\n" +
+        "__text_start:\n" +
+        "_start:\n" +
+        "  00001000  18A9      LI r1, 3\n" +
+        "  00001002  0929      LI r2, 1\n" +
+        "  00001004  000001AB  ADDPC r3, 0\n" +
+        "  00001008  000B1987  ADDI r3, r3, 22\n"))
+    assert(t.contains("__rodata_start:\n__text_end:\nmsg:\n  0000101A  "))
+
+@test
+a_bare_image_runs_from_its_base()
+    val inputs: Buf[Input] = buf()
+
+    inputs.push(Input.ObjectInput("k.k48o", assembled(".globl _start\n.text\n_start: WAIT\n")))
+
+    val l = link(inputs, bare_map(), LinkOptions(None, None)).unwrap()
+    val t = dump_image("k.bin", l.image.view(), 0x8000_0000, parse_syms(sym_text(l)).unwrap())
+
+    assert(t.contains("_start:\n  80000000  "))
+
+@test
+a_symbol_file_that_is_not_one_is_refused()
+    assert_eq(parse_syms("00001000 a\n\n00001002 b\n").unwrap().len(), 2)
+    assert_eq(parse_syms("00001000\n").unwrap_err(), "line 1 is not 'address name'")
+    assert_eq(parse_syms("zz a\n").unwrap_err(), "line 1: 'zz' is not an address")
+    assert_eq(parse_syms("1 a\n100000000 b\n").unwrap_err(), "line 2: '100000000' is not an address")
+
+// Runs `k48objdump` on `args`; answers its status, stdout and stderr.
+private objdump(args: []const string) -> (int, string, string)
+    var all: Buf[string] = buf()
+    var out = bytes_writer()
+    var err = bytes_writer()
+
+    all.push("k48objdump")
+
+    for i in 0..<args.len do all.push(args[i])
+
+    val status = run_objdump(all.view(), &out, &err)
+
+    (status, from_utf8_lossy(out.view()), from_utf8_lossy(err.view()))
+
+@test
+k48objdump_reads_objects_archives_and_images()
+    val dir = temp_dir("k48objdump").unwrap()
+    val o = assembled(HELLO)
+    var members: Buf[Member] = buf()
+
+    members.push(Member("hello.k48o", write(o)))
+    write_bytes(s"${dir}/hello.k48o", write(o).view()).unwrap()
+    write_bytes(s"${dir}/lib.k48a", obj.sh.sysl.isa79.obj.write_archive(archive_of(members).unwrap()).view()).unwrap()
+    write_text(s"${dir}/junk.k48o", "junk").unwrap()
+
+    val one = objdump([s"${dir}/hello.k48o"])
+
+    assert_eq(one, (0, dump_object(s"${dir}/hello.k48o", o), ""))
+
+    val both = objdump([s"${dir}/hello.k48o", s"${dir}/junk.k48o", s"${dir}/lib.k48a"])
+
+    assert_eq(both.0, 1)
+    assert(both.1.contains(s"\n${dir}/lib.k48a: 1 members, 1 index entries\n"))
+    assert(both.2.starts_with(s"k48objdump: ${dir}/junk.k48o: "))
+
+    write_bytes(s"${dir}/k.bin", [0x01u8, 0x00, 0x02, 0x00]).unwrap()
+    write_text(s"${dir}/k.sym", "00004000 here\n00004002 there\n").unwrap()
+    assert_eq(objdump(["--image", s"${dir}/k.bin", "--syms", s"${dir}/k.sym", "--base", "0x4000"]),
+        (0, s"${dir}/k.bin: 4 bytes from 00004000\n\ndisassembly\nhere:\n  00004000  0001      MV r0, r0\nthere:\n  00004002  0002      BRA .+0\n", ""))
+    assert_eq(objdump(["--image", s"${dir}/k.bin"]), (1, "", s"k48objdump: --image and --syms go together\n${OBJDUMP_USAGE}\n"))
+    assert_eq(objdump([]), (1, "", s"k48objdump: ${OBJDUMP_USAGE}\n"))
+    assert_eq(objdump(["-v"]), (1, "", s"k48objdump: unknown option '-v'\n${OBJDUMP_USAGE}\n"))
+    remove_dir_all(dir).unwrap()

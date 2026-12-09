@@ -1,0 +1,26 @@
+// What the 48K archiver decides, as a library: the name each object is stored under, what an archive
+// may hold, what `t` lists and what `x` takes (`docs/object-format.md` § Archive; the archive model
+// and its writer and reader are `obj`'s). Module `sh.sysl.isa79.ar`; the command `k48ar` is
+// `bin/k48ar.sysl`.
+
+package {
+  name    = "ar"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+dependencies {
+  obj { workspace = true }
+}
+
+// The tests archive objects the assembler made.
+dev_dependencies {
+  asm { workspace = true }
+  parsing { git = "github.com/sysl-lang/parsing", version = "0.15.2" }
+}
+
+// **`os`** for `k48ar` to read and write the files; **`heap`** for the members.
+requires {
+  os   = true
+  heap = true
+}

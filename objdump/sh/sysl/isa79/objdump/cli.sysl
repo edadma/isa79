@@ -1,0 +1,108 @@
+module sh.sysl.isa79.objdump
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{read_bytes, read_text}
+import sysl.text.parse_long_base
+import obj.sh.sysl.isa79.obj.{read, read_archive}
+
+// The `k48objdump` command (`docs/object-format.md` § Tools).
+
+val OBJDUMP_USAGE = "usage: k48objdump file.k48o|lib.k48a…\n       k48objdump --image prog.bin --syms prog.sym [--base ADDR]"
+
+// Where `k48emu` loads a hosted image unless told otherwise, and so where an image runs from unless
+// `--base` says otherwise.
+val IMAGE_BASE: u32 = 0x1000
+
+private complain(err: *Writer, msg: string) -> int
+    err.write(s"k48objdump: ${msg}\n".bytes)
+    1
+
+private is_archive(b: []const u8) -> bool =
+    b.len >= 4 && b[0] == u8('K') && b[1] == u8('4') && b[2] == u8('8') && b[3] == u8('A')
+
+// The dump of the object or archive in `bytes`, read from `path`.
+dump_file(path: string, bytes: []const u8) -> Result[string, string]
+    if is_archive(bytes) then
+        read_archive(bytes) match
+            Ok(a) -> Ok(dump_archive(path, a))
+            Err(e) -> Err(s"${path}: ${e.message}")
+    else
+        read(bytes) match
+            Ok(o) -> Ok(dump_object(path, o))
+            Err(e) -> Err(s"${path}: ${e.message}")
+
+// `--image`: the image and symbol file named, the image running from `base`.
+private run_image(image_path: string, syms_path: string, base: u32, out: *Writer, err: *Writer) -> int
+    val image = read_bytes(image_path) match
+        Ok(b) -> b
+        Err(e) -> return complain(err, s"cannot read '${image_path}': ${e}")
+    val text = read_text(syms_path) match
+        Ok(t) -> t
+        Err(e) -> return complain(err, s"cannot read '${syms_path}': ${e}")
+    val syms = parse_syms(text) match
+        Ok(s) -> s
+        Err(msg) -> return complain(err, s"${syms_path}: ${msg}")
+
+    out.write(dump_image(image_path, image, base, syms).bytes)
+    0
+
+// The whole command line, `args` with the program name first. The dumps go to `out`, complaints to
+// `err`. Every file named is dumped even after one fails; the exit status is 1 when any failed.
+run_objdump(args: []const string, out: *Writer, err: *Writer) -> int
+    var image = ""
+    var syms = ""
+    var base = IMAGE_BASE
+    var files: Buf[string] = buf()
+    var i = 1
+
+    while i < args.len
+        val w = args[i]
+
+        if w == "--image" || w == "--syms" || w == "--base"
+            if i + 1 >= args.len then return complain(err, s"'${w}' needs a value\n${OBJDUMP_USAGE}")
+
+            val v = args[i + 1]
+
+            if w == "--image" then image = v
+            elif w == "--syms" then syms = v
+            else
+                val digits = if v.starts_with("0x") || v.starts_with("0X") then v[2..] else v
+                val radix = if digits.bytes.len == v.bytes.len then 10 else 16
+
+                base = parse_long_base(digits.replace_all("_", ""), radix) match
+                    Ok(n) -> if n >= 0 && n <= 0xFFFF_FFFF then u32.wrap(n) else return complain(err, s"--base: '${v}' is not a 32-bit address")
+                    Err(_) -> return complain(err, s"--base: '${v}' is not a 32-bit address")
+
+            i += 2
+        elif w.starts_with("-")
+            return complain(err, s"unknown option '${w}'\n${OBJDUMP_USAGE}")
+        else
+            files.push(w)
+            i += 1
+
+    if image != "" || syms != ""
+        if image == "" || syms == "" then return complain(err, s"--image and --syms go together\n${OBJDUMP_USAGE}")
+        if files.len() > 0 then return complain(err, s"--image takes no other files\n${OBJDUMP_USAGE}")
+
+        return run_image(image, syms, base, out, err)
+
+    if files.len() == 0 then return complain(err, OBJDUMP_USAGE)
+
+    var status = 0
+
+    for k in 0..<files.len()
+        val bytes = read_bytes(files[k]) match
+            Ok(b) -> b
+            Err(e) ->
+                status = complain(err, s"cannot read '${files[k]}': ${e}")
+                continue
+
+        dump_file(files[k], bytes) match
+            Ok(text) ->
+                if k > 0 then out.write("\n".bytes)
+
+                out.write(text.bytes)
+            Err(msg) -> status = complain(err, msg)
+
+    status
+end run_objdump

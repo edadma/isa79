@@ -1,0 +1,164 @@
+module sh.sysl.isa79.ld
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{read_bytes, read_text, write_bytes, write_text}
+import sysl.text.parse_long_base
+import obj.sh.sysl.isa79.obj.{read, read_archive}
+
+// The `k48ld` command (`docs/object-format.md` § Tools).
+
+val LD_USAGE = "usage: k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input.k48o|lib.k48a…"
+
+// What the command line asked for.
+struct LdArgs
+    map_file: Option[string]
+    bare: bool
+    output: string
+    base: Option[u32]
+    entry: Option[string]
+    inputs: Buf[string]
+
+private address(s: string) -> Option[u32]
+    val parsed = if s.starts_with("0x") || s.starts_with("0X") then parse_long_base(s[2..].replace_all("_", ""), 16) else parse_long_base(s.replace_all("_", ""), 10)
+
+    parsed match
+        Ok(n) -> if n >= 0 && n <= 0xFFFF_FFFF then Some(u32.wrap(n)) else None
+        Err(_) -> None
+
+// The options `args` (program name first) give, or what is wrong with them.
+parse_ld_args(args: []const string) -> Result[LdArgs, string]
+    var a = LdArgs(None, false, "a.bin", None, None, buf())
+    var i = 1
+
+    while i < args.len
+        val w = args[i]
+
+        if w == "-T" || w == "-o" || w == "--base" || w == "--entry"
+            if i + 1 >= args.len then return Err(s"'${w}' needs a value")
+
+            val v = args[i + 1]
+
+            if w == "-T" then a.map_file = Some(v)
+            elif w == "-o" then a.output = v
+            elif w == "--entry" then a.entry = Some(v)
+            else
+                val b = address(v) match
+                    Some(b) -> b
+                    None -> return Err(s"--base: '${v}' is not a 32-bit address")
+
+                if b % 2 != 0 || u64(b) >= PHYSICAL_TOP then return Err(s"--base: '${v}' is not an even address below 0x01000000")
+
+                a.base = Some(b)
+
+            i += 2
+        elif w == "--bare"
+            a.bare = true
+            i += 1
+        elif w.starts_with("-")
+            return Err(s"unknown option '${w}'")
+        else
+            a.inputs.push(w)
+            i += 1
+
+    if a.inputs.len() == 0 then return Err("no input files")
+    if a.bare && a.map_file.is_some() then return Err("--bare and -T both name a map")
+
+    Ok(a)
+end parse_ld_args
+
+// The map `a` names: its `-T` file, the bare map, or the hosted map at `--base` (by default the
+// base `k48emu` loads at).
+private map_of(a: LdArgs) -> Result[MemoryMap, string]
+    if a.bare then return Ok(bare_map())
+
+    a.map_file match
+        Some(f) ->
+            val text = read_text(f) match
+                Ok(t) -> t
+                Err(e) -> return Err(s"cannot read '${f}': ${e}")
+
+            parse_map(text) match
+                Ok(m) -> Ok(m)
+                Err(e) -> Err(s"${f}:${e.line}: ${e.message}")
+        None ->
+            val base = a.base match
+                Some(b) -> b
+                None -> HOSTED_BASE
+
+            if base < HOSTED_BASE then return Err(f"--base: 0x${base}%X is below 0x${HOSTED_BASE}%X, which a hosted program cannot reach")
+
+            Ok(hosted_map(base))
+end map_of
+
+// Reads `path` as an object or, when it begins `K48A`, an archive.
+read_input(path: string) -> Result[Input, string]
+    val bytes = read_bytes(path) match
+        Ok(b) -> b
+        Err(e) -> return Err(s"cannot read '${path}': ${e}")
+
+    if bytes.len >= 4 && bytes[0] == u8('K') && bytes[1] == u8('4') && bytes[2] == u8('8') && bytes[3] == u8('A')
+        read_archive(bytes) match
+            Ok(a) -> Ok(Input.ArchiveInput(path, a))
+            Err(e) -> Err(s"${path}: ${e.message}")
+    else
+        read(bytes) match
+            Ok(o) -> Ok(Input.ObjectInput(path, o))
+            Err(e) -> Err(s"${path}: ${e.message}")
+end read_input
+
+// The whole command line, `args` with the program name first: reads the inputs and the map, links,
+// and writes the image, `.map` and `.sym`. Complaints go to `err`, each line `k48ld: …`. Answers the
+// exit status: 0, or 1 when anything went wrong, in which case nothing is written.
+run_ld(args: []const string, err: *Writer) -> int
+    val a = parse_ld_args(args) match
+        Ok(a) -> a
+        Err(msg) ->
+            err.write(s"k48ld: ${msg}\n${LD_USAGE}\n".bytes)
+            return 1
+
+    val m = map_of(a) match
+        Ok(m) -> m
+        Err(msg) ->
+            err.write(s"k48ld: ${msg}\n".bytes)
+            return 1
+
+    var inputs: Buf[Input] = buf()
+    var bad = false
+
+    for i in 0..<a.inputs.len()
+        read_input(a.inputs[i]) match
+            Ok(input) -> inputs.push(input)
+            Err(msg) ->
+                err.write(s"k48ld: ${msg}\n".bytes)
+                bad = true
+
+    if bad then return 1
+
+    val l = link(inputs, m, LinkOptions(if a.map_file.is_some() || a.bare then a.base else None, a.entry)) match
+        Ok(l) -> l
+        Err(errors) ->
+            for i in 0..<errors.len() do err.write(s"k48ld: ${errors[i]}\n".bytes)
+            return 1
+
+    val (map_name, sym_name) = output_names(a.output)
+
+    write_bytes(a.output, l.image.view()) match
+        Ok(_) -> ()
+        Err(e) ->
+            err.write(s"k48ld: cannot write '${a.output}': ${e}\n".bytes)
+            return 1
+
+    write_text(map_name, map_text(l)) match
+        Ok(_) -> ()
+        Err(e) ->
+            err.write(s"k48ld: cannot write '${map_name}': ${e}\n".bytes)
+            return 1
+
+    write_text(sym_name, sym_text(l)) match
+        Ok(_) -> ()
+        Err(e) ->
+            err.write(s"k48ld: cannot write '${sym_name}': ${e}\n".bytes)
+            return 1
+
+    0
+end run_ld

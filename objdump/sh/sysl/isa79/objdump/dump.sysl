@@ -1,0 +1,220 @@
+module sh.sysl.isa79.objdump
+
+import sysl.buf.{Buf, buf}
+import sysl.text.{parse_long_base, str_builder, StrBuilder}
+import isa.sh.sysl.isa79.isa.{decode, format, length}
+import obj.sh.sysl.isa79.obj.{ABSOLUTE, Archive, Object, SectionKind, UNDEFINED, kind_name, read, reloc_name}
+
+// What `k48objdump` prints (`docs/object-format.md` § Tools). Every address, offset and size is
+// eight hex digits. An instruction shows its encoding as the machine fetches it: a 32-bit one as the
+// word `0x1234ABCF` reads, eight digits; a 16-bit one as its halfword, four digits, so the two
+// lengths are told apart at a glance.
+
+// One label of a disassembly: `name` at `at`.
+private struct Label
+    at: u32
+    name: string
+
+// One relocation mark of a disassembly: at `at`, the text after the instruction.
+private struct Mark
+    at: u32
+    text: string
+
+private h8(v: u32) -> string = f"${v}%08X"
+
+private le16(b: []const u8, at: usize) -> u16 = u16(b[at]) | u16(b[at + 1]) << 8
+
+// The disassembly of `bytes`, whose first byte is at address `base`: one line per instruction, each
+// label at its address on a line of its own before it, each mark after its instruction. A halfword
+// that is no instruction is written `.half`, a 32-bit word that is none `.word`, and an odd byte at
+// the end `.byte`.
+private disassemble(t: *StrBuilder, bytes: []const u8, base: u32, labels: Buf[Label], marks: Buf[Mark])
+    var i = usize(0)
+
+    while i < bytes.len
+        val at = base +% u32.wrap(i)
+
+        for k in 0..<labels.len()
+            if labels[k].at == at then t.push(s"${labels[k].name}:\n")
+
+        var text = ""
+        var code = ""
+        var n = usize(2)
+
+        if i + 2 > bytes.len then
+            code = f"${bytes[i]}%02X"
+            text = f".byte 0x${bytes[i]}%02X"
+            n = 1
+        else
+            val first = le16(bytes, i)
+
+            if length(first) == 4 && i + 4 > bytes.len then
+                code = f"${first}%04X"
+                text = f".half 0x${first}%04X"
+            elif length(first) == 4 then
+                val second = le16(bytes, i + 2)
+                val word = u32(first) | u32(second) << 16
+
+                n = 4
+                code = f"${word}%08X"
+                text = decode(first, second) match
+                    Some(d) -> format(d)
+                    None -> f".word 0x${word}%08X"
+            else
+                code = f"${first}%04X"
+                text = decode(first, 0) match
+                    Some(d) -> format(d)
+                    None -> f".half 0x${first}%04X"
+
+        var mark = ""
+
+        for k in 0..<marks.len()
+            if marks[k].at == at then mark = s"${mark}  ; ${marks[k].text}"
+
+        t.push(f"  ${h8(at)}  ${code}%-8s  ${text}${mark}\n")
+        i += n
+end disassemble
+
+// `bytes` as hex, sixteen to a line, with their printable characters beside them.
+private hexdump(t: *StrBuilder, bytes: []const u8)
+    var i = usize(0)
+
+    while i < bytes.len
+        val end = if i + 16 < bytes.len then i + 16 else bytes.len
+        var hexes = str_builder()
+        var chars = str_builder()
+
+        for k in i..<end
+            hexes.push(f"${bytes[k]}%02X ")
+            chars.push(if bytes[k] >= 0x20 && bytes[k] < 0x7F then f"${char(bytes[k])}" else ".")
+
+        t.push(f"  ${h8(u32.wrap(i))}  ${hexes.finish()}%-48s ${chars.finish()}\n")
+        i = end
+end hexdump
+
+private signed(a: i32) -> string = if a < 0 then s"${a}" else s"+${a}"
+
+// Object `o`, read from `name`: its sections, symbols and relocations, each text section
+// disassembled with its labels and relocations marked, and every other section with contents as hex.
+dump_object(name: string, o: Object) -> string
+    var t = str_builder()
+
+    t.push(s"${name}: ${o.sections.len()} sections, ${o.symbols.len()} symbols, ${o.relocs.len()} relocations\n")
+    t.push("\nsections\n")
+
+    for i in 0..<o.sections.len()
+        val s = o.sections[i]
+
+        t.push(f"  ${i}%3d  ${s.name}%-12s ${kind_name(s.kind)}%-7s align ${u32(1) << u32(s.align_log2)}%-5d size ${h8(s.size)}\n")
+
+    t.push("\nsymbols\n")
+
+    for i in 0..<o.symbols.len()
+        val y = o.symbols[i]
+        val binding = if y.global then "global" else "local"
+        val place =
+            if y.section == UNDEFINED then f"${"*und*"}%-12s ${""}%8s"
+            elif y.section == ABSOLUTE then f"${"*abs*"}%-12s ${h8(y.value)}"
+            else f"${o.sections[usize(y.section)].name}%-12s ${h8(y.value)}"
+
+        t.push(f"  ${i}%3d  ${place}  ${binding}%-6s ${y.name}\n")
+
+    if o.relocs.len() > 0
+        t.push("\nrelocations\n")
+
+        for i in 0..<o.relocs.len()
+            val r = o.relocs[i]
+
+            t.push(f"  ${o.sections[usize(r.section)].name + "+" + h8(r.offset)}%-21s ${reloc_name(r.kind)}%-7s ${o.symbols[usize(r.symbol)].name}${signed(r.addend)}\n")
+
+    for s in 0..<o.sections.len()
+        val sec = o.sections[s]
+
+        if sec.kind == SectionKind.Bss || sec.size == 0 then continue
+
+        if sec.kind == SectionKind.Text then
+            var labels: Buf[Label] = buf()
+            var marks: Buf[Mark] = buf()
+
+            for i in 0..<o.symbols.len()
+                val y = o.symbols[i]
+
+                if usize(y.section) == s && y.section != UNDEFINED && y.section != ABSOLUTE && !(i < o.sections.len() && !y.global && y.name == sec.name)
+                    labels.push(Label(y.value, y.name))
+
+            for i in 0..<o.relocs.len()
+                val r = o.relocs[i]
+
+                if usize(r.section) == s then marks.push(Mark(r.offset, s"${reloc_name(r.kind)} ${o.symbols[usize(r.symbol)].name}${signed(r.addend)}"))
+
+            t.push(s"\ndisassembly of ${sec.name}\n")
+            disassemble(&t, sec.bytes.view(), 0, labels, marks)
+        else
+            t.push(s"\ncontents of ${sec.name}\n")
+            hexdump(&t, sec.bytes.view())
+
+    t.finish()
+end dump_object
+
+// Archive `a`, read from `name`: its index, then each member dumped as an object under its
+// `lib.k48a(m.k48o)` name. A member that does not read is named with the reader's complaint, and the
+// rest are still dumped.
+dump_archive(name: string, a: Archive) -> string
+    var t = str_builder()
+
+    t.push(s"${name}: ${a.members.len()} members, ${a.index.len()} index entries\n")
+    t.push("\nindex\n")
+
+    for i in 0..<a.index.len()
+        val e = a.index[i]
+
+        t.push(f"  ${e.name}%-24s ${a.members[usize(e.member)].name}\n")
+
+    t.push("\nmembers\n")
+
+    for i in 0..<a.members.len()
+        t.push(f"  ${i}%3d  ${a.members[i].name}%-24s size ${h8(u32.wrap(a.members[i].bytes.len()))}\n")
+
+    for i in 0..<a.members.len()
+        val label = s"${name}(${a.members[i].name})"
+
+        t.push("\n")
+
+        read(a.members[i].bytes.view()) match
+            Ok(o) -> t.push(dump_object(label, o))
+            Err(e) -> t.push(s"${label}: ${e.message}\n")
+
+    t.finish()
+end dump_archive
+
+// The labels a symbol file (`address name` per line) gives, or the first line that is not one.
+parse_syms(text: string) -> Result[Buf[(u32, string)], string]
+    var out: Buf[(u32, string)] = buf()
+    val lines = text.lines()
+
+    for i in 0..<lines.len
+        val w = lines[i].fields()
+
+        if w.len == 0 then continue
+
+        if w.len != 2 then return Err(s"line ${i + 1} is not 'address name'")
+
+        parse_long_base(w[0], 16) match
+            Ok(v) -> if v >= 0 && v <= 0xFFFF_FFFF then out.push((u32.wrap(v), w[1])) else return Err(s"line ${i + 1}: '${w[0]}' is not an address")
+            Err(_) -> return Err(s"line ${i + 1}: '${w[0]}' is not an address")
+
+    Ok(out)
+end parse_syms
+
+// A linked image whose first byte runs at `base`, disassembled whole, each symbol of `syms` (a
+// symbol file's lines) a label at its address.
+dump_image(name: string, image: []const u8, base: u32, syms: Buf[(u32, string)]) -> string
+    var t = str_builder()
+    var labels: Buf[Label] = buf()
+
+    for i in 0..<syms.len() do labels.push(Label(syms[i].0, syms[i].1))
+
+    t.push(s"${name}: ${image.len} bytes from ${h8(base)}\n\ndisassembly\n")
+    disassemble(&t, image, base, labels, buf())
+    t.finish()
+end dump_image

@@ -1,0 +1,67 @@
+module sh.sysl.isa79.ld
+
+import sysl.text.str_builder
+
+// The map file and the symbol file of a link (`docs/object-format.md` § Outputs). Every address and
+// size is `0x` and eight hex digits.
+
+// The map file: the image's physical base and size, the entry, each region's use, each output
+// section with its input sections under it, then each member pulled from an archive and why. An
+// output section's line gives its run address and size, its region (or `at`), its load region and
+// address when it is stored elsewhere, and the physical address of its stored bytes, with their
+// count when that is not its size (a `bss` section at its end stores nothing).
+map_text(l: Linked) -> string
+    var t = str_builder()
+
+    t.push(s"image ${hex(u64(l.base))} size ${hex(u64(l.image.len()))}\n")
+
+    l.entry match
+        Some(e) -> t.push(s"entry ${hex(u64(e.address))} ${e.name}\n")
+        None -> ()
+
+    for i in 0..<l.regions.len()
+        val r = l.regions[i]
+
+        t.push(s"region ${r.name} ${hex(u64(r.start))} size ${hex(u64(r.size))} used ${hex(u64(r.used))}\n")
+
+    for i in 0..<l.groups.len()
+        val g = l.groups[i]
+
+        t.push(s"section ${g.name} ${hex(u64(g.run))} size ${hex(u64(g.size))}")
+        t.push(if g.region == "" then " at" else s" in ${g.region}")
+
+        if g.load_region != g.region then t.push(s" load ${g.load_region} ${hex(u64(g.load))}")
+
+        if g.stored > 0 then t.push(s" stored ${hex(u64(g.phys))}")
+        if g.stored > 0 && g.stored != g.size then t.push(s" size ${hex(u64(g.stored))}")
+
+        t.push("\n")
+
+        for k in 0..<g.members.len()
+            val p = g.members[k]
+            val u = l.units[p.unit]
+
+            t.push(s"  ${hex(u64(p.run))} size ${hex(u64(p.size))} ${u.name}(${u.object.sections[p.section].name})\n")
+
+    for i in 0..<l.pulls.len()
+        val p = l.pulls[i]
+
+        t.push(s"pulled ${p.member} for ${p.symbol}, used by ${p.needed_by}\n")
+
+    t.finish()
+end map_text
+
+// The symbol file: `address name` per line, sorted by address and then name.
+sym_text(l: Linked) -> string
+    var t = str_builder()
+
+    for i in 0..<l.symbols.len()
+        t.push(f"${l.symbols[i].address}%08X ${l.symbols[i].name}\n")
+
+    t.finish()
+
+// The map and symbol file names for image `out`: `.bin` replaced, or the suffix added.
+output_names(out: string) -> (string, string)
+    val stem = if out.ends_with(".bin") then out[0..<out.bytes.len - 4] else out
+
+    (s"${stem}.map", s"${stem}.sym")

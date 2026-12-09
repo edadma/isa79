@@ -1,0 +1,14 @@
+// k48objdump: an object's sections, symbols and relocations, its text sections disassembled; an
+// archive's index and members; or a linked image disassembled with its symbol file's labels
+// (`docs/object-format.md` § Tools).
+//
+//     k48objdump file.k48o|lib.k48a…
+//     k48objdump --image prog.bin --syms prog.sym [--base ADDR]
+
+import sh.sysl.isa79.objdump.run_objdump
+
+main(args: []string)
+    val code = run_objdump(args, stdout(), stderr())
+
+    flush()
+    exit(code)

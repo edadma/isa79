@@ -1,0 +1,29 @@
+// The 48K linker as a library: objects (`.k48o`) and archives (`.k48a`) to a flat memory image, a map
+// file and a symbol file, placed by a memory map, as `docs/object-format.md` § Linking has it. Module
+// `sh.sysl.isa79.ld`; the command `k48ld` is `bin/k48ld.sysl`.
+
+package {
+  name    = "ld"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+dependencies {
+  obj { workspace = true }
+}
+
+// The tests assemble their inputs with the assembler itself, disassemble with `isa`, and run the
+// images on the emulator in-process.
+dev_dependencies {
+  isa { workspace = true }
+  asm { workspace = true }
+  emu { workspace = true }
+  parsing { git = "github.com/sysl-lang/parsing", version = "0.15.2" }
+}
+
+// **`os`** for `k48ld` to read the inputs and write the outputs; **`heap`** for the tables and the
+// image.
+requires {
+  os   = true
+  heap = true
+}

@@ -1,0 +1,221 @@
+module sh.sysl.isa79.ld
+
+import sysl.buf.{Buf, buf}
+import sysl.text.parse_long_base
+
+// The memory map (`docs/object-format.md` § Memory map): the regions of the address space, where each
+// output section goes, and the symbols the map defines. One directive per line, its words separated
+// by blanks, and `;` starts a comment that runs to the end of the line:
+//
+//     region NAME START SIZE [phys PADDR]   SIZE bytes from START, stored at physical PADDR
+//     place  SECTION REGION                 SECTION runs and is stored in REGION
+//     place  SECTION REGION load LR         SECTION runs in REGION and is stored in LR
+//     place  SECTION at ADDRESS             SECTION runs and is stored from ADDRESS
+//     symbol NAME = VALUE                   an absolute symbol
+//
+// A number is decimal or `0x` hex, and `_` may separate its digits. Addresses are the ones the
+// program runs at; a region's `phys` says where in physical memory, and so in the image, its bytes
+// are stored (by default at its own addresses, as in hosted mode's identity mapping).
+
+// A region: `size` bytes from `start`, whose byte `start + k` is stored at physical `phys + k`.
+struct Region
+    name: string
+    start: u32
+    size: u32
+    phys: u32
+
+// One `place` line. `section` is the output section's name; `at` is the fixed address of the `at`
+// form, and otherwise `run` and `load` are the regions it runs and is stored in (the same region when
+// it is loaded in place).
+struct Place
+    section: string
+    at: Option[u32]
+    run: usize
+    load: usize
+
+// One `symbol` line.
+struct MapSymbol
+    name: string
+    value: u32
+
+// A whole map, its lines in the order they were written.
+struct MemoryMap
+    regions: Buf[Region]
+    places: Buf[Place]
+    symbols: Buf[MapSymbol]
+
+// Why a map was refused: the line (from one) and what is wrong with it.
+struct MapError derives Eq, Display
+    line: usize
+    message: string
+
+// The top of the machine's physical memory: 16 MB, the reach of ENTRYLO's 12-bit frame number.
+val PHYSICAL_TOP: u64 = 0x0100_0000
+
+// The hosted map (§ Memory map) with its program memory starting at `base`: what `k48emu` loads at
+// `--base` and runs in user mode, up to the top of memory, where the stack starts.
+hosted_map_text(base: u32) -> string =
+    f"region ram    0x${base}%08X 0x${u32(PHYSICAL_TOP) - base}%08X\n" +
+    "place  .text   ram\n" +
+    "place  .rodata ram\n" +
+    "place  .data   ram\n" +
+    "place  .bss    ram\n" +
+    "symbol __stack_top = 0x01000000\n"
+
+// Where `k48emu` loads a hosted image unless told otherwise.
+val HOSTED_BASE: u32 = 0x1000
+
+// The bare map (§ Memory map): a kernel running in the supervisor's unmapped window, whose
+// address 0x8000_0000 + k is physical k, so the image is loaded at physical 0 and reset starts it at
+// its first byte. `.vectors`, when an input has one, holds the reset, refill and general entry points
+// at 0x8000_0000, 0x8000_0040 and 0x8000_0080.
+val bare_map_text =
+    "region kernel 0x80000000 0x01000000 phys 0x00000000\n" +
+    "place  .vectors kernel\n" +
+    "place  .text    kernel\n" +
+    "place  .rodata  kernel\n" +
+    "place  .data    kernel\n" +
+    "place  .bss     kernel\n" +
+    "symbol __stack_top = 0x81000000\n"
+
+// The hosted map at `base`, parsed.
+hosted_map(base: u32) -> MemoryMap = parse_map(hosted_map_text(base)).unwrap()
+
+// The bare map, parsed.
+bare_map() -> MemoryMap = parse_map(bare_map_text).unwrap()
+
+// The number `word` writes, if it is one.
+private number(word: string) -> Option[u64]
+    val is_hex = word.starts_with("0x") || word.starts_with("0X")
+    val digits = (if is_hex then word[2..] else word).replace_all("_", "")
+
+    if digits.bytes.len == 0 || digits.starts_with("-") || digits.starts_with("+") then return None
+
+    parse_long_base(digits, if is_hex then 16 else 10) match
+        Ok(n) -> if n >= 0 then Some(u64(n)) else None
+        Err(_) -> None
+end number
+
+private region_named(regions: Buf[Region], name: string) -> Option[usize]
+    for i in 0..<regions.len()
+        if regions[i].name == name then return Some(i)
+
+    None
+
+private val PLACE_FORMS = "a placement is 'place SECTION REGION [load REGION]' or 'place SECTION at ADDRESS'"
+
+// The map `text` describes, or the first line that is wrong.
+parse_map(text: string) -> Result[MemoryMap, MapError]
+    var m = MemoryMap(buf(), buf(), buf())
+    val lines = text.lines()
+
+    for i in 0..<lines.len
+        val n = i + 1
+        val line = lines[i].index_of(";") match
+            Some(k) -> lines[i][0..<k]
+            None -> lines[i]
+        val w = line.fields()
+
+        if w.len == 0 then continue
+
+        if w[0] == "region" then
+            if w.len != 4 && !(w.len == 6 && w[4] == "phys") then
+                return Err(MapError(n, "a region is 'region NAME START SIZE [phys PADDR]'"))
+
+            if region_named(m.regions, w[1]).is_some() then
+                return Err(MapError(n, s"region '${w[1]}' is declared twice"))
+
+            val start = number(w[2]) match
+                Some(v) -> v
+                None -> return Err(MapError(n, s"'${w[2]}' is not a number"))
+            val size = number(w[3]) match
+                Some(v) -> v
+                None -> return Err(MapError(n, s"'${w[3]}' is not a number"))
+            val phys = if w.len == 6 then
+                number(w[5]) match
+                    Some(v) -> v
+                    None -> return Err(MapError(n, s"'${w[5]}' is not a number"))
+            else
+                start
+
+            if size == 0 then return Err(MapError(n, s"region '${w[1]}' is empty"))
+
+            if start + size > 0x1_0000_0000 then
+                return Err(MapError(n, s"region '${w[1]}' ends at ${hex(start + size)}, past the 32-bit address space"))
+
+            if w.len == 6 && phys + size > PHYSICAL_TOP then
+                return Err(MapError(n, s"region '${w[1]}' is stored up to ${hex(phys + size)}, past the 16 MB of physical memory"))
+
+            for r in 0..<m.regions.len()
+                val o = m.regions[r]
+
+                if u64(o.start) < start + size && start < u64(o.start) + u64(o.size) then
+                    return Err(MapError(n, s"region '${w[1]}' overlaps region '${o.name}'"))
+
+            m.regions.push(Region(w[1], u32.wrap(start), u32.wrap(size), u32.wrap(phys)))
+        elif w[0] == "place" then
+            if w.len < 3 then return Err(MapError(n, PLACE_FORMS))
+
+            for p in 0..<m.places.len()
+                if m.places[p].section == w[1] then
+                    return Err(MapError(n, s"section '${w[1]}' is placed twice"))
+
+            if w[2] == "at" then
+                if w.len != 4 then return Err(MapError(n, "a fixed placement is 'place SECTION at ADDRESS'"))
+
+                val at = number(w[3]) match
+                    Some(v) -> v
+                    None -> return Err(MapError(n, s"'${w[3]}' is not a number"))
+
+                if at > 0xFFFF_FFFF then return Err(MapError(n, s"address '${w[3]}' is past the 32-bit address space"))
+
+                m.places.push(Place(w[1], Some(u32.wrap(at)), 0, 0))
+            else
+                if w.len != 3 && !(w.len == 5 && w[3] == "load") then return Err(MapError(n, PLACE_FORMS))
+
+                val run = region_named(m.regions, w[2]) match
+                    Some(r) -> r
+                    None -> return Err(MapError(n, s"no region '${w[2]}' is declared above"))
+                val load = if w.len == 5 then
+                    region_named(m.regions, w[4]) match
+                        Some(r) -> r
+                        None -> return Err(MapError(n, s"no region '${w[4]}' is declared above"))
+                else
+                    run
+
+                m.places.push(Place(w[1], None, run, load))
+        elif w[0] == "symbol" then
+            if w.len != 4 || w[2] != "=" then return Err(MapError(n, "a symbol is 'symbol NAME = VALUE'"))
+
+            if is_linker_symbol(w[1]) then
+                return Err(MapError(n, s"'${w[1]}' is defined by the linker from the placements"))
+
+            for s in 0..<m.symbols.len()
+                if m.symbols[s].name == w[1] then return Err(MapError(n, s"symbol '${w[1]}' is defined twice"))
+
+            val v = number(w[3]) match
+                Some(v) -> v
+                None -> return Err(MapError(n, s"'${w[3]}' is not a number"))
+
+            if v > 0xFFFF_FFFF then return Err(MapError(n, s"'${w[3]}' does not fit a symbol's 32 bits"))
+
+            m.symbols.push(MapSymbol(w[1], u32.wrap(v)))
+        else
+            return Err(MapError(n, s"'${w[0]}' is not a directive; the directives are region, place and symbol"))
+
+    Ok(m)
+end parse_map
+
+// `v` as `0x` and at least eight hex digits: `0x000000FA`, `0x100000000`.
+hex(v: u64) -> string = f"0x${v}%08X"
+
+// The name of a section's start or end symbol: `.text` gives `__text_start` and `__text_end`.
+bound_symbol(section: string, which: string) -> string =
+    s"__${if section.starts_with(".") then section[1..] else section}_${which}"
+
+// Whether `name` is one the linker computes from the placements (§ Linker-defined symbols) for
+// every map: `_end`, `__heap_start`, `__data_load`, and the start and end of any section a map can
+// place. `__stack_top` is not, since the map gives it.
+is_linker_symbol(name: string) -> bool =
+    name == "_end" || name == "__heap_start" || name == "__data_load" ||
+        (name.starts_with("__") && (name.ends_with("_start") || name.ends_with("_end")))

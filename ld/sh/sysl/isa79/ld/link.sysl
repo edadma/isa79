@@ -1,0 +1,592 @@
+module sh.sysl.isa79.ld
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.slices.sort_by
+import obj.sh.sysl.isa79.obj.{ABSOLUTE, Archive, Object, SectionKind, UNDEFINED, kind_name, read, reloc_name, relocate}
+
+// The linker (`docs/object-format.md` § Linking): objects and archive members in, one memory image
+// out, with everything the map and symbol files say about it.
+//
+// 1. Every object named is loaded, in the order named, wherever it sits among the archives.
+// 2. The archives are swept in the order named, each giving up every member that defines a symbol
+//    still undefined; the sweep is repeated over all of them until one adds no member, so a member
+//    needed only by another member is pulled too, from whichever archive holds it.
+// 3. A symbol still undefined, defined as global twice, or defined by an object and by the linker or
+//    the map, is an error.
+// 4. Each input section goes to the `place` line naming it, or else to the one naming its kind's
+//    section (`.text`, `.rodata`, `.data`, `.bss`), and the sections of one placement are laid end to
+//    end in input order — objects as named, then members as pulled — except that the section
+//    defining the entry symbol, when one is given, goes first in its placement.
+// 5. The linker symbols are defined, the image built, and the relocations applied in it.
+//
+// Every error found is reported, not just the first, up to the step that found them: a link that
+// fails to resolve is not placed, and one that fails to place is not relocated.
+
+// One input file: an object, or an archive whose members are pulled as needed.
+enum Input
+    ObjectInput(name: string, object: Object)
+    ArchiveInput(name: string, archive: Archive)
+
+// An object taking part in the link. A member's name is `lib.k48a(member.k48o)`.
+struct Unit
+    name: string
+    object: Object
+
+// A member pulled from an archive: `member` was pulled to define `symbol`, which `needed_by` imports.
+struct Pull
+    member: string
+    symbol: string
+    needed_by: string
+
+// One input section in its place: section `section` of unit `unit` runs at `run` and is stored at
+// `load` (the same address unless its placement has a `load` region), which is physical `phys`.
+struct Placed
+    unit: usize
+    section: usize
+    run: u32
+    load: u32
+    phys: u32
+    size: u32
+
+// What one `place` line gathered: the output section `name`, running from `run` in region `region`
+// (empty for an `at` placement) and stored from `load` in `load_region`, which is physical `phys`;
+// `size` bytes, of which the first `stored` are bytes of the image (a `bss` section stores none).
+struct Group
+    name: string
+    region: string
+    load_region: string
+    run: u32
+    load: u32
+    phys: u32
+    size: u32
+    stored: u32
+    members: Buf[Placed]
+
+// How much of a region the placements used.
+struct RegionUse
+    name: string
+    start: u32
+    size: u32
+    used: u32
+
+// One line of the symbol file: a run address and a name.
+struct SymLine
+    address: u32
+    name: string
+
+// A finished link. `image` is the stored bytes from physical address `base`; `entry` is the entry
+// symbol and its address, when one was asked for.
+struct Linked
+    image: Buf[u8]
+    base: u32
+    entry: Option[SymLine]
+    units: Buf[Unit]
+    pulls: Buf[Pull]
+    groups: Buf[Group]
+    regions: Buf[RegionUse]
+    symbols: Buf[SymLine]
+
+// What a link may be asked beyond its inputs and map: the physical address the image must begin
+// at (by default its lowest stored byte), and the symbol it must begin with.
+struct LinkOptions
+    base: Option[u32]
+    entry: Option[string]
+
+// The defaults: the image begins where its bytes do, and no entry symbol is required.
+link_options() -> LinkOptions = LinkOptions(None, None)
+
+// Where a global symbol is defined: symbol `symbol` of unit `unit`.
+private struct Def
+    unit: usize
+    symbol: usize
+
+// Steps 1 to 3: the units of the link and where each global is defined.
+private struct Resolver
+    units: Buf[Unit]
+    defs: Map[string, Def]
+    // Names the linker or the map defines.
+    provided: Map[string, bool]
+    // Every name some unit imports, and the unit that first did.
+    wanted_by: Map[string, string]
+    // The archive members already pulled, by their `lib.k48a(m.k48o)` names.
+    pulled: Map[string, bool]
+    pulls: Buf[Pull]
+    errors: Buf[string]
+
+    undefined(self, name: string) -> bool = !self.defs.has(name) && !self.provided.has(name)
+
+    add(*self, name: string, o: Object)
+        val u = self.units.len()
+
+        self.units.push(Unit(name, o))
+
+        for i in 0..<o.symbols.len()
+            val y = o.symbols[i]
+
+            if !y.global then continue
+
+            if y.section == UNDEFINED then
+                if !self.wanted_by.has(y.name) then self.wanted_by.put(y.name, name)
+            elif self.provided.has(y.name) then
+                self.errors.push(s"${name}: '${y.name}' is defined here and by the linker or the map")
+            else
+                self.defs.get(y.name) match
+                    Some(d) -> self.errors.push(s"'${y.name}' is defined as global twice: in ${self.units[d.unit].name} and in ${name}")
+                    None -> self.defs.put(y.name, Def(u, i))
+    end add
+
+    // One sweep of archive `a`, named `name`: it gives up members until none of the rest defines a
+    // symbol still wanted. Answers whether it gave up any.
+    pull(*self, name: string, a: Archive) -> bool
+        var any = false
+
+        loop
+            var added = false
+
+            for m in 0..<a.members.len()
+                val label = s"${name}(${a.members[m].name})"
+
+                if self.pulled.has(label) then continue
+
+                var why = ""
+
+                for e in 0..<a.index.len()
+                    val entry = a.index[e]
+
+                    if usize(entry.member) == m && self.wanted_by.has(entry.name) && self.undefined(entry.name) then
+                        why = entry.name
+                        break
+
+                if why == "" then continue
+
+                self.pulled.put(label, true)
+                added = true
+
+                read(a.members[m].bytes.view()) match
+                    Ok(o) ->
+                        self.pulls.push(Pull(label, why, self.wanted_by.get(why).unwrap()))
+                        self.add(label, o)
+                    Err(e) -> self.errors.push(s"${label}: ${e.message}")
+
+            if !added then return any
+
+            any = true
+    end pull
+end Resolver
+
+// The name of section `k` of `o`, for a message.
+private section_name(o: Object, k: u16) -> string = o.sections[usize(k)].name
+
+// The output section an input section of kind `k` goes to when no `place` names it.
+private kind_section(k: SectionKind) -> string = s".${kind_name(k)}"
+
+private align_up(v: u64, align_log2: u8) -> u64
+    val a = u64(1) << u64(align_log2)
+
+    (v + a - 1) & ~(a - 1)
+
+// The names the linker defines for map `m` (§ Linker-defined symbols): each placement's start and
+// end, `_end` and `__heap_start`, and `__data_load` when `.data` is placed.
+private linker_names(m: MemoryMap) -> Buf[string]
+    var names: Buf[string] = buf()
+    var data = false
+
+    for p in 0..<m.places.len()
+        val s = m.places[p].section
+
+        names.push(bound_symbol(s, "start"))
+        names.push(bound_symbol(s, "end"))
+
+        if s == ".data" then data = true
+
+    names.push("_end")
+    names.push("__heap_start")
+
+    if data then names.push("__data_load")
+
+    names
+end linker_names
+
+// The physical address of run address `a`, stored in place with no region known: the address
+// through the region holding it, or the address itself outside every region.
+private phys_at(m: MemoryMap, a: u32) -> u32
+    for r in 0..<m.regions.len()
+        val g = m.regions[r]
+
+        if a >= g.start && u64(a) < u64(g.start) + u64(g.size) then return g.phys +% (a - g.start)
+
+    a
+
+// Links `inputs` by map `m` (steps 1 to 5 above). Answers the link, or every error found.
+link(inputs: Buf[Input], m: MemoryMap, opts: LinkOptions) -> Result[Linked, Buf[string]]
+    var r = Resolver(buf(), map(), map(), map(), map(), buf(), buf())
+    val names = linker_names(m)
+
+    for i in 0..<names.len() do r.provided.put(names[i], true)
+    for i in 0..<m.symbols.len() do r.provided.put(m.symbols[i].name, true)
+
+    // Step 1.
+    for i in 0..<inputs.len()
+        inputs[i] match
+            ObjectInput(name, o) -> r.add(name, o)
+            ArchiveInput(_, _) -> ()
+
+    // Step 2.
+    loop
+        var added = false
+
+        for i in 0..<inputs.len()
+            inputs[i] match
+                ArchiveInput(name, a) -> if r.pull(name, a) then added = true
+                ObjectInput(_, _) -> ()
+
+        if !added then break
+
+    // Step 3: every import still undefined, at every place it is used.
+    for u in 0..<r.units.len()
+        val unit = r.units[u]
+        val o = unit.object
+
+        for i in 0..<o.symbols.len()
+            val y = o.symbols[i]
+
+            if y.section != UNDEFINED || !r.undefined(y.name) then continue
+
+            var used = false
+
+            for k in 0..<o.relocs.len()
+                val rel = o.relocs[k]
+
+                if usize(rel.symbol) == i
+                    used = true
+                    r.errors.push(s"${unit.name}: ${section_name(o, rel.section)}+${hex(u64(rel.offset))}: undefined symbol '${y.name}' (${reloc_name(rel.kind)})")
+
+            if !used then r.errors.push(s"${unit.name}: undefined symbol '${y.name}'")
+
+    // The entry symbol's section, which goes first in its placement.
+    var entry_unit = r.units.len()
+    var entry_section = usize(0)
+
+    opts.entry match
+        Some(name) ->
+            r.defs.get(name) match
+                Some(d) ->
+                    val y = r.units[d.unit].object.symbols[d.symbol]
+
+                    if y.section == ABSOLUTE then
+                        r.errors.push(s"entry symbol '${name}' is a number in ${r.units[d.unit].name}, not a place")
+                    else
+                        entry_unit = d.unit
+                        entry_section = usize(y.section)
+                None -> r.errors.push(s"entry symbol '${name}' is not defined as global by any input")
+        None -> ()
+
+    if r.errors.len() > 0 then return Err(r.errors)
+
+    place_and_relocate(r.units, r.defs, r.pulls, m, opts, entry_unit, entry_section)
+end link
+
+// Steps 4 and 5, over resolved units.
+private place_and_relocate(units: Buf[Unit], defs: Map[string, Def], pulls: Buf[Pull], m: MemoryMap, opts: LinkOptions,
+        entry_unit: usize, entry_section: usize) -> Result[Linked, Buf[string]]
+    var errors: Buf[string] = buf()
+
+    // Which placement each input section goes to, in input order with the entry's first.
+    var lists: Buf[Buf[Placed]] = buf()
+
+    for _ in 0..<m.places.len() do lists.push(buf())
+
+    for u in 0..<units.len()
+        val o = units[u].object
+
+        for s in 0..<o.sections.len()
+            val sec = o.sections[s]
+            var target = m.places.len()
+
+            for p in 0..<m.places.len()
+                if m.places[p].section == sec.name then target = p
+
+            if target == m.places.len()
+                for p in 0..<m.places.len()
+                    if m.places[p].section == kind_section(sec.kind) then target = p
+
+            if target == m.places.len()
+                errors.push(s"${units[u].name}: section '${sec.name}' (${kind_name(sec.kind)}) has no placement in the map")
+                continue
+
+            val item = Placed(u, s, 0, 0, 0, sec.size)
+
+            if u == entry_unit && s == entry_section then lists[target].insert(0, item) else lists[target].push(item)
+
+    if errors.len() > 0 then return Err(errors)
+
+    // Step 4: lay each placement out in its regions.
+    var cursor: Buf[u64] = buf()
+
+    for g in 0..<m.regions.len() do cursor.push(u64(m.regions[g].start))
+
+    var groups: Buf[Group] = buf()
+
+    for p in 0..<m.places.len()
+        val place = m.places[p]
+        val members = lists[p]
+        var align: u8 = 0
+
+        for k in 0..<members.len()
+            val a = units[members[k].unit].object.sections[members[k].section].align_log2
+
+            if a > align then align = a
+
+        val start = place.at match
+            Some(at) -> u64(at)
+            None -> align_up(cursor[place.run], align)
+        var at = start
+        var stored_end = start
+        var laid: Buf[Placed] = buf()
+
+        for k in 0..<members.len()
+            val item = members[k]
+            val sec = units[item.unit].object.sections[item.section]
+
+            at = align_up(at, sec.align_log2)
+            laid.push(Placed(item.unit, item.section, u32.wrap(at), 0, 0, sec.size))
+            at += u64(sec.size)
+
+            if sec.kind != SectionKind.Bss then stored_end = at
+
+        val size = at - start
+        val stored = stored_end - start
+
+        if at > 0x1_0000_0000
+            errors.push(s"section '${place.section}' runs to ${hex(at)}, past the 32-bit address space")
+            continue
+
+        var region = ""
+        var load_region = ""
+        var load = start
+        var phys = u32(0)
+
+        place.at match
+            Some(_) -> phys = phys_at(m, u32.wrap(start))
+            None ->
+                val rg = m.regions[place.run]
+
+                region = rg.name
+
+                if at > u64(rg.start) + u64(rg.size)
+                    errors.push(s"region '${rg.name}' overflows by ${at - u64(rg.start) - u64(rg.size)} bytes placing '${place.section}'")
+
+                cursor[place.run] = at
+
+                if place.load != place.run then
+                    val lr = m.regions[place.load]
+
+                    load_region = lr.name
+                    load = align_up(cursor[place.load], align)
+
+                    if load + stored > u64(lr.start) + u64(lr.size)
+                        errors.push(s"region '${lr.name}' overflows by ${load + stored - u64(lr.start) - u64(lr.size)} bytes storing '${place.section}'")
+
+                    cursor[place.load] = load + stored
+                    phys = lr.phys +% (u32.wrap(load) -% lr.start)
+                else
+                    load_region = rg.name
+                    phys = rg.phys +% (u32.wrap(start) -% rg.start)
+
+        for k in 0..<laid.len()
+            val off = laid[k].run - u32.wrap(start)
+
+            laid[k] = Placed(laid[k].unit, laid[k].section, laid[k].run, u32.wrap(load) +% off, phys +% off, laid[k].size)
+
+        if stored > 0 && u64(phys) + stored > PHYSICAL_TOP
+            errors.push(s"section '${place.section}' is stored up to ${hex(u64(phys) + stored)}, past the 16 MB of physical memory")
+
+        groups.push(Group(place.section, region, load_region, u32.wrap(start), u32.wrap(load), phys, u32.wrap(size), u32.wrap(stored), laid))
+
+    // Two placements may share neither run addresses nor stored bytes.
+    for a in 0..<groups.len()
+        for b in a + 1..<groups.len()
+            val x = groups[a]
+            val y = groups[b]
+
+            if x.size > 0 && y.size > 0 && u64(x.run) < u64(y.run) + u64(y.size) && u64(y.run) < u64(x.run) + u64(x.size)
+                errors.push(s"sections '${x.name}' and '${y.name}' overlap: ${hex(u64(x.run))}+${hex(u64(x.size))} and ${hex(u64(y.run))}+${hex(u64(y.size))}")
+            elif x.stored > 0 && y.stored > 0 && u64(x.phys) < u64(y.phys) + u64(y.stored) && u64(y.phys) < u64(x.phys) + u64(x.stored)
+                errors.push(s"sections '${x.name}' and '${y.name}' are stored over each other at physical ${hex(u64(x.phys))} and ${hex(u64(y.phys))}")
+
+    if errors.len() > 0 then return Err(errors)
+
+    // Where each input section runs and is stored, by unit and section.
+    var run_of: Buf[Buf[u32]] = buf()
+    var phys_of: Buf[Buf[u32]] = buf()
+
+    for u in 0..<units.len()
+        var runs: Buf[u32] = buf()
+        var physs: Buf[u32] = buf()
+
+        for _ in 0..<units[u].object.sections.len()
+            runs.push(0)
+            physs.push(0)
+
+        run_of.push(runs)
+        phys_of.push(physs)
+
+    for g in 0..<groups.len()
+        val ms = groups[g].members
+
+        for k in 0..<ms.len()
+            run_of[ms[k].unit][ms[k].section] = ms[k].run
+            phys_of[ms[k].unit][ms[k].section] = ms[k].phys
+
+    // Step 5: the linker's symbols and the map's.
+    var values: Map[string, u32] = map()
+    var end_at = u32(0)
+    var has_bss = false
+
+    for g in 0..<groups.len()
+        val x = groups[g]
+
+        values.put(bound_symbol(x.name, "start"), x.run)
+        values.put(bound_symbol(x.name, "end"), x.run +% x.size)
+
+        if x.name == ".data" then values.put("__data_load", x.load)
+
+        if x.name == ".bss"
+            has_bss = true
+            end_at = x.run +% x.size
+        elif !has_bss then
+            end_at = x.run +% x.size
+
+    values.put("_end", end_at)
+    values.put("__heap_start", end_at)
+
+    for i in 0..<m.symbols.len() do values.put(m.symbols[i].name, m.symbols[i].value)
+
+    // The image: from the base to the last stored byte.
+    var low = u64(PHYSICAL_TOP)
+    var high = u64(0)
+
+    for g in 0..<groups.len()
+        val x = groups[g]
+
+        if x.stored == 0 then continue
+
+        if u64(x.phys) < low then low = u64(x.phys)
+        if u64(x.phys) + u64(x.stored) > high then high = u64(x.phys) + u64(x.stored)
+
+    if high == 0 then low = 0
+
+    val base = opts.base match
+        Some(b) ->
+            if high > 0 && u64(b) > low
+                errors.push(s"the image cannot begin at ${hex(u64(b))}: bytes are stored from ${hex(low)}")
+                return Err(errors)
+
+            u64(b)
+        None -> low
+
+    var image: Buf[u8] = buf()
+
+    for _ in base..<(if high > base then high else base) do image.push(0)
+
+    for g in 0..<groups.len()
+        val ms = groups[g].members
+
+        for k in 0..<ms.len()
+            val sec = units[ms[k].unit].object.sections[ms[k].section]
+
+            if sec.kind == SectionKind.Bss then continue
+
+            val at = usize(u64(ms[k].phys) - base)
+
+            for j in 0..<usize(sec.size) do image[at + j] = sec.bytes[j]
+
+    // The relocations, applied in the image.
+    for u in 0..<units.len()
+        val o = units[u].object
+
+        for k in 0..<o.relocs.len()
+            val rel = o.relocs[k]
+            val y = o.symbols[usize(rel.symbol)]
+            val s =
+                if y.section == ABSOLUTE then y.value
+                elif y.section == UNDEFINED then
+                    defs.get(y.name) match
+                        Some(d) ->
+                            val z = units[d.unit].object.symbols[d.symbol]
+
+                            if z.section == ABSOLUTE then z.value else run_of[d.unit][usize(z.section)] +% z.value
+                        None -> values.get(y.name).unwrap()
+                else run_of[u][usize(y.section)] +% y.value
+            val p = run_of[u][usize(rel.section)] +% rel.offset
+            val at = usize(u64(phys_of[u][usize(rel.section)]) + u64(rel.offset) - base)
+            val word = u32(image[at]) | u32(image[at + 1]) << 8 | u32(image[at + 2]) << 16 | u32(image[at + 3]) << 24
+
+            relocate(rel.kind, word, s, rel.addend, p) match
+                Ok(w) ->
+                    image[at] = u8.wrap(w)
+                    image[at + 1] = u8.wrap(w >> 8)
+                    image[at + 2] = u8.wrap(w >> 16)
+                    image[at + 3] = u8.wrap(w >> 24)
+                Err(why) ->
+                    errors.push(s"${units[u].name}: ${section_name(o, rel.section)}+${hex(u64(rel.offset))}: '${y.name}': ${why}")
+
+    // The symbol file's lines: every place an object names but its section symbols and numeric
+    // labels, and the linker's and the map's symbols.
+    var lines: Buf[SymLine] = buf()
+
+    for u in 0..<units.len()
+        val o = units[u].object
+
+        for i in 0..<o.symbols.len()
+            val y = o.symbols[i]
+
+            if y.section == UNDEFINED || y.section == ABSOLUTE then continue
+            if i < o.sections.len() && !y.global && y.value == 0 && y.name == o.sections[usize(y.section)].name then continue
+            if y.name.starts_with(".L") then continue
+
+            lines.push(SymLine(run_of[u][usize(y.section)] +% y.value, y.name))
+
+    for g in 0..<groups.len()
+        lines.push(SymLine(groups[g].run, bound_symbol(groups[g].name, "start")))
+        lines.push(SymLine(groups[g].run +% groups[g].size, bound_symbol(groups[g].name, "end")))
+
+    values.get("__data_load") match
+        Some(v) -> lines.push(SymLine(v, "__data_load"))
+        None -> ()
+
+    lines.push(SymLine(end_at, "_end"))
+    lines.push(SymLine(end_at, "__heap_start"))
+
+    for i in 0..<m.symbols.len() do lines.push(SymLine(m.symbols[i].value, m.symbols[i].name))
+
+    sort_by(lines.view_mut(), (a, b) -> a.address < b.address || a.address == b.address && a.name < b.name)
+
+    // The entry must be the image's first byte, where the program starts running.
+    var entry: Option[SymLine] = None
+
+    opts.entry match
+        Some(name) ->
+            val d = defs.get(name).unwrap()
+            val z = units[d.unit].object.symbols[d.symbol]
+            val sec = usize(z.section)
+            val stored = u64(phys_of[d.unit][sec]) + u64(z.value)
+
+            entry = Some(SymLine(run_of[d.unit][sec] +% z.value, name))
+
+            if stored != base
+                errors.push(s"entry symbol '${name}' is stored at ${hex(stored)}, but the program starts at the image's first byte, ${hex(base)}")
+        None -> ()
+
+    if errors.len() > 0 then return Err(errors)
+
+    var uses: Buf[RegionUse] = buf()
+
+    for g in 0..<m.regions.len()
+        val rg = m.regions[g]
+
+        uses.push(RegionUse(rg.name, rg.start, rg.size, u32.wrap(cursor[g] - u64(rg.start))))
+
+    Ok(Linked(image, u32.wrap(base), entry, units, pulls, groups, uses, lines))
+end place_and_relocate

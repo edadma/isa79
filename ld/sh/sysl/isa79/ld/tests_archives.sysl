@@ -1,0 +1,109 @@
+module sh.sysl.isa79.ld
+@tests
+
+// Archive members pulled in only to define what is still undefined: a member needed, one not
+// needed, one needed only by another member, and one needed by a member of an archive named before
+// its own.
+
+import sysl.buf.{Buf, buf}
+import obj.sh.sysl.isa79.obj.{Archive, IndexEntry, Member}
+
+val CALLER = """
+        .globl _start
+        .text
+_start: CALL put7
+        LI   r1, 0
+        SYSCALL
+"""
+
+// `put7` sets the exit status through `seven`, which another member defines.
+val PUT7 = ".globl put7\n.text\nput7: LW r2, [seven]\nRET\n"
+val SEVEN = ".globl seven\n.rodata\nseven: .word 7\n"
+val UNUSED = ".globl unused\n.text\nunused: BREAK\n"
+
+@test
+a_needed_member_is_pulled_and_its_needs_transitively()
+    val lib = lib_input("libt.k48a", ["unused.k48o", "put7.k48o", "seven.k48o"], [UNUSED, PUT7, SEVEN])
+    val l = linked([obj_input("caller.k48o", CALLER), lib])
+    val t = map_text(l)
+
+    assert_eq(run(l, false).status, 7)
+    assert_eq(l.units.len(), 3)
+    assert_has(t, "pulled libt.k48a(put7.k48o) for put7, used by caller.k48o\n")
+    assert_has(t, "pulled libt.k48a(seven.k48o) for seven, used by libt.k48a(put7.k48o)\n")
+    assert(!t.contains("unused"))
+    assert(!sym_text(l).contains("unused"))
+
+@test
+an_archive_no_one_needs_adds_nothing()
+    val lib = lib_input("libu.k48a", ["unused.k48o"], [UNUSED])
+    val alone = linked([obj_input("caller.k48o", CALLER), obj_input("put7.k48o", PUT7), obj_input("seven.k48o", SEVEN)])
+    val l = linked([obj_input("caller.k48o", CALLER), obj_input("put7.k48o", PUT7), obj_input("seven.k48o", SEVEN), lib])
+
+    assert_eq(l.units.len(), 3)
+    assert_eq(l.pulls.len(), 0)
+    assert_eq(l.image.view(), alone.image.view())
+
+@test
+objects_load_first_wherever_they_are_named()
+    val lib = lib_input("libt.k48a", ["put7.k48o", "seven.k48o"], [PUT7, SEVEN])
+    val l = linked([lib, obj_input("caller.k48o", CALLER)])
+
+    assert_eq(l.units[0].name, "caller.k48o")
+    assert_eq(run(l, false).status, 7)
+
+@test
+archives_are_swept_again_until_nothing_is_added()
+    // put7 is in the first archive, which a sweep has already passed when the second archive's
+    // member `entry` asks for it.
+    val first = lib_input("lib1.k48a", ["put7.k48o"], [PUT7])
+    val second = lib_input("lib2.k48a", ["entry.k48o", "seven.k48o"], [".globl go\n.text\ngo: J put7\n", SEVEN])
+    val main = ".globl _start\n.text\n_start: CALL go\nLI r1, 0\nSYSCALL\n"
+    val l = linked([obj_input("main.k48o", main), first, second])
+    val t = map_text(l)
+
+    assert_eq(run(l, false).status, 7)
+    assert_has(t, "pulled lib2.k48a(entry.k48o) for go, used by main.k48o\n" +
+        "pulled lib1.k48a(put7.k48o) for put7, used by lib2.k48a(entry.k48o)\n" +
+        "pulled lib2.k48a(seven.k48o) for seven, used by lib1.k48a(put7.k48o)\n")
+
+@test
+the_first_archive_defining_a_symbol_gives_it()
+    val a = lib_input("a.k48a", ["seven.k48o"], [SEVEN])
+    val b = lib_input("b.k48a", ["seven.k48o"], [".globl seven\n.rodata\nseven: .word 8\n"])
+    val l = linked([obj_input("caller.k48o", CALLER), obj_input("put7.k48o", PUT7), b, a])
+
+    assert_eq(run(l, false).status, 8)
+    assert_eq(l.pulls.len(), 1)
+    assert_eq(l.pulls[0].member, "b.k48a(seven.k48o)")
+
+@test
+an_objects_definition_keeps_a_member_out_and_an_archive_named_twice_gives_once()
+    val lib = lib_input("libt.k48a", ["put7.k48o", "seven.k48o"], [PUT7, SEVEN])
+    val mine = obj_input("mine.k48o", ".globl seven\n.rodata\nseven: .word 5\n")
+    val l = linked([obj_input("caller.k48o", CALLER), lib, mine, lib])
+
+    // `seven` is the object's, so only `put7` is pulled, once.
+    assert_eq(l.pulls.len(), 1)
+    assert_eq(l.units.len(), 3)
+    assert_eq(run(l, false).status, 5)
+
+@test
+a_member_that_is_not_an_object_is_named_when_pulled()
+    // An archive written by hand around a member whose bytes are not an object: the index says it
+    // defines `put7`, so the linker reads it only when it is needed.
+    var members: Buf[Member] = buf()
+    var junk: Buf[u8] = buf()
+
+    junk.extend("junk".bytes)
+    members.push(Member("bad.k48o", junk))
+
+    var index: Buf[IndexEntry] = buf()
+
+    index.push(IndexEntry("put7", 0))
+
+    val lib = Input.ArchiveInput("libbad.k48a", Archive(members, index))
+
+    assert_has(link_errors([obj_input("caller.k48o", CALLER), lib]), "libbad.k48a(bad.k48o): ")
+    // Not needed, it is not read.
+    assert_eq(linked([obj_input("caller.k48o", CALLER), obj_input("put7.k48o", PUT7), obj_input("seven.k48o", SEVEN), lib]).pulls.len(), 0)

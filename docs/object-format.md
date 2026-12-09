@@ -7,13 +7,13 @@ fields are little-endian, as the machine is.
 ## Pipeline
 
 ```
-foo.s --k48as--> foo.k48o --+
-                            +--linker--> image
-libc.k48a ------------------+
+foo.s --k48as--> foo.k48o ---------------------+
+                                               +--k48ld--> prog.bin + prog.map + prog.sym
+bar.s --k48as--> bar.k48o --k48ar--> libc.k48a -+
 ```
 
 The `obj` library (`obj/`, module `sh.sysl.isa79.obj`) holds the model of both files, their
-writers and readers, and `relocate`, the arithmetic of § Linking.
+writers and readers, and `relocate`, the arithmetic of § Linking. The tools are § Tools.
 
 ## Assembler conventions the format depends on
 
@@ -103,12 +103,196 @@ are kept. Addresses wrap at 32 bits.
 
 ## Linking
 
-What a linker must compute for each relocation, given where it put every section and every
-imported symbol (`obj.relocate`):
+The linker (`ld/`, module `sh.sysl.isa79.ld`; the command `k48ld`) combines objects and archive
+members into one flat memory image:
+
+1. Load every object named on the command line, in the order named, wherever it sits among the
+   archives.
+2. Sweep the archives in command-line order: each gives up every member that defines a symbol some
+   loaded object or member imports and nothing yet defines, until none of its members does. Repeat
+   the sweep over all the archives until one adds no member. So a member needed only by another
+   member is pulled, from whichever archive holds it, and archives may be named in any order; where
+   two archives define a symbol, the first named that is swept when the symbol is wanted gives it.
+   A member is read only when it is pulled.
+3. Any import still undefined, a global defined twice (absolute ones included), and a global an
+   object defines that the linker or the map also defines are errors. An undefined symbol is named
+   at every relocation that uses it (`main.k48o: .text+0x00000002: undefined symbol 'puts' (B21)`),
+   or with its object alone when none does. Locals of one name in two objects do not clash.
+4. Place sections by the memory map (below). Input order is the objects as named, then the members
+   in the order they were pulled; with `--entry SYM` the section defining SYM goes first in its
+   placement.
+5. Define the linker symbols, build the image, apply every relocation in it, and write the outputs.
+
+Every error a step finds is reported, not just the first; a link that fails to resolve is not
+placed, and one that fails to place is not relocated. Nothing is written when there is an error.
+
+What the linker computes for each relocation (`obj.relocate`):
 
 1. S is the symbol's address: an absolute symbol's value; a defined symbol's section address plus
-   its value; an import's address from the object or archive member that defines it.
-2. P is the patched section's address plus the relocation's offset.
+   its value; an import's address from the object or archive member that defines it, or the value
+   the linker or the map gives it.
+2. P is the patched section's run address plus the relocation's offset.
 3. The word at P is read, the type's bits replaced with its value (§ Relocation types), and written
    back. A `PCREL17` or `B21` value that does not fit, or an odd `B21` distance, is a link error
-   naming the type and the distance.
+   naming the object, the section and offset of the word, the symbol, the type and the distance
+   (`main.k48o: .text+0x00000000: 'target': PCREL17: the target is 65536 bytes away, and a 17-bit
+   offset reaches −65536…65535`). A relocation against a local place names its section's symbol.
+
+### Memory map
+
+A small text file, `-T map`. One directive per line, words separated by blanks, `;` to the end of a
+line a comment, numbers decimal or `0x` hex, `_` allowed between digits:
+
+| Directive | Meaning |
+| --- | --- |
+| `region NAME START SIZE` | SIZE bytes from START, inside the 32-bit space, overlapping no other region; stored where it runs |
+| `region NAME START SIZE phys PADDR` | the same, its byte START + k stored at physical PADDR + k, below 16 MB |
+| `place SECTION REGION` | SECTION runs and is stored in REGION, after what is already there |
+| `place SECTION REGION load LR` | runs in REGION, stored in LR (a `bss` section stores nothing) |
+| `place SECTION at ADDRESS` | runs from ADDRESS, stored at the physical address the region holding it gives, or at ADDRESS outside every region |
+| `symbol NAME = VALUE` | an absolute global symbol |
+
+A region is declared before a `place` names it, a section is placed once, and a map symbol may not
+be a linker symbol's name. An input section goes to the `place` naming it, or else to the one naming
+its kind's section (`.text`, `.rodata`, `.data`, `.bss`); one that has neither is an error.
+Placements are made in the map's order: each starts at its region's next free byte, aligned to the
+largest alignment among its input sections, and each input section within it at its own alignment.
+A region overflowing (naming the region and the bytes over), two placements whose run ranges or
+stored bytes meet, and stored bytes at or above physical 0x0100_0000 are errors.
+
+Addresses are the ones the program runs at; a region's `phys` says where its bytes sit in physical
+memory, which is where the image puts them. **The hosted map**, the default, is `k48emu`'s hosted
+layout (`abi.md` § Hosted mode), where virtual is physical:
+
+```
+region ram    0x00001000 0x00FFF000
+place  .text   ram
+place  .rodata ram
+place  .data   ram
+place  .bss    ram
+symbol __stack_top = 0x01000000
+```
+
+`--base ADDR` moves its region to start at ADDR (for `k48emu --base ADDR`), running to the top of
+memory. **The bare map** (`--bare`) links a kernel to run in the supervisor's unmapped window, whose
+address 0x8000_0000 + k is physical k, so the image is loaded at physical 0 and reset starts it at
+its first byte (`abi.md` § Bare mode):
+
+```
+region kernel 0x80000000 0x01000000 phys 0x00000000
+place  .vectors kernel
+place  .text    kernel
+place  .rodata  kernel
+place  .data    kernel
+place  .bss     kernel
+symbol __stack_top = 0x81000000
+```
+
+`.vectors`, when an input has one (`.section .vectors, text`), holds the reset, refill and general
+entry points at 0x8000_0000, 0x8000_0040 and 0x8000_0080 (`.align 64`, `.align 128` between them).
+A kernel with a user program writes a map of its own: a second region at the user's addresses with a
+`phys` of its own, the user's sections placed there, and the physical address a symbol the kernel
+puts in the TLB.
+
+### Linker-defined symbols
+
+| Symbol | Value |
+| --- | --- |
+| `__S_start`, `__S_end` | the run bounds of every output section `.S` the map places (`__text_start`, `__bss_end`, `__text.boot_start`) |
+| `__data_load` | where `.data` is stored, as the program addresses it (equal to `__data_start` when loaded in place); only when `.data` is placed |
+| `_end`, `__heap_start` | the end of `.bss` when the map places it, else of the last placement |
+| `__stack_top` | from the map; the initial SP |
+
+With no input section in a placement, its start and end meet where it would have gone. The map may
+not define a name of the form `__X_start` or `__X_end`, nor `_end`, `__heap_start` or `__data_load`.
+
+### Outputs
+
+| File | Contents |
+| --- | --- |
+| `prog.bin` | the memory image: the stored bytes from the lowest stored physical address (or `--base`) to the highest, gaps zero |
+| `prog.map` | the image's base and size, the entry, each region's use, each output section with its input sections, each member pulled from each archive and why |
+| `prog.sym` | `address name` per line, for disassembly and debugging |
+
+**`bss` is not in the image**: it is described for the loader, by the map's `.bss` line and
+`__bss_start`/`__bss_end`. A `bss` section stores nothing, so the image ends with the last section
+that does (a `bss` section between two stored ones is zeros in the image like any gap). `k48emu`
+starts with memory zeroed, so a program it runs finds its `bss` zero; a loader that does not must
+clear `__bss_start` to `__bss_end`.
+
+`k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input…` writes `prog.map` and
+`prog.sym` beside the image (the `-o` name with `.bin` replaced, or added; `-o` defaults to
+`a.bin`). An input beginning `K48A` is an archive, any other an object. With a map (`-T` or
+`--bare`), `--base ADDR` makes the image begin at physical ADDR, zeros before the first stored byte,
+and is an error when bytes are stored below it. **`--entry SYM`** puts SYM's section first in its
+placement and requires SYM to be the image's first byte, which is where `k48emu` starts it, hosted
+or bare; it is an error when SYM is not a global place there. Without it no symbol is required, and
+the program starts at whatever its first byte is.
+
+In `prog.map` every address and size is `0x` and eight hex digits:
+
+```
+image 0x00001000 size 0x00000027
+entry 0x00001000 _start
+region ram 0x00001000 size 0x00FFF000 used 0x00000027
+section .text 0x00001000 size 0x0000001A in ram stored 0x00001000
+  0x00001000 size 0x0000001A hello.k48o(.text)
+section .rodata 0x0000101A size 0x0000000D in ram stored 0x0000101A
+  0x0000101A size 0x0000000D hello.k48o(.rodata)
+section .data 0x00001027 size 0x00000000 in ram
+section .bss 0x00001027 size 0x00000000 in ram
+pulled libc.k48a(puts.k48o) for puts, used by hello.k48o
+```
+
+A section's line gives its run address and size, its region (or `at`), `load REGION ADDRESS` when it
+is stored elsewhere, and `stored PADDR` for the physical address of its stored bytes, followed by
+`size` and their count when that is not the section's size. `prog.sym` is sorted by address then
+name, eight hex digits and the name; it lists every symbol in a section — globals and locals, but
+not the section symbols or numeric labels (`.Ln_k`) — and the linker's and the map's symbols, but
+not an object's absolute symbols, which are numbers rather than places.
+
+## Tools
+
+| Tool | Job |
+| --- | --- |
+| `k48as` | assemble `.s` to `.k48o` (`asm-syntax.md`) |
+| `k48ar` | create, list and extract `.k48a` |
+| `k48ld` | link to `.bin` + `.map` + `.sym` (§ Linking) |
+| `k48objdump` | print an object's sections, symbols and relocations and disassemble its text; an archive's index and members; a linked image disassembled |
+
+Each is a library member of the workspace (`ar/`, `ld/`, `objdump/`) with its command in `bin/`.
+
+### `k48ar`
+
+`k48ar c|t|x lib.k48a [file…]`. **`c`** writes a new archive of the files named, in that order,
+replacing any file of that name; each is stored under its name without the directory, and two
+files of one name, or a file that is not an object, are refused. **`t`** prints each member's name
+and size in bytes, one per line. **`x`** writes every member, or only the ones named, into the
+current directory under its stored name; a name no member has is an error.
+
+### `k48objdump`
+
+`k48objdump file.k48o|lib.k48a…` prints, for an object, its counts; its sections (number, name,
+kind, alignment, size); its symbols (number, section or `*und*` or `*abs*`, value, binding, name);
+its relocations (`section+offset`, type, symbol and addend); each `text` section disassembled with
+`isa.format`; and every other section with contents as hex and characters. For an archive it prints
+the index, the members, and then each member as an object under `lib.k48a(m.k48o)`. Every number is
+eight hex digits.
+
+```
+disassembly of .text
+_start:
+  00000000  18A9      LI r1, 3
+  00000004  000001AB  ADDPC r3, 0  ; PCHI21 .rodata+0
+```
+
+An instruction shows its encoding as the machine fetches it: a 32-bit one as its word, eight
+digits, a 16-bit one as its halfword, four, so the two lengths are told apart. A label stands on a
+line of its own before the instruction at its offset, and a relocation of the instruction follows
+it after `;`. A halfword that is no instruction is written `.half`, a 32-bit word that is none
+`.word`, and an odd byte at the end `.byte`.
+
+`k48objdump --image prog.bin --syms prog.sym [--base ADDR]` disassembles a linked image whole, each
+symbol of the symbol file a label at its address. ADDR is the run address of the image's first byte:
+0x0000_1000 by default, as `k48emu` loads a hosted image; 0x8000_0000 for an image linked by the
+bare map.

@@ -22,5 +22,19 @@
 //   user TLB misses itself (`docs/abi.md`). Its command is `bin/k48emu.sysl`: `k48emu prog.bin
 //   [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats] [--no-loop]
 //   [--max-steps N]`.
+// - **`ld/`**, the library `ld` (module `sh.sysl.isa79.ld`): the linker — objects and archives to a
+//   flat memory image, a map file and a symbol file, placed by a memory map: the hosted layout at
+//   `k48emu`'s base by default, the kernel layout (run at 0x8000_0000, stored at physical 0) with
+//   `--bare`, or a map of one's own (`docs/object-format.md` § Linking). Its tests assemble their
+//   inputs with `asm` and run the images on `emu` in-process. Its command is `bin/k48ld.sysl`:
+//   `k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input…`.
+// - **`ar/`**, the library `ar` (module `sh.sysl.isa79.ar`): what the archiver decides — member
+//   names, what an archive may hold, what is listed and extracted; the archive itself is `obj`'s.
+//   Its command is `bin/k48ar.sysl`: `k48ar c|t|x lib.k48a [file…]`.
+// - **`objdump/`**, the library `objdump` (module `sh.sysl.isa79.objdump`): an object's sections,
+//   symbols and relocations as text, its `text` sections disassembled with `isa.format`; an
+//   archive's index and members; a linked image disassembled with its symbol file's labels. Its
+//   command is `bin/k48objdump.sysl`: `k48objdump file.k48o|lib.k48a…` or `k48objdump --image
+//   prog.bin --syms prog.sym [--base ADDR]`.
 
-workspace = ["isa", "obj", "asm", "emu"]
+workspace = ["isa", "obj", "asm", "emu", "ld", "ar", "objdump"]

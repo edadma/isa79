@@ -1,0 +1,397 @@
+module sh.sysl.isa79.ld
+@tests
+
+import isa.sh.sysl.isa79.isa.{Decoded, Inst, decode}
+
+// Links of assembled objects: one object, two with references of every relocation type each way,
+// the relocations' range edges, the linker's symbols, and the outputs; each run on the emulator
+// where running settles it.
+
+val HELLO = """
+        .text
+        .globl _start
+_start: LI   r1, 3          ; write
+        LI   r2, 1
+        LA   r3, msg
+        LI   r4, msg.end - msg
+        SYSCALL
+        LI   r1, 0          ; exit
+        LI   r2, 0
+        SYSCALL
+
+        .rodata
+msg:    .ascii "hello, world\\n"
+msg.end:
+"""
+
+@test
+hello_links_and_runs_hosted()
+    val l = linked([obj_input("hello.k48o", HELLO)])
+    val r = run(l, false)
+
+    assert_eq(l.base, 0x1000)
+    assert_eq(r.out, "hello, world\n")
+    assert_eq(r.status, 0)
+    assert_eq(r.err, "")
+
+@test
+hello_map_and_symbols()
+    val l = linked_by([obj_input("hello.k48o", HELLO)], hosted_map(HOSTED_BASE), LinkOptions(None, Some("_start")))
+
+    assert_eq(map_text(l),
+        "image 0x00001000 size 0x00000027\n" +
+        "entry 0x00001000 _start\n" +
+        "region ram 0x00001000 size 0x00FFF000 used 0x00000027\n" +
+        "section .text 0x00001000 size 0x0000001A in ram stored 0x00001000\n" +
+        "  0x00001000 size 0x0000001A hello.k48o(.text)\n" +
+        "section .rodata 0x0000101A size 0x0000000D in ram stored 0x0000101A\n" +
+        "  0x0000101A size 0x0000000D hello.k48o(.rodata)\n" +
+        "section .data 0x00001027 size 0x00000000 in ram\n" +
+        "section .bss 0x00001027 size 0x00000000 in ram\n")
+    // Sorted by address, then by name; no section symbols; the map's `__stack_top` last.
+    assert_eq(sym_text(l),
+        "00001000 __text_start\n00001000 _start\n" +
+        "0000101A __rodata_start\n0000101A __text_end\n0000101A msg\n" +
+        "00001027 __bss_end\n00001027 __bss_start\n00001027 __data_end\n00001027 __data_load\n" +
+        "00001027 __data_start\n00001027 __heap_start\n00001027 __rodata_end\n00001027 _end\n00001027 msg.end\n" +
+        "01000000 __stack_top\n")
+
+@test
+output_names_replace_bin()
+    assert_eq(output_names("out/prog.bin"), ("out/prog.map", "out/prog.sym"))
+    assert_eq(output_names("prog"), ("prog.map", "prog.sym"))
+
+// The main program of the two-object links: every relocation type against the other object, each
+// checked by the program itself, which exits with 42 when all agree and with 100 + the check's
+// number when one does not.
+val MAIN = """
+        .text
+        .globl _start
+_start: LA   r3, value          ; PCHI21 + PCLO11
+        LI   r4, value          ; HI21 + LO11
+        CMP  r3, r4
+        BNE  bad1
+        LW   r5, [value]        ; PCREL17
+        LW   r6, [r4]
+        CMP  r5, r6
+        BNE  bad2
+        LW   r7, [ptr]          ; ptr holds ABS32 value
+        CMP  r7, r4
+        BNE  bad3
+        LUI  r9, %hi(value)     ; HI21
+        LW   r8, [r9 + %lo(value)]  ; LO11 in a load
+        CMP  r8, r5
+        BNE  bad4
+        CALL add_one            ; B21: r2 = r5 + 1
+        LI   r10, 2
+        DBNZ r10, finish        ; B21, taken
+        LI   r2, 105
+        J    out
+bad1:   LI   r2, 101
+        J    out
+bad2:   LI   r2, 102
+        J    out
+bad3:   LI   r2, 103
+        J    out
+bad4:   LI   r2, 104
+out:    LI   r1, 0
+        SYSCALL
+
+        .data
+        .align 4
+ptr:    .word value
+"""
+
+// The other object: the data `value` and the code `add_one` and `finish`, which reaches back into
+// MAIN with a branch of its own.
+val OTHER = """
+        .globl value, add_one, finish
+        .data
+        .align 4
+        .space 8
+value:  .word 41
+
+        .text
+add_one: ADDI r2, r5, 1
+        RET
+finish: CMPI r2, 42
+        BEQ  _start.done       ; B21 back across objects (to a global of MAIN's)
+        LI   r2, 106
+        LI   r1, 0
+        SYSCALL
+"""
+
+val MAIN_DONE = """
+        .globl _start.done
+        .text
+_start.done:
+        LI   r1, 0
+        SYSCALL
+"""
+
+@test
+two_objects_reach_each_other_with_every_relocation_type()
+    val l = linked([obj_input("main.k48o", MAIN), obj_input("other.k48o", OTHER), obj_input("done.k48o", MAIN_DONE)])
+    val r = run(l, false)
+
+    assert_eq(r.err, "")
+    assert_eq(r.status, 42)
+
+// The address the 32-bit branch, DBNZ or JAL at `at` goes to.
+private target_of(l: Linked, at: u32) -> u32
+    val w = word_at(l, at)
+
+    decode(u16.wrap(w), u16.wrap(w >> 16)) match
+        Some(Decoded.Long(Inst.Bcc(_, off))) -> at +% u32.wrap(2 * int(off))
+        Some(Decoded.Long(Inst.Dbnz(_, off))) -> at +% u32.wrap(2 * int(off))
+        Some(Decoded.Long(Inst.Jal(_, off))) -> at +% u32.wrap(2 * int(off))
+        _ -> panic(f"no branch at 0x${at}%08X")
+
+@test
+b21_targets_land_on_their_symbols_both_ways()
+    val a = """
+        .globl _start
+        .text
+_start: BEQ  fwd
+        DBNZ r1, fwd + 4
+        JAL  r14, fwd - 2
+back:   NOP
+"""
+    val b = """
+        .globl fwd
+        .text
+        NOP
+fwd:    J    back.g
+        .globl back.g
+back.g: NOP
+"""
+    val c = """
+        .globl back.g2
+        .text
+back.g2: BNE _start
+"""
+    val l = linked([obj_input("a.k48o", a), obj_input("b.k48o", b), obj_input("c.k48o", c)])
+    val fwd = address_of(l, "fwd")
+
+    assert_eq(target_of(l, 0x1000), fwd)
+    assert_eq(target_of(l, 0x1004), fwd + 4)
+    assert_eq(target_of(l, 0x1008), fwd - 2)
+    // The backward branch, from c's section to a's.
+    assert_eq(target_of(l, address_of(l, "back.g2")), 0x1000)
+
+// A program loading `target`'s address two ways and its word, linked with `target` placed at `far`
+// and the code at `code`, both above a jump at 0x1000, where a hosted run starts; it exits 0 when
+// all three agree, 1 or 2 when one does not.
+private far_program(code: u32, far: u32) -> Run
+    val main = """
+        .section .boot, text
+        J    _start
+        .globl _start
+        .text
+_start: LA   r1, target
+        LI   r2, target
+        CMP  r1, r2
+        BNE  bad1
+        LW   r3, [r2]
+        LI   r4, 0x5A5A
+        CMP  r3, r4
+        BNE  bad2
+        LI   r1, 0
+        LI   r2, 0
+        SYSCALL
+bad1:   LI   r1, 0
+        LI   r2, 1
+        SYSCALL
+bad2:   LI   r1, 0
+        LI   r2, 2
+        SYSCALL
+"""
+    val data = """
+        .globl target
+        .section .far, data
+target: .word 0x5A5A
+"""
+    val m = map_of(f"place .boot at 0x1000\nplace .text at 0x${code}%X\nplace .far at 0x${far}%X\n")
+    val l = linked_by([obj_input("main.k48o", main), obj_input("far.k48o", data)], m, link_options())
+
+    run(l, false)
+
+@test
+la_and_li_reach_far_forward_and_backward()
+    // The low 11 bits of the distance near 2047, forward and backward, and an exact multiple of 2048.
+    for pair in [(0x2000u32, 0x407FCu32), (0x40000u32, 0x2004u32), (0x2000u32, 0x2800u32), (0x30000u32, 0x2FFFCu32)]
+        val r = far_program(pair.0, pair.1)
+
+        assert_eq(r.err, "")
+        assert_eq(r.status, 0)
+
+// The link of a load from `target` at `code` with `target` at `far`: its errors, or "" when it links.
+private pcrel_errors(code: u32, far: u32) -> string
+    val main = ".text\nLW r1, [target]\n"
+    val data = ".globl target\n.section .far, data\ntarget: .byte 0\n"
+    val m = map_of(f"place .text at 0x${code}%X\nplace .far at 0x${far}%X\n")
+
+    link(inputs([obj_input("main.k48o", main), obj_input("far.k48o", data)]), m, link_options()) match
+        Ok(_) -> ""
+        Err(errors) -> errors[0]
+
+@test
+pcrel17_reaches_exactly_its_range()
+    assert_eq(pcrel_errors(0x1000, 0x1000 + 65535), "")
+    assert_eq(pcrel_errors(0x1000, 0x1000 + 65536),
+        "main.k48o: .text+0x00000000: 'target': PCREL17: the target is 65536 bytes away, and a 17-bit offset reaches −65536…65535")
+    assert_eq(pcrel_errors(0x20000, 0x20000 - 65536), "")
+    assert_has(pcrel_errors(0x20000, 0x20000 - 65537), "PCREL17: the target is -65537 bytes away")
+
+// The link of a branch at `code` to `target` at `far` (odd when `odd`): its first error, or "".
+private b21_errors(code: u32, far: u32, odd: bool) -> string
+    val main = ".text\nBEQ target\n"
+    val data = if odd then ".globl target\n.section .far, data\n.byte 0\ntarget: .byte 0\n" else ".globl target\n.section .far, data\ntarget: .byte 0\n"
+    val m = map_of(f"place .text at 0x${code}%X\nplace .far at 0x${far}%X\n")
+
+    link(inputs([obj_input("main.k48o", main), obj_input("far.k48o", data)]), m, link_options()) match
+        Ok(_) -> ""
+        Err(errors) -> errors[0]
+
+@test
+b21_reaches_exactly_its_range_and_only_even_targets()
+    assert_eq(b21_errors(0x1000, 0x1000 + 0x1F_FFFE, false), "")
+    assert_eq(b21_errors(0x1000, 0x1000 + 0x20_0000, false),
+        "main.k48o: .text+0x00000000: 'target': B21: the target is 2097152 bytes away, and a 21-bit branch reaches −2097152…2097150")
+    assert_eq(b21_errors(0x30_0000, 0x30_0000 - 0x20_0000, false), "")
+    assert_has(b21_errors(0x30_0000, 0x30_0000 - 0x20_0002, false), "B21: the target is -2097154 bytes away")
+    assert_eq(b21_errors(0x1000, 0x2000, true),
+        "main.k48o: .text+0x00000000: 'target': B21: the target is 4097 bytes away, an odd distance a branch cannot encode")
+
+@test
+abs32_and_hi21_lo11_take_any_address()
+    val main = ".globl _start\n.text\n_start: LI r1, sym + 0x7FF\n.data\nw: .word sym - 1, sym + 1\n"
+    val sym = ".globl sym\nsym .equ 0xFFFFF800\n"
+    val l = linked([obj_input("main.k48o", main), obj_input("sym.k48o", sym)])
+    val d = address_of(l, "__data_start")
+
+    // An absolute symbol from another object: 0xFFFFF800 − 1 and + 1, wrapping at 32 bits for neither.
+    assert_eq(word_at(l, d), 0xFFFF_F7FF)
+    assert_eq(word_at(l, d + 4), 0xFFFF_F801)
+    // LUI 0xFFFFF800 >> 11, ORI 0x7FF.
+    assert_eq(word_at(l, 0x1000) >> 11, 0x1F_FFFF)
+    assert_eq(word_at(l, 0x1004) >> 15, 0x7FF)
+
+@test
+linker_symbols_bound_each_section()
+    val main = """
+        .globl _start
+        .text
+_start: LI   r1, 0
+        LI   r2, 0
+        SYSCALL
+        .data
+        .word 1, 2, 3
+        .bss
+        .align 16
+buf:    .space 100
+        .rodata
+ends:   .word _end, __bss_start, __bss_end, __stack_top, __data_load, __heap_start
+"""
+    val l = linked([obj_input("main.k48o", main)])
+    val ro = address_of(l, "__rodata_start")
+    val bss = address_of(l, "__bss_start")
+
+    assert_eq(address_of(l, "__text_start"), 0x1000)
+    assert_eq(address_of(l, "__text_end"), 0x1008)
+    assert_eq(ro, 0x1008)
+    assert_eq(address_of(l, "__rodata_end"), 0x1020)
+    assert_eq(address_of(l, "__data_start"), 0x1020)
+    assert_eq(address_of(l, "__data_end"), 0x102C)
+    // `.bss` takes its section's alignment: 16.
+    assert_eq(bss, 0x1030)
+    assert_eq(address_of(l, "__bss_end"), 0x1094)
+    assert_eq(address_of(l, "buf"), 0x1030)
+    assert_eq(word_at(l, ro), 0x1094)
+    assert_eq(word_at(l, ro + 4), 0x1030)
+    assert_eq(word_at(l, ro + 8), 0x1094)
+    assert_eq(word_at(l, ro + 12), 0x0100_0000)
+    assert_eq(word_at(l, ro + 16), 0x1020)
+    assert_eq(word_at(l, ro + 20), 0x1094)
+    // bss is not stored: the image ends with `.data`.
+    assert_eq(l.image.len(), 0x2C)
+    assert_has(map_text(l), "section .bss 0x00001030 size 0x00000064 in ram\n")
+
+@test
+a_section_goes_to_its_own_placement_or_its_kinds()
+    val main = """
+        .globl _start
+        .text
+_start: NOP
+        .section .text.boot, text
+boot:   NOP.W
+        .section .tables, rodata
+        .word 7
+"""
+    val m = map_of("region ram 0x2000 0x1000\nplace .text.boot ram\nplace .text ram\nplace .rodata ram\n")
+    val l = linked_by([obj_input("main.k48o", main)], m, link_options())
+
+    // `.text.boot` has a placement of its own and comes first; `.tables` goes with `.rodata`.
+    assert_eq(address_of(l, "boot"), 0x2000)
+    assert_eq(address_of(l, "_start"), 0x2004)
+    assert_eq(address_of(l, "__rodata_start"), 0x2006)
+    assert_eq(word_at(l, 0x2006), 7)
+    assert_eq(address_of(l, "__text.boot_start"), 0x2000)
+
+@test
+input_order_lays_sections_end_to_end_with_their_alignment()
+    val a = ".text\nNOP\n.data\n.byte 1\n"
+    val b = ".text\n.align 8\nNOP\n.data\n.align 4\n.byte 2\n"
+    val l = linked([obj_input("a.k48o", a), obj_input("b.k48o", b)])
+    val t = map_text(l)
+
+    assert_has(t, "section .text 0x00001000 size 0x0000000A in ram stored 0x00001000\n  0x00001000 size 0x00000002 a.k48o(.text)\n  0x00001008 size 0x00000002 b.k48o(.text)\n")
+    assert_has(t, "section .data 0x0000100C size 0x00000005 in ram stored 0x0000100C\n  0x0000100C size 0x00000001 a.k48o(.data)\n  0x00001010 size 0x00000001 b.k48o(.data)\n")
+
+@test
+the_entry_section_goes_first()
+    val lib = ".text\nNOP\nNOP\n"
+    val start = ".globl _start\n.text\n_start: LI r1, 0\nLI r2, 9\nSYSCALL\n"
+    val l = linked_by([obj_input("lib.k48o", lib), obj_input("start.k48o", start)], hosted_map(HOSTED_BASE), LinkOptions(None, Some("_start")))
+
+    assert_eq(address_of(l, "_start"), 0x1000)
+    assert_eq(run(l, false).status, 9)
+    assert_has(map_text(l), "entry 0x00001000 _start\n")
+
+@test
+an_entry_not_at_its_sections_start_or_not_defined_is_an_error()
+    val start = ".globl _start\n.text\nNOP\n_start: NOP\n"
+
+    assert_eq(link_errors_by([obj_input("start.k48o", start)], hosted_map(HOSTED_BASE), LinkOptions(None, Some("_start"))),
+        "entry symbol '_start' is stored at 0x00001002, but the program starts at the image's first byte, 0x00001000\n")
+    assert_eq(link_errors_by([obj_input("start.k48o", start)], hosted_map(HOSTED_BASE), LinkOptions(None, Some("main"))),
+        "entry symbol 'main' is not defined as global by any input\n")
+    assert_has(link_errors_by([obj_input("k.k48o", ".globl k\nk .equ 5\n")], hosted_map(HOSTED_BASE), LinkOptions(None, Some("k"))),
+        "entry symbol 'k' is a number in k.k48o, not a place")
+
+@test
+a_base_pads_the_image_or_is_refused_above_its_bytes()
+    val m = map_of("region ram 0x2000 0x1000\nplace .text ram\n")
+    val o = obj_input("a.k48o", ".text\nNOP\n")
+    val l = linked_by([o], m, LinkOptions(Some(0x1000), None))
+    val plain = linked_by([o], m, link_options())
+
+    assert_eq(plain.base, 0x2000)
+    assert_eq(plain.image.len(), 2)
+    assert_eq(l.base, 0x1000)
+    assert_eq(l.image.len(), 0x1002)
+
+    for i in 0..<0x1000 do assert_eq(l.image[i], 0)
+
+    assert_eq(l.image[0x1000], plain.image[0])
+    assert_eq(l.image[0x1001], plain.image[1])
+    assert_eq(link_errors_by([o], m, LinkOptions(Some(0x2002), None)),
+        "the image cannot begin at 0x00002002: bytes are stored from 0x00002000\n")
+
+@test
+a_hosted_map_follows_the_base()
+    val l = linked_by([obj_input("hello.k48o", HELLO)], hosted_map(0x20000), link_options())
+    val r = run(l, false)
+
+    assert_eq(l.base, 0x20000)
+    assert_eq(r.out, "hello, world\n")

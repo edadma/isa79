@@ -1,0 +1,29 @@
+// What `k48objdump` prints, as a library: an object's sections, symbols and relocations, its `text`
+// sections disassembled with `isa.format` (16-bit and 32-bit encodings told apart) with labels and
+// relocations marked, and its other sections as hex; an archive's index and each member; and a
+// linked image disassembled with the labels of its symbol file. Module `sh.sysl.isa79.objdump`; the
+// command is `bin/k48objdump.sysl`.
+
+package {
+  name    = "objdump"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+dependencies {
+  isa { workspace = true }
+  obj { workspace = true }
+}
+
+// The tests dump objects the assembler made, archives of them, and images the linker made.
+dev_dependencies {
+  asm { workspace = true }
+  ld { workspace = true }
+  parsing { git = "github.com/sysl-lang/parsing", version = "0.15.2" }
+}
+
+// **`os`** for the command to read its files; **`heap`** for the text.
+requires {
+  os   = true
+  heap = true
+}

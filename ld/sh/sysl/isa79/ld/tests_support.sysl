@@ -1,0 +1,103 @@
+module sh.sysl.isa79.ld
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.io.{bytes_reader, bytes_writer}
+import sysl.text.{from_utf8_lossy, str_builder}
+import obj.sh.sysl.isa79.obj.{Member, Object, archive_of, write}
+import asm.sh.sysl.isa79.asm.assemble
+import emu.sh.sysl.isa79.emu.{Options, run_image}
+import sh.sysl.parsing.source_of
+
+// What the linker tests share: inputs assembled from text by the assembler itself, links that must
+// succeed or fail, and running a linked image on the emulator in-process.
+
+// The object `text` assembles to, as file `name`; any assembler error fails the test.
+assembled(name: string, text: string) -> Object
+    val src = source_of(name, text)
+    val r = assemble(src)
+
+    if r.report.has_errors() then panic(s"${name} refused:\n${r.report.render(src)}")
+
+    r.object
+
+// `text` assembled, as the object input `name`.
+obj_input(name: string, text: string) -> Input = Input.ObjectInput(name, assembled(name, text))
+
+// An archive input `name` whose members are `texts` assembled, stored under `names`.
+lib_input(name: string, names: []const string, texts: []const string) -> Input
+    var members: Buf[Member] = buf()
+
+    for i in 0..<names.len do members.push(Member(names[i], write(assembled(names[i], texts[i]))))
+
+    Input.ArchiveInput(name, archive_of(members).unwrap())
+
+// The inputs `xs`, in order.
+inputs(xs: []const Input) -> Buf[Input]
+    var b: Buf[Input] = buf()
+
+    for i in 0..<xs.len do b.push(xs[i])
+
+    b
+
+// Every error, one per line.
+private joined(errors: Buf[string]) -> string
+    var t = str_builder()
+
+    for i in 0..<errors.len() do t.push(s"${errors[i]}\n")
+
+    t.finish()
+
+// The link of `xs` by `m` with `opts`, which must succeed.
+linked_by(xs: []const Input, m: MemoryMap, opts: LinkOptions) -> Linked = link(inputs(xs), m, opts) match
+    Ok(l) -> l
+    Err(errors) -> panic(s"the link failed:\n${joined(errors)}")
+
+// The link of `xs` by the hosted map, which must succeed.
+linked(xs: []const Input) -> Linked = linked_by(xs, hosted_map(HOSTED_BASE), link_options())
+
+// The errors the link of `xs` by `m` with `opts` fails with, one per line; it must fail.
+link_errors_by(xs: []const Input, m: MemoryMap, opts: LinkOptions) -> string = link(inputs(xs), m, opts) match
+    Ok(_) -> panic("the link succeeded")
+    Err(errors) -> joined(errors)
+
+// The errors of linking `xs` by the hosted map.
+link_errors(xs: []const Input) -> string = link_errors_by(xs, hosted_map(HOSTED_BASE), link_options())
+
+// That `text` (some errors) contains `want`.
+assert_has(text: string, want: string)
+    if !text.contains(want) then panic(s"'${want}' is not in:\n${text}")
+
+// The map `text` must parse to.
+map_of(text: string) -> MemoryMap = parse_map(text) match
+    Ok(m) -> m
+    Err(e) -> panic(s"map refused at line ${e.line}: ${e.message}")
+
+// What a run of an image printed and how it ended.
+struct Run
+    status: int
+    out: string
+    err: string
+
+// Runs `l`'s image on the emulator, hosted at its base or bare from reset.
+run(l: Linked, bare: bool) -> Run
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    val opts = Options("t.bin", Some(l.base), None, bare, false, false, true, 1_000_000, buf())
+    val status = run_image(l.image.view(), opts, &out, &err, &input)
+
+    Run(status, from_utf8_lossy(out.view()), from_utf8_lossy(err.view()))
+
+// The address the symbol file gives `name`.
+address_of(l: Linked, name: string) -> u32
+    for i in 0..<l.symbols.len()
+        if l.symbols[i].name == name then return l.symbols[i].address
+
+    panic(s"no symbol '${name}'")
+
+// The little-endian word of the image at run address `a`, for an image stored where it runs.
+word_at(l: Linked, a: u32) -> u32
+    val i = usize(a - l.base)
+
+    u32(l.image[i]) | u32(l.image[i + 1]) << 8 | u32(l.image[i + 2]) << 16 | u32(l.image[i + 3]) << 24

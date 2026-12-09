@@ -1,0 +1,13 @@
+// k48ld: the 48K linker. Links objects and archive members to a flat memory image, placed by a
+// memory map — the hosted map at `k48emu`'s base by default, the bare map with `--bare`, or the
+// `-T` file — and writes the map and symbol files beside it (`docs/object-format.md` § Linking).
+//
+//     k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input.k48o|lib.k48a…
+
+import sh.sysl.isa79.ld.run_ld
+
+main(args: []string)
+    val code = run_ld(args, stderr())
+
+    flush()
+    exit(code)

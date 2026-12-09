@@ -1,0 +1,86 @@
+module sh.sysl.isa79.ld
+@tests
+
+// `k48ld`'s command line: the files it reads and writes, the maps it picks, and its complaints.
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{exists, read_bytes, read_text, remove_dir_all, temp_dir, write_bytes, write_text}
+import sysl.io.bytes_writer
+import sysl.text.from_utf8_lossy
+import obj.sh.sysl.isa79.obj.{Member, archive_of, write, write_archive}
+
+// Runs `k48ld` on `args` (the program name added); answers its status and what it wrote on stderr.
+private ld(args: []const string) -> (int, string)
+    var all: Buf[string] = buf()
+    var err = bytes_writer()
+
+    all.push("k48ld")
+
+    for i in 0..<args.len do all.push(args[i])
+
+    val status = run_ld(all.view(), &err)
+
+    (status, from_utf8_lossy(err.view()))
+
+@test
+k48ld_writes_the_image_map_and_symbols_beside_each_other()
+    val dir = temp_dir("k48ld").unwrap()
+    val hello = s"${dir}/hello.k48o"
+
+    write_bytes(hello, write(assembled("hello.k48o", HELLO)).view()).unwrap()
+
+    val (status, err) = ld([s"-o", s"${dir}/hello.bin", "--entry", "_start", hello])
+
+    assert_eq(err, "")
+    assert_eq(status, 0)
+    assert_eq(read_bytes(s"${dir}/hello.bin").unwrap().len, 0x27)
+    assert(read_text(s"${dir}/hello.map").unwrap().starts_with("image 0x00001000 size 0x00000027\nentry 0x00001000 _start\n"))
+    assert(read_text(s"${dir}/hello.sym").unwrap().contains("00001000 _start\n"))
+    remove_dir_all(dir).unwrap()
+
+@test
+k48ld_reads_archives_and_maps_and_bare()
+    val dir = temp_dir("k48ld").unwrap()
+    var members: Buf[Member] = buf()
+
+    members.push(Member("put7.k48o", write(assembled("put7.k48o", PUT7))))
+    members.push(Member("seven.k48o", write(assembled("seven.k48o", SEVEN))))
+    write_bytes(s"${dir}/lib.k48a", write_archive(archive_of(members).unwrap()).view()).unwrap()
+    write_bytes(s"${dir}/caller.k48o", write(assembled("caller.k48o", CALLER)).view()).unwrap()
+    write_text(s"${dir}/low.ld", "region ram 0x4000 0x1000\nplace .text ram\nplace .rodata ram\n").unwrap()
+
+    assert_eq(ld(["-o", s"${dir}/a.bin", s"${dir}/lib.k48a", s"${dir}/caller.k48o"]), (0, ""))
+    assert(read_text(s"${dir}/a.map").unwrap().contains(s"pulled ${dir}/lib.k48a(put7.k48o) for put7, used by ${dir}/caller.k48o\n"))
+    assert_eq(ld(["-T", s"${dir}/low.ld", "-o", s"${dir}/b.bin", s"${dir}/caller.k48o", s"${dir}/lib.k48a"]), (0, ""))
+    assert(read_text(s"${dir}/b.map").unwrap().starts_with("image 0x00004000 "))
+    assert_eq(ld(["--bare", "-o", s"${dir}/c", s"${dir}/caller.k48o", s"${dir}/lib.k48a"]), (0, ""))
+    assert(read_text(s"${dir}/c.map").unwrap().starts_with("image 0x00000000 "))
+    assert(exists(s"${dir}/c"))
+    // `--base` moves the hosted map.
+    assert_eq(ld(["--base", "0x10000", "-o", s"${dir}/d.bin", s"${dir}/caller.k48o", s"${dir}/lib.k48a"]), (0, ""))
+    assert(read_text(s"${dir}/d.map").unwrap().starts_with("image 0x00010000 "))
+    remove_dir_all(dir).unwrap()
+
+@test
+k48ld_complains_and_writes_nothing()
+    val dir = temp_dir("k48ld").unwrap()
+    val caller = s"${dir}/caller.k48o"
+
+    write_bytes(caller, write(assembled("caller.k48o", CALLER)).view()).unwrap()
+    write_text(s"${dir}/bad.ld", "region ram 0x4000\n").unwrap()
+    write_text(s"${dir}/junk.k48o", "junk").unwrap()
+
+    assert_eq(ld([]), (1, s"k48ld: no input files\n${LD_USAGE}\n"))
+    assert_eq(ld(["-o"]), (1, s"k48ld: '-o' needs a value\n${LD_USAGE}\n"))
+    assert_eq(ld(["-x", caller]), (1, s"k48ld: unknown option '-x'\n${LD_USAGE}\n"))
+    assert_eq(ld(["--base", "0x1001", caller]), (1, s"k48ld: --base: '0x1001' is not an even address below 0x01000000\n${LD_USAGE}\n"))
+    assert_eq(ld(["--base", "0x800", caller]), (1, "k48ld: --base: 0x800 is below 0x1000, which a hosted program cannot reach\n"))
+    assert_eq(ld(["--bare", "-T", "x.ld", caller]), (1, s"k48ld: --bare and -T both name a map\n${LD_USAGE}\n"))
+    assert_eq(ld(["-T", s"${dir}/bad.ld", caller]), (1, s"k48ld: ${dir}/bad.ld:1: a region is 'region NAME START SIZE [phys PADDR]'\n"))
+    assert_eq(ld([s"${dir}/junk.k48o"]).0, 1)
+    assert(ld([s"${dir}/junk.k48o"]).1.starts_with(s"k48ld: ${dir}/junk.k48o: "))
+    assert(ld([s"${dir}/none.k48o"]).1.starts_with(s"k48ld: cannot read '${dir}/none.k48o': "))
+    assert_eq(ld(["-o", s"${dir}/x.bin", caller]), (1, s"k48ld: ${caller}: .text+0x00000000: undefined symbol 'put7' (B21)\n"))
+    assert(!exists(s"${dir}/x.bin"))
+    assert(!exists(s"${dir}/x.map"))
+    remove_dir_all(dir).unwrap()

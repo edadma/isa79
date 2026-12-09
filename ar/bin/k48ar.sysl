@@ -1,0 +1,13 @@
+// k48ar: the 48K archiver. `c` creates an archive of objects (replacing any file of that name), `t`
+// lists its members with their sizes, `x` extracts them — all, or the ones named — into the current
+// directory (`docs/object-format.md` § Tools).
+//
+//     k48ar c|t|x lib.k48a [file…]
+
+import sh.sysl.isa79.ar.run_ar
+
+main(args: []string)
+    val code = run_ar(args, stdout(), stderr())
+
+    flush()
+    exit(code)

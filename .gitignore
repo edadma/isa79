@@ -6,3 +6,9 @@ asm/asm
 asm/k48as
 emu/emu
 emu/k48emu
+ld/ld
+ld/k48ld
+ar/ar
+ar/k48ar
+objdump/objdump
+objdump/k48objdump

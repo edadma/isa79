@@ -1,0 +1,133 @@
+module sh.sysl.isa79.ar
+@tests
+
+// The archiver: names, what an archive may hold, and `c`, `t` and `x` through the command line
+// and back.
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{current_dir, exists, read_bytes, remove_dir_all, remove_file, set_current_dir, temp_dir, write_bytes, write_text}
+import sysl.io.bytes_writer
+import sysl.text.from_utf8_lossy
+import obj.sh.sysl.isa79.obj.{read_archive, write}
+import asm.sh.sysl.isa79.asm.assemble
+import sh.sysl.parsing.source_of
+
+private object_bytes(text: string) -> Buf[u8] = write(assemble(source_of("t.s", text)).object)
+
+private files(paths: []const string, texts: []const string) -> Buf[(string, Buf[u8])]
+    var out: Buf[(string, Buf[u8])] = buf()
+
+    for i in 0..<paths.len do out.push((paths[i], object_bytes(texts[i])))
+
+    out
+
+@test
+members_are_stored_under_their_file_names()
+    assert_eq(member_name("lib/sub/put.k48o"), "put.k48o")
+    assert_eq(member_name("put.k48o"), "put.k48o")
+    assert_eq(member_name("/put.k48o"), "put.k48o")
+    assert_eq(member_name("dir/"), "")
+
+@test
+create_indexes_every_global_and_lists_in_order()
+    val a = create(files(["x/a.k48o", "b.k48o"], [".globl f, g\n.text\nf: NOP\ng: NOP\nh: NOP\n", ".globl k, ext\nk .equ 3\n.text\nCALL ext\n"])).unwrap()
+
+    assert_eq(a.members.len(), 2)
+    assert_eq(a.members[0].name, "a.k48o")
+    assert_eq(a.index.len(), 3)
+    assert_eq(a.index[0].name, "f")
+    assert_eq(a.index[1].name, "g")
+    assert_eq(a.index[2].name, "k")
+    assert_eq(a.index[2].member, 1)
+    assert_eq(list(a), s"a.k48o ${a.members[0].bytes.len()}\nb.k48o ${a.members[1].bytes.len()}\n")
+
+@test
+create_refuses_a_name_twice_and_a_file_that_is_not_an_object()
+    assert_eq(create(files(["x/a.k48o", "y/a.k48o"], ["NOP\n", "NOP\n"])).unwrap_err(),
+        "two members would be named 'a.k48o': 'x/a.k48o' and 'y/a.k48o'")
+
+    var junk: Buf[(string, Buf[u8])] = buf()
+    var bytes: Buf[u8] = buf()
+
+    bytes.extend("junk".bytes)
+    junk.push(("junk.k48o", bytes))
+    assert(create(junk).unwrap_err().starts_with("member 'junk.k48o': "))
+    assert_eq(create(files(["dir/"], ["NOP\n"])).unwrap_err(), "'dir/' names no file")
+
+@test
+select_takes_all_or_the_ones_named()
+    val a = create(files(["a.k48o", "b.k48o", "c.k48o"], ["NOP\n", "NOP\nNOP\n", "BREAK\n"])).unwrap()
+
+    assert_eq(select(a, []).unwrap().len(), 3)
+
+    val two = select(a, ["c.k48o", "a.k48o"]).unwrap()
+
+    assert_eq(two.len(), 2)
+    assert_eq(two[0].name, "c.k48o")
+    assert_eq(two[1].name, "a.k48o")
+    assert_eq(select(a, ["d.k48o"]).unwrap_err(), "no member 'd.k48o'")
+
+// Runs `k48ar` on `args`; answers its status, stdout and stderr.
+private ar(args: []const string) -> (int, string, string)
+    var all: Buf[string] = buf()
+    var out = bytes_writer()
+    var err = bytes_writer()
+
+    all.push("k48ar")
+
+    for i in 0..<args.len do all.push(args[i])
+
+    val status = run_ar(all.view(), &out, &err)
+
+    (status, from_utf8_lossy(out.view()), from_utf8_lossy(err.view()))
+
+@test
+k48ar_creates_lists_and_extracts_the_same_bytes()
+    val dir = temp_dir("k48ar").unwrap()
+    val back = current_dir().unwrap()
+    val one = object_bytes(".globl one\n.text\none: NOP\n")
+    val two = object_bytes(".globl two\n.data\ntwo: .word 2\n")
+
+    write_bytes(s"${dir}/one.k48o", one.view()).unwrap()
+    write_bytes(s"${dir}/two.k48o", two.view()).unwrap()
+
+    assert_eq(ar(["c", s"${dir}/lib.k48a", s"${dir}/one.k48o", s"${dir}/two.k48o"]), (0, "", ""))
+    assert_eq(ar(["t", s"${dir}/lib.k48a"]), (0, s"one.k48o ${one.len()}\ntwo.k48o ${two.len()}\n", ""))
+
+    val a = read_archive(read_bytes(s"${dir}/lib.k48a").unwrap()).unwrap()
+
+    assert_eq(a.index.len(), 2)
+
+    // `x` writes into the current directory: the named member alone, then every one.
+    remove_file(s"${dir}/one.k48o").unwrap()
+    remove_file(s"${dir}/two.k48o").unwrap()
+    set_current_dir(dir).unwrap()
+
+    val named = ar(["x", "lib.k48a", "two.k48o"])
+    val two_only = !exists("one.k48o") && exists("two.k48o")
+    val every = ar(["x", "lib.k48a"])
+
+    set_current_dir(back).unwrap()
+    assert_eq(named, (0, "", ""))
+    assert(two_only)
+    assert_eq(every, (0, "", ""))
+    assert_eq(read_bytes(s"${dir}/one.k48o").unwrap(), one.view())
+    assert_eq(read_bytes(s"${dir}/two.k48o").unwrap(), two.view())
+    remove_dir_all(dir).unwrap()
+
+@test
+k48ar_complains()
+    val dir = temp_dir("k48ar").unwrap()
+
+    write_text(s"${dir}/junk.k48o", "this is not an object or an archive").unwrap()
+
+    assert_eq(ar(["c"]), (1, "", s"k48ar: ${AR_USAGE}\n"))
+    assert_eq(ar(["q", s"${dir}/lib.k48a"]), (1, "", s"k48ar: 'q' is not an operation; they are c, t and x\n${AR_USAGE}\n"))
+    assert(ar(["c", s"${dir}/lib.k48a", s"${dir}/none.k48o"]).2.starts_with(s"k48ar: cannot read '${dir}/none.k48o': "))
+    assert(ar(["c", s"${dir}/lib.k48a", s"${dir}/junk.k48o"]).2.starts_with("k48ar: member 'junk.k48o': "))
+    assert(ar(["t", s"${dir}/junk.k48o"]).2.starts_with(s"k48ar: ${dir}/junk.k48o: not a 48K archive"))
+    assert_eq(ar(["c", s"${dir}/empty.k48a"]), (0, "", ""))
+    assert_eq(ar(["t", s"${dir}/empty.k48a"]), (0, "", ""))
+    assert_eq(ar(["t", s"${dir}/empty.k48a", "a.k48o"]), (1, "", s"k48ar: t takes no member names\n${AR_USAGE}\n"))
+    assert_eq(ar(["x", s"${dir}/empty.k48a", "a.k48o"]), (1, "", s"k48ar: ${dir}/empty.k48a: no member 'a.k48o'\n"))
+    remove_dir_all(dir).unwrap()

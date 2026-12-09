@@ -1,0 +1,109 @@
+module sh.sysl.isa79.ld
+@tests
+
+// Every link error, each naming what the object format promises it names, and every error a link
+// finds reported together.
+
+import sysl.buf.{Buf, buf}
+
+@test
+an_undefined_symbol_is_named_at_every_use()
+    val main = ".text\nNOP\nCALL nowhere\n.data\n.word 0, nowhere + 4\n"
+
+    assert_eq(link_errors([obj_input("main.k48o", main)]),
+        "main.k48o: .text+0x00000002: undefined symbol 'nowhere' (B21)\n" +
+        "main.k48o: .data+0x00000004: undefined symbol 'nowhere' (ABS32)\n")
+
+@test
+an_import_no_relocation_uses_is_still_undefined()
+    assert_eq(link_errors([obj_input("main.k48o", ".globl ghost\n.text\nNOP\n")]), "main.k48o: undefined symbol 'ghost'\n")
+
+@test
+a_global_defined_twice_names_both_objects()
+    val a = ".globl twice\n.text\ntwice: NOP\n"
+    val b = ".globl twice\n.data\ntwice: .word 1\n"
+    val c = ".globl twice\ntwice .equ 3\n"
+
+    assert_eq(link_errors([obj_input("a.k48o", a), obj_input("b.k48o", b), obj_input("c.k48o", c)]),
+        "'twice' is defined as global twice: in a.k48o and in b.k48o\n" +
+        "'twice' is defined as global twice: in a.k48o and in c.k48o\n")
+
+@test
+locals_of_one_name_in_two_objects_are_no_clash()
+    val a = ".globl _start\n.text\n_start: J loop\nloop: CALL other\nLI r1, 0\nSYSCALL\n"
+    val b = ".globl other\n.text\nother: J loop\nloop: LI r2, 3\nRET\n"
+    val l = linked([obj_input("a.k48o", a), obj_input("b.k48o", b)])
+
+    var at: Buf[u32] = buf()
+
+    for i in 0..<l.symbols.len() do if l.symbols[i].name == "loop" then at.push(l.symbols[i].address)
+
+    assert_eq(at.len(), 2)
+    assert(at[0] != at[1])
+    assert_eq(run(l, false).status, 3)
+
+@test
+an_object_may_not_define_a_linker_or_map_symbol()
+    assert_eq(link_errors([obj_input("a.k48o", ".globl _end\n.data\n_end: .word 0\n")]),
+        "a.k48o: '_end' is defined here and by the linker or the map\n")
+    assert_eq(link_errors([obj_input("a.k48o", ".globl __stack_top\n__stack_top .equ 4\n")]),
+        "a.k48o: '__stack_top' is defined here and by the linker or the map\n")
+    assert_eq(link_errors([obj_input("a.k48o", ".globl __bss_start\n.text\n__bss_start: NOP\n")]),
+        "a.k48o: '__bss_start' is defined here and by the linker or the map\n")
+    // A local of such a name is the object's own business.
+    assert_eq(linked([obj_input("a.k48o", ".text\n_end: NOP\n")]).image.len(), 2)
+
+@test
+a_section_with_no_placement_is_an_error()
+    val m = map_of("region ram 0x1000 0x1000\nplace .text ram\n")
+
+    assert_eq(link_errors_by([obj_input("a.k48o", ".text\nNOP\n.data\n.word 1\n.bss\n.space 4\n")], m, link_options()),
+        "a.k48o: section '.data' (data) has no placement in the map\n" +
+        "a.k48o: section '.bss' (bss) has no placement in the map\n")
+
+@test
+a_region_that_overflows_says_by_how_much()
+    val m = map_of("region ram 0x1000 4\nplace .text ram\nplace .bss ram\n")
+    val o = obj_input("a.k48o", ".text\nNOP.W\nNOP.W\n.bss\n.space 3\n")
+
+    assert_eq(link_errors_by([o], m, link_options()),
+        "region 'ram' overflows by 4 bytes placing '.text'\nregion 'ram' overflows by 7 bytes placing '.bss'\n")
+
+@test
+placements_may_not_overlap_where_they_run_or_where_they_are_stored()
+    val o = obj_input("a.k48o", ".text\nNOP.W\n.data\n.word 1\n")
+
+    assert_eq(link_errors_by([o], map_of("place .text at 0x2000\nplace .data at 0x2002\n"), link_options()),
+        "sections '.text' and '.data' overlap: 0x00002000+0x00000004 and 0x00002002+0x00000004\n")
+    // Different run addresses, one stored copy over the other.
+    val m = map_of("region a 0x10000 0x100 phys 0x3000\nregion b 0x20000 0x100 phys 0x3002\nplace .text a\nplace .data b\n")
+
+    assert_eq(link_errors_by([o], m, link_options()),
+        "sections '.text' and '.data' are stored over each other at physical 0x00003000 and 0x00003002\n")
+
+@test
+stored_bytes_must_lie_in_physical_memory()
+    val o = obj_input("a.k48o", ".text\nNOP\n")
+
+    assert_eq(link_errors_by([o], map_of("place .text at 0x01000000\n"), link_options()),
+        "section '.text' is stored up to 0x01000002, past the 16 MB of physical memory\n")
+    // Running there is fine when the bytes are stored low.
+    assert_eq(linked_by([o], map_of("region hi 0x40000000 0x1000 phys 0x2000\nplace .text hi\n"), link_options()).base, 0x2000)
+
+@test
+every_relocation_error_is_reported_together()
+    val main = ".text\nLW r1, [target]\nBEQ target\nSW r1, [target]\n"
+    val data = ".globl target\n.section .far, data\ntarget: .word 0\n"
+    val errors = link_errors_by([obj_input("main.k48o", main), obj_input("far.k48o", data)],
+        map_of("place .text at 0x1000\nplace .far at 0x400000\n"), link_options())
+
+    assert_has(errors, "main.k48o: .text+0x00000000: 'target': PCREL17")
+    assert_has(errors, "main.k48o: .text+0x00000004: 'target': B21")
+    assert_has(errors, "main.k48o: .text+0x00000008: 'target': PCREL17")
+
+@test
+a_relocation_against_a_local_names_its_section()
+    val main = ".text\nLW r1, [d]\n.data\n.space 4\nd: .word 0\n"
+    val errors = link_errors_by([obj_input("main.k48o", main)], map_of("place .text at 0x1000\nplace .data at 0x200000\n"), link_options())
+
+    assert_has(errors, "main.k48o: .text+0x00000000: '.data': PCREL17: the target is 2093060 bytes away")

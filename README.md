@@ -27,11 +27,20 @@ counters.
 - `obj/` — the `.k48o` object and `.k48a` archive, read and written, and the relocation arithmetic
   ([docs/object-format.md](docs/object-format.md)).
 - `asm/` — the assembler, `k48as in.s [-o out.k48o]`: picks 16-bit forms itself and relaxes branches.
+- `ld/` — the linker, `k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input…`:
+  objects and archive members to a flat image placed by a memory map (hosted at `k48emu`'s base by
+  default, the kernel layout with `--bare`), with `prog.map` and `prog.sym` beside it.
+- `ar/` — the archiver, `k48ar c|t|x lib.k48a [file…]`.
+- `objdump/` — `k48objdump file.k48o|lib.k48a…`, and `k48objdump --image prog.bin --syms prog.sym`
+  for a linked image.
 
 ```
 sysl test .
 sysl build .
-emu/k48emu prog.bin --stats
+asm/k48as hello.s
+ld/k48ld -o hello.bin --entry _start hello.k48o
+emu/k48emu hello.bin --stats
 ```
 
-`sysl build .` writes `asm/k48as` and `emu/k48emu`.
+`sysl build .` writes `asm/k48as`, `emu/k48emu`, `ld/k48ld`, `ar/k48ar` and
+`objdump/k48objdump`.
