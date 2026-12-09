@@ -1,0 +1,133 @@
+module sh.sysl.isa79.mangen
+@tests
+
+// The format diagrams against `isa.encode`: a word put together from the cells — the fixed bits as
+// drawn, each field holding its operand's number — is the word the encoder gives, for every register
+// in every field; and the fragment's text says what the manual draws.
+
+import sysl.buf.Buf
+import isa.sh.sysl.isa79.isa.{AluOp, Form, Inst, PairOp, Reg, encode, reg}
+
+// The word the diagram `cells` describes with field `names[k]` holding `values[k]`.
+private assemble(cells: Buf[Cell], names: []const string, values: []const u32) -> u32
+    var w: u32 = 0
+
+    for c in cells
+        if c.fixed
+            if c.label == "1" then w = w | 1 << c.hi
+        else
+            for k in 0..<names.len
+                if names[k] == c.label then w = w | values[k] << c.lo
+
+    w
+
+// The cells cover the word from its top bit to bit 0, each exactly once, in order.
+private assert_covers(cells: Buf[Cell], width: u32)
+    var next = width
+
+    for c in cells
+        assert_eq(c.hi, next - 1)
+        assert_eq(c.hi >= c.lo, true)
+        if c.fixed then assert_eq(c.hi, c.lo)
+        next = c.lo
+
+    assert_eq(next, 0)
+
+@test
+add_long_is_the_r_format()
+    val cells = add_long()
+
+    assert_covers(cells, 32)
+    // func (13 bits of 0), rt, rs, rd, major 0 (five 0s), then 11.
+    assert_eq(cells.len(), 13 + 3 + 5 + 2)
+    assert_eq(cells[13], Cell(18, 15, "rt", false))
+    assert_eq(cells[14], Cell(14, 11, "rs", false))
+    assert_eq(cells[15], Cell(10, 7, "rd", false))
+    assert_eq(cells[21], Cell(1, 1, "1", true))
+    assert_eq(cells[22], Cell(0, 0, "1", true))
+
+@test
+add_long_cells_rebuild_every_encoding()
+    val cells = add_long()
+
+    for d in 0..<16
+        for s in 0..<16
+            for t in 0..<16
+                val want = encode(Inst.Op(AluOp.Add, reg(d), reg(s), reg(t)))
+
+                assert_eq(assemble(cells, ["rd", "rs", "rt"], [d, s, t]), want)
+
+@test
+pair_short_cells_rebuild_every_encoding()
+    for op in [PairOp.Add, PairOp.Mv, PairOp.Sub, PairOp.Cmp, PairOp.Sra]
+        val cells = pair_short(op)
+
+        assert_covers(cells, 16)
+        for d in 0..<16
+            for s in 0..<16
+                val want = u32(encode(Form.RegReg(op, reg(d), reg(s))))
+
+                assert_eq(assemble(cells, ["rd", "rs"], [d, s]), want)
+
+@test
+add_and_mv_differ_only_in_bit_15()
+    val add = pair_short(PairOp.Add)
+    val mv = pair_short(PairOp.Mv)
+
+    assert_eq(add[0], Cell(15, 15, "1", true))
+    assert_eq(mv[0], Cell(15, 15, "0", true))
+    for k in 1..<add.len() do assert_eq(add[k], mv[k])
+    // Quadrant 1: bits 1:0 are 01.
+    assert_eq(add[add.len() - 2], Cell(1, 1, "0", true))
+    assert_eq(add[add.len() - 1], Cell(0, 0, "1", true))
+
+// Adjacent bits of different operands are separate cells, and a format with no operands is all fixed.
+@test
+layout_edges()
+    val split = layout(8, 0b1000_0001, ["a", "b"], [0b0110_0000, 0b0001_1000])
+
+    assert_eq(split.len(), 6)
+    assert_eq(split[0], Cell(7, 7, "1", true))
+    assert_eq(split[1], Cell(6, 5, "a", false))
+    assert_eq(split[2], Cell(4, 3, "b", false))
+    assert_eq(split[5], Cell(0, 0, "1", true))
+
+    val none = layout(4, 0b0101, [], [])
+
+    assert_eq(none.len(), 4)
+    assert_eq(none[0], Cell(3, 3, "0", true))
+    assert_eq(none[1], Cell(2, 2, "1", true))
+
+    // A field at bit 0 and one at the top bit.
+    val ends = layout(4, 0, ["hi", "lo"], [0b1000, 0b0011])
+
+    assert_eq(ends.len(), 3)
+    assert_eq(ends[0], Cell(3, 3, "hi", false))
+    assert_eq(ends[1], Cell(2, 2, "0", true))
+    assert_eq(ends[2], Cell(1, 0, "lo", false))
+
+@test
+the_fragment_draws_the_mv_form()
+    assert_eq(format_macro("m", 16, pair_short(PairOp.Mv)),
+        "\\def m {\\bitformat{16}{\\bitfixed{15}{0}\\bitfield{14}{11}{rs}\\bitfield{10}{7}{rd}\\bitfixed{6}{0}\\bitfixed{5}{0}\\bitfixed{4}{0}\\bitfixed{3}{0}\\bitfixed{2}{0}\\bitfixed{1}{0}\\bitfixed{0}{1}}}\n")
+
+@test
+the_fragment_names_every_macro_the_manual_uses()
+    val t = fragment()
+
+    for name in ["\\def fmtaddlong ", "\\def fmtaddshort ", "\\def fmtmvshort ", "\\def exaddlong ", "\\def exaddshort ", "\\def exmvshort "]
+        assert_eq(t.contains(name), true)
+
+@test
+examples_are_the_encoder_s()
+    assert_eq(long_example("e", Inst.Op(AluOp.Add, Reg.R3, Reg.R1, Reg.R2)),
+        s"\\def e {\\example{ADD r3, r1, r2}{${hex(encode(Inst.Op(AluOp.Add, Reg.R3, Reg.R1, Reg.R2)), 8)}}{}}\n")
+    assert_eq(hex(0x0001_0983, 8), "00010983")
+    assert_eq(hex(0x8185, 4), "8185")
+    assert_eq(hex(0xABCD, 4), "ABCD")
+
+@test
+escape_covers_texish_specials()
+    assert_eq(escape("ADD r1, r2"), "ADD r1, r2")
+    assert_eq(escape("SYSCALL #3"), "SYSCALL \\#3")
+    assert_eq(escape("{a}$&%~\\"), "\\{a\\}\\$\\&\\%\\~\\\\")

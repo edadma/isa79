@@ -65,5 +65,22 @@ emu/k48emu bars.bin --bare --snapshot-at 10:bars.png --snapshot-at 40:checks.png
 display/k48display bars.bin
 ```
 
-`sysl build .` writes `asm/k48as`, `emu/k48emu`, `ld/k48ld`, `ar/k48ar`, `objdump/k48objdump`
-and `display/k48display` (which needs SDL3: `brew install sdl3`).
+`sysl build .` writes `asm/k48as`, `emu/k48emu`, `ld/k48ld`, `ar/k48ar`, `objdump/k48objdump`,
+`mangen/k48mangen` and `display/k48display` (which needs SDL3: `brew install sdl3`).
+
+### The programmer's manual (sample)
+
+`manual/manual.texish` is a sample of *The 48K 32-Bit Microprocessor Programmer's Reference
+Manual*, set as a 1979 manual would have been: cover, title and notice pages, preface, contents,
+the opening of Section 2, the ADD page, and a colophon. Its instruction formats and examples are
+not typed in: `mangen/` (`k48mangen out.texish`) reads them off the `isa` library's encoder into
+`manual/formats.texish`, which the manual includes. It is typeset with
+[texish](https://github.com/edadma/texish) 0.32.2 or later:
+
+```
+sysl run -p mangen --bin k48mangen . -- manual/formats.texish
+cd manual
+texish manual.texish
+```
+
+`manual.pdf` is written beside it; `texish manual.texish -t png -r hd` writes one PNG per page.

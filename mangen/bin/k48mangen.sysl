@@ -1,0 +1,21 @@
+// k48mangen: the programmer's manual's generated texish fragment — its instruction-format diagrams
+// and worked examples, read off the isa library's encoder.
+//
+//     k48mangen out.texish
+
+import sysl.fs.write_text
+import sh.sysl.isa79.mangen.fragment
+
+main(args: []string)
+    val code = if args.len != 2
+        stderr().write("usage: k48mangen out.texish\n".bytes)
+        1
+    else
+        write_text(args[1], fragment()) match
+            Ok(_) -> 0
+            Err(e) ->
+                stderr().write(s"k48mangen: cannot write '${args[1]}': ${e}\n".bytes)
+                1
+
+    flush()
+    exit(code)

@@ -1,0 +1,64 @@
+module sh.sysl.isa79.mangen
+
+import sysl.buf.{Buf, buf}
+import isa.sh.sysl.isa79.isa.{AluOp, Form, Inst, PairOp, Reg, encode}
+
+// An instruction format as the manual draws it, read off `isa.encode` rather than written down.
+//
+// **A format is found by probing the encoder**: the instruction is encoded once with every operand
+// zero, and once more per operand with that operand at all ones. The bits an operand's probe flips
+// are its field; every other bit is fixed, and holds what it holds in the all-zero encoding. So the
+// diagram's field boundaries and its 0s and 1s are whatever `encode` does, and cannot drift from it.
+
+// One cell of a format diagram: bits `hi` down to `lo`. A field cell carries the operand's name; a
+// fixed cell is one bit wide and carries its value, "0" or "1".
+struct Cell derives Eq, Display
+    hi: u32
+    lo: u32
+    label: string
+    fixed: bool
+
+// The operand whose probe flipped `bit`, if any.
+private owner(bit: u32, names: []const string, masks: []const u32) -> Option[string]
+    for k in 0..<masks.len
+        if masks[k] >> bit & 1 == 1 then return Some(names[k])
+    None
+
+// The cells of a `width`-bit format, high bit first. `base` is the encoding with every operand zero;
+// operand `names[k]` owns the bits set in `masks[k]`. A run of one operand's bits is one cell; every
+// bit no operand owns is a fixed cell of its own.
+layout(width: u32, base: u32, names: []const string, masks: []const u32) -> Buf[Cell]
+    var cells: Buf[Cell] = buf()
+    var bit = width
+
+    while bit > 0
+        bit -= 1
+
+        owner(bit, names, masks) match
+            Some(name) ->
+                var lo = bit
+
+                while lo > 0 && owner(lo - 1, names, masks) == Some(name) do lo -= 1
+                cells.push(Cell(bit, lo, name, false))
+                bit = lo
+            None -> cells.push(Cell(bit, bit, if base >> bit & 1 == 1 then "1" else "0", true))
+
+    cells
+end layout
+
+// `ADD rd, rs, rt`: the 32-bit R format with ADD's function and major.
+add_long() -> Buf[Cell]
+    val zero = encode(Inst.Op(AluOp.Add, Reg.R0, Reg.R0, Reg.R0))
+    val rt = encode(Inst.Op(AluOp.Add, Reg.R0, Reg.R0, Reg.R15)) ^ zero
+    val rs = encode(Inst.Op(AluOp.Add, Reg.R0, Reg.R15, Reg.R0)) ^ zero
+    val rd = encode(Inst.Op(AluOp.Add, Reg.R15, Reg.R0, Reg.R0)) ^ zero
+
+    layout(32, zero, ["rt", "rs", "rd"], [rt, rs, rd])
+
+// A quadrant-1 two-register form, `op rd, rs`.
+pair_short(op: PairOp) -> Buf[Cell]
+    val zero = u32(encode(Form.RegReg(op, Reg.R0, Reg.R0)))
+    val rs = u32(encode(Form.RegReg(op, Reg.R0, Reg.R15))) ^ zero
+    val rd = u32(encode(Form.RegReg(op, Reg.R15, Reg.R0))) ^ zero
+
+    layout(16, zero, ["rs", "rd"], [rs, rd])

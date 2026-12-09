@@ -1,0 +1,561 @@
+// The 48K 32-Bit Microprocessor Programmer's Reference Manual — a sample of the full manual, set to
+// look like a microprocessor manual printed in 1979: the cover, the title and notice pages, the
+// preface and the contents of the whole manual, the opening of Section 2, the ADD page of Section
+// 8, and a colophon. Facts come from docs/isa.md and docs/spec.md; every instruction encoding drawn
+// here comes from formats.texish, which k48mangen writes from the isa library (see README.md).
+//
+// Faces: Noto Serif for the text and Noto Sans for headings, heads and feet (the period's
+// Times-and-Helvetica phototypesetting), Latin Modern Mono for code (a typewriter face). All are
+// bundled with texish.
+//
+// A texish command does not swallow the space after it, so a declaration is written directly
+// against the text it governs (\sansbold{9}TEXT), and a symbol command before a word it must touch
+// is closed with {} (\textendash{}7).
+
+\use{base}
+\geometry paper:letter left:1.1in right:1.1in top:1in bottom:1in headsep:0.3in footskip:0.45in
+\set parindent {0}
+\set parskip {6pt plus 1pt}
+\set baselineskip {12.5}
+\set raggedbottom {1}
+\font noto 10 regular
+
+\include{formats.texish}
+
+// ===== Type ===============================================================================
+
+\def sansbold s {\font noto \s bold\sffamily}
+\def sansreg s {\font noto \s regular\sffamily}
+\def sansblack s {\font noto \s black\sffamily}
+\def tt t {\mono{\t}}
+\def doctitle {48K 32-BIT MICROPROCESSOR PROGRAMMER'S REFERENCE MANUAL}
+\def larrow {←}
+
+// ===== Running heads and feet =============================================================
+// Each is ONE line: a newline would set a space against the edge.
+
+\def secno {}
+\def secname {}
+\def folio {\secno-\the\pageno}
+\def frontfolio {\roman{\the\pageno}}
+\def headrule {\vbox{\hbox to:\hsize{\hfil\sansbold{7.5}\secname}\vskip 3pt\hrule ascent:0.6}}
+\def footrule f {\vbox{\hrule ascent:0.6\vskip 3pt\hbox to:\hsize{\sansbold{7.5}\doctitle\hfil\sansbold{10}\f}}}
+\def nohead {\def headline {}\def footline {}}
+\def section n name {\global\def secno {\n}\global\def secname {\upcase{\name}}\global\set pageno {1}}
+
+// ===== Headings ===========================================================================
+
+// A paragraph heading in the period's decimal numbering: "2.1 INTRODUCTION".
+\def para n t {\par\medskip\noindent{\sansbold{10}\hbox to:0.45in{\n\hfil}\upcase{\t}}\par\noindent}
+
+// A section opener: the number and name centred between rules.
+\def opener n t {\hrule ascent:2\vskip 16pt\centerline{\sansbold{13}SECTION \n}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule ascent:0.6\vskip 14pt}
+
+\def caption t {\par\smallskip\centerline{\sansbold{8.5}\t}\medskip}
+
+// ===== Instruction formats ================================================================
+// formats.texish defines each format as \bitformat{width}{cells}; the cells are \bitfield{hi}{lo}
+// {name} and \bitfixed{bit}{value}, high bit first, with the bit numbers drawn above every bit.
+
+\set cw {11}
+\set bitw {32}
+\def fieldlabel n {{\font noto 9 regular\mono{\n}}}
+\def bitnum k {\at anchor:south {\calc{(bitw - 1 - \k) * cw + cw / 2} 18}{{\sansreg{5.5}\k}}}
+\def bitfixed b v {\rect{\calc{(bitw - 1 - \b) * cw} 0 \cw 16}\at anchor:center {\calc{(bitw - 1 - \b) * cw + cw / 2} 8}{{\sansbold{8}\v}}\bitnum{\b}}
+\def bitfield hi lo name {\rect{\calc{(bitw - 1 - \hi) * cw} 0 \calc{(\hi - \lo + 1) * cw} 16}\at anchor:center {\calc{(bitw - \hi - 1 + (\hi - \lo + 1) / 2) * cw} 8}{\fieldlabel{\name}}\for\bk{\range{\lo}{\hi}}{\bitnum{\bk}}}
+\def bitformat w cells {\set bitw {\w}\picture width:\calc{\w * cw} height:26 {\stroke{black}\nofill\linewidth{0.6}\cells}}
+
+// A worked example from formats.texish, as one row of the examples table: the assembly, its
+// encoding, and the instruction a 16-bit form stands for.
+\def example asm hex exp {\tt{\asm}&\tt{\hex}&\if {\exp}\tt{\exp}\else\textemdash\fi\cr}
+
+// A ruled table cell template: a rule, the entry with 6pt either side, a strut in every column.
+\def ruled {\vrule\strut\hskip 6pt}
+
+// ===== Instruction pages ==================================================================
+
+\set labelw {1.35in}
+\def instrhead mn name {\hbox to:\hsize{\sansbold{20}\mn\hfil\sansbold{13}\name\hfil\sansbold{20}\mn}\vskip 3pt\hrule ascent:2\vskip 4pt}
+\def entry label {\par\medskip\noindent\llap{\hbox to:\labelw{\sansbold{9}\label\hfil}}\ignorespaces}
+
+// ==========================================================================================
+// Front cover
+// ==========================================================================================
+
+\nohead
+\picture width:\hsize height:9in {
+  \nostroke\fill{#C4511F}
+  \rect{-1.1in 3.55in 8.5in 2.6in}
+  \at anchor:west {-0.06in 4.85in}{{\textcolor{white}{\sansblack{150}48K}}}
+  \at anchor:east {6.3in 5.45in}{{\textcolor{white}{\sansbold{22}32-BIT}}}
+  \at anchor:east {6.3in 4.95in}{{\textcolor{white}{\sansbold{22}MICRO-}}}
+  \at anchor:east {6.3in 4.45in}{{\textcolor{white}{\sansbold{22}PROCESSOR}}}
+  \fill{black}
+  \rect{0in 8.55in 6.3in 0.08in}
+  \at anchor:west {0in 8.2in}{{\sansbold{11}THE BITTY COMPUTER CO.}}
+  \at anchor:east {6.3in 8.2in}{{\sansbold{11}MICROPROCESSOR PRODUCTS}}
+  \at anchor:west {0in 2.75in}{{\sansbold{30}PROGRAMMER'S}}
+  \at anchor:west {0in 2.25in}{{\sansbold{30}REFERENCE MANUAL}}
+  \rect{0in 1.85in 6.3in 0.03in}
+  \at anchor:west {0in 1.55in}{{\sansreg{12}16-Bit Data Bus\hskip 0.6em\textbullet\hskip 0.6em 32-Bit Architecture\hskip 0.6em\textbullet\hskip 0.6em Virtual Memory}}
+  \rect{0in 0.05in 0.42in 0.42in}
+  \at anchor:center {0.21in 0.27in}{{\textcolor{white}{\sansblack{22}b}}}
+  \at anchor:west {0.55in 0.33in}{{\sansbold{13}THE BITTY COMPUTER CO.}}
+  \at anchor:west {0.55in 0.12in}{{\sansreg{8}Microprocessor Products Division}}
+  \at anchor:east {6.3in 0.12in}{{\sansbold{9}BC48-PRM-01}}
+}
+\vfill\eject
+
+// ==========================================================================================
+// Title page and its back
+// ==========================================================================================
+
+\nohead
+\vskip 1.6in
+\centerline{\sansblack{48}48K}
+\vskip 18pt
+\centerline{\sansbold{18}32-BIT MICROPROCESSOR}
+\vskip 8pt
+\centerline{\sansbold{18}PROGRAMMER'S REFERENCE MANUAL}
+\vskip 30pt
+\centerline{\hbox to:2in{\hrulefill}}
+\vskip 24pt
+\centerline{\sansreg{11}FIRST EDITION}
+\vfill
+\centerline{\sansbold{12}THE BITTY COMPUTER CO.}
+\vskip 3pt
+\centerline{\sansreg{9}Microprocessor Products Division}
+\vskip 0.4in
+\eject
+
+\nohead
+\vfill
+{\font noto 8.5 regular\set baselineskip {10.5}\set parskip {5pt}
+
+The information in this document has been carefully checked and is believed to be entirely
+reliable. However, no responsibility is assumed for inaccuracies. Furthermore, such information does
+not convey to the purchaser of the semiconductor devices described any license under the patent
+rights of The Bitty Computer Co. or others.
+
+The Bitty Computer Co. reserves the right to change specifications without notice. The Bitty
+Computer Co. assumes no liability arising out of the application or use of any product or circuit
+described herein, and makes no warranty regarding the suitability of its products for any particular
+purpose.
+
+48K is a trademark of The Bitty Computer Co.
+
+\vskip 8pt
+\hrule ascent:0.5
+\vskip 10pt
+
+\font noto 8.5 bold Copyright \copyright 1979 by The Bitty Computer Co. All rights reserved.
+
+\font noto 8.5 regular No part of this publication may be reproduced, stored in a retrieval system, or transmitted, in any
+form or by any means, electronic, mechanical, photocopying, recording, or otherwise, without the prior
+written permission of The Bitty Computer Co.
+
+\vskip 10pt
+\hbox to:\hsize{\sansbold{8}First Edition, 1979\hfil Document No. BC48-PRM-01\hfil Printed in U.S.A.}
+\par}
+\eject
+
+// ==========================================================================================
+// Preface
+// ==========================================================================================
+
+\def headline {}
+\def footline {\footrule{\frontfolio}}
+\global\set pageno {3}
+
+\vskip 0.3in
+\centerline{\sansbold{17}PREFACE}
+\vskip 10pt
+\hrule ascent:0.6
+\vskip 20pt
+
+This manual describes the 48K, a 32-bit microprocessor built on a 16-bit external bus. It is written
+for the programmer: it describes the registers, the data types and the instructions, and how the
+processor responds to exceptions and manages memory, in the detail needed to write an assembler,
+a compiler, or an operating system for the 48K. The electrical characteristics and bus timing are
+given in the 48K Data Sheet, BC48-DS-01.
+
+The 48K was designed for programs written in high-level languages, the C language in particular,
+and for multi-user operating systems. Its sixteen 32-bit general registers are interchangeable;
+register r0 always reads as zero. Every operation is performed between registers, and memory is
+reached only by loads and stores. Each common instruction has a 16-bit form as well as a 32-bit
+one, so that a program occupies little memory and is fetched quickly over the 16-bit bus. A
+translation lookaside buffer, refilled by software, gives each process its own protected 32-bit
+virtual address space within a physical memory of up to 16 megabytes.
+
+Section 1 introduces the processor and its features. Sections 2 through 4 describe the programmer's
+model, the organization of data in registers and memory, and a summary of the instruction set.
+Sections 5 and 6 describe exception processing and memory management, and Section 7 gives the
+execution time of each instruction. Section 8 describes every instruction in detail, one to a page,
+in alphabetical order. The appendices give the opcode map, the exception vector assignments and
+the pin assignments of the 64-pin package.
+
+The conventions of this manual are these. Register names are written in lower case (r0, r15);
+instruction mnemonics in capitals (ADD, LW). Numbers are decimal unless marked hexadecimal; a
+hexadecimal number in an assembly listing is written with the prefix 0x. Bits are numbered from 0,
+the least significant bit; a field is written with its most significant bit first, as bits 10:7.
+
+Comments on this manual are welcome and should be sent to Technical Publications, The Bitty
+Computer Co.
+\vfill\eject
+
+// ==========================================================================================
+// Table of contents, list of illustrations, list of tables
+// ==========================================================================================
+
+\def tocleader {\leaders\hbox to:6pt {\hss.\hss}{0pt plus 1fil}}
+\def tocsec t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\t}}\hfil\hbox to:0.4in{\hfil\sansbold{9.5}\pg}\par}
+\def tocpara n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
+\def tocfig n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
+\def tochead a b {\hbox to:\hsize{\sansbold{8}\hbox to:1.25in{\a\hfil}Title\hfil\b}\vskip 2pt\hrule ascent:0.6\vskip 2pt}
+\def listtitle t {\vskip 0.3in\centerline{\sansbold{17}\t}\vskip 10pt\hrule ascent:0.6\vskip 14pt}
+
+\listtitle{TABLE OF CONTENTS}
+\tochead{Paragraph Number}{Page Number}
+{\set parskip {0}\set baselineskip {12}\set parfillskip {0pt}
+
+\tocsec{Section 1. Introduction}{}
+\tocpara{1.1}{General Description}{1-1}
+\tocpara{1.2}{Features}{1-2}
+\tocpara{1.3}{Design Rules}{1-3}
+\tocpara{1.4}{Signal Description}{1-4}
+
+\tocsec{Section 2. Programmer's Model}{}
+\tocpara{2.1}{Introduction}{2-1}
+\tocpara{2.2}{General Registers}{2-1}
+\tocpara{2.3}{Program Counter}{2-2}
+\tocpara{2.4}{Status Register}{2-2}
+\tocpara{2.5}{Condition Codes}{2-2}
+\tocpara{2.6}{Privilege States}{2-3}
+\tocpara{2.7}{System Registers}{2-4}
+
+\tocsec{Section 3. Data Organization and Addressing}{}
+\tocpara{3.1}{Data Types}{3-1}
+\tocpara{3.2}{Byte Order and Alignment}{3-1}
+\tocpara{3.3}{Register Indirect with Displacement}{3-3}
+\tocpara{3.4}{Postincrement and Predecrement}{3-4}
+\tocpara{3.5}{Indexed Addressing}{3-5}
+\tocpara{3.6}{Program Counter Relative Addressing}{3-6}
+\tocpara{3.7}{Instruction Length and the 16-Bit Forms}{3-7}
+
+\tocsec{Section 4. Instruction Set Summary}{}
+\tocpara{4.1}{Instruction Formats}{4-1}
+\tocpara{4.2}{Arithmetic and Logical Instructions}{4-3}
+\tocpara{4.3}{Load and Store Instructions}{4-6}
+\tocpara{4.4}{Program Control Instructions}{4-8}
+\tocpara{4.5}{System Control Instructions}{4-10}
+\tocpara{4.6}{The 16-Bit Forms}{4-12}
+
+\tocsec{Section 5. Exception Processing}{}
+\tocpara{5.1}{Exception Entry and Return}{5-1}
+\tocpara{5.2}{Exception Causes and Priority}{5-3}
+\tocpara{5.3}{Interrupts}{5-5}
+\tocpara{5.4}{Reset}{5-6}
+\tocpara{5.5}{Tracing}{5-7}
+
+\tocsec{Section 6. Memory Management}{}
+\tocpara{6.1}{Address Map}{6-1}
+\tocpara{6.2}{The Translation Lookaside Buffer}{6-2}
+\tocpara{6.3}{Refilling the Buffer}{6-4}
+\tocpara{6.4}{Address Space Identifiers}{6-6}
+
+\tocsec{Section 7. Instruction Execution Times}{}
+\tocpara{7.1}{Bus Cycles and the Instruction Queue}{7-1}
+\tocpara{7.2}{Loop Mode}{7-3}
+\tocpara{7.3}{Execution Times}{7-4}
+\par}
+\vfill\eject
+
+\vskip 0.3in
+\centerline{\sansbold{11}TABLE OF CONTENTS (Continued)}
+\vskip 12pt
+\tochead{Paragraph Number}{Page Number}
+{\set parskip {0}\set baselineskip {12}\set parfillskip {0pt}
+
+\tocsec{Section 8. Instruction Descriptions}{}
+\tocpara{8.1}{Introduction}{8-1}
+\tocpara{8.2}{Notation}{8-1}
+\tocpara{8.3}{Instruction Descriptions}{8-3}
+
+\tocsec{Appendix A. Opcode Map}{A-1}
+\tocsec{Appendix B. Exception Vectors}{B-1}
+\tocsec{Appendix C. Pin Assignments}{C-1}
+\par}
+
+\vskip 0.2in
+\listtitle{LIST OF ILLUSTRATIONS}
+\tochead{Figure Number}{Page Number}
+{\set parskip {0}\set baselineskip {13}\set parfillskip {0pt}
+\vskip 6pt
+\tocfig{2-1}{Programmer's Model}{2-1}
+\tocfig{2-2}{Status Register}{2-2}
+\tocfig{3-1}{Data Organization in Memory}{3-2}
+\tocfig{4-1}{Instruction Formats}{4-2}
+\tocfig{5-1}{The Status Register Stack on Exception Entry}{5-2}
+\tocfig{6-1}{Address Map}{6-1}
+\tocfig{6-2}{Translation Buffer Entry}{6-3}
+\tocfig{7-1}{The Instruction Queue}{7-2}
+\tocfig{C-1}{Pin Assignments, 64-Pin Package}{C-1}
+\par}
+
+\vskip 0.2in
+\listtitle{LIST OF TABLES}
+\tochead{Table Number}{Page Number}
+{\set parskip {0}\set baselineskip {13}\set parfillskip {0pt}
+\vskip 6pt
+\tocfig{2-1}{Condition Codes}{2-2}
+\tocfig{2-2}{System Registers}{2-4}
+\tocfig{4-1}{Major Opcodes}{4-2}
+\tocfig{4-2}{Branch Conditions}{4-9}
+\tocfig{5-1}{Exception Codes}{5-3}
+\tocfig{5-2}{Exception Priority}{5-4}
+\tocfig{7-1}{Instruction Execution Times}{7-4}
+\tocfig{B-1}{Exception Vectors}{B-1}
+\par}
+\vfill\eject
+
+// ==========================================================================================
+// Section 2 — opener
+// ==========================================================================================
+
+\section{2}{Programmer's Model}
+\def headline {}
+\def footline {\footrule{\folio}}
+
+\opener{2}{Programmer's Model}
+
+\para{2.1}{Introduction}
+The programmer's model of the 48K consists of sixteen 32-bit general registers, a 32-bit program
+counter, and a 32-bit status register, as shown in Figure 2-1. The general registers hold data and
+addresses alike. The processor operates in one of two privilege states, the user state and the
+supervisor state. The registers of Figure 2-1 are available in both; the system registers described
+in paragraph 2.7 are available in the supervisor state only.
+
+\para{2.2}{General Registers}
+The sixteen general registers, r0 through r15, are each 32 bits wide. Register r0 is special: it
+always reads as zero, and a value written to it is discarded. A move is therefore an ADD with r0 as a
+source, and a store of zero needs no register loaded with zero. Where r0 is named as the base of a
+load, a store or a JALR instruction, the address of the instruction itself is used instead, giving
+program counter relative addressing at no cost in opcodes.
+
+The hardware treats r1 through r15 identically. By convention, which the processor does not enforce,
+r14 holds the return address of a subroutine call and r15 is the stack pointer.
+
+\medskip
+\set rx {1.0in}
+\set rw {2.9in}
+\set rh {10.5}
+\set ry {100}
+\def regrow n label note {\rect{\rx \calc{ry + (15 - \n) * rh} \rw \rh}\at anchor:west {\calc{rx + rw + 8} \calc{ry + (15 - \n) * rh + rh / 2}}{{\sansbold{7.5}\label}}\at anchor:west {\calc{rx + rw + 48} \calc{ry + (15 - \n) * rh + rh / 2}}{{\sansreg{6.5}\note}}}
+\def bitends y {\at anchor:south {\calc{rx + 3} \y}{{\sansreg{6}31}}\at anchor:south {\calc{rx + rw - 3} \y}{{\sansreg{6}0}}}
+\def sidelabel y label note {\at anchor:west {\calc{rx + rw + 8} \y}{{\sansbold{7.5}\label}}\at anchor:west {\calc{rx + rw + 48} \y}{{\sansreg{6.5}\note}}}
+\def statussplit k {\line{\calc{rx + rw * \k / 32} 34 \calc{rx + rw * \k / 32} \calc{34 + rh}}}
+\def statusname k t {\at anchor:center {\calc{rx + rw * \k / 32} \calc{34 + rh / 2}}{{\sansreg{6}\t}}}
+\centerline{\picture width:\hsize height:282 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \bitends{\calc{ry + 16 * rh + 1}}
+  \regrow{0}{r0}{ALWAYS READS ZERO}
+  \for\ri{\range{1}{13}}{\regrow{\ri}{r\ri}{}}
+  \regrow{14}{r14}{LINK REGISTER (BY CONVENTION)}
+  \regrow{15}{r15}{STACK POINTER (BY CONVENTION)}
+  \at anchor:center {\calc{rx + rw / 2} \calc{ry + 15 * rh + rh / 2}}{{\sansreg{6.5}0}}
+  \line{\calc{rx - 10} \ry \calc{rx - 10} \calc{ry + 16 * rh}}
+  \line{\calc{rx - 10} \ry \calc{rx - 5} \ry}
+  \line{\calc{rx - 10} \calc{ry + 16 * rh} \calc{rx - 5} \calc{ry + 16 * rh}}
+  \at anchor:east {\calc{rx - 16} \calc{ry + 8 * rh + 5}}{{\sansbold{7.5}GENERAL}}
+  \at anchor:east {\calc{rx - 16} \calc{ry + 8 * rh - 5}}{{\sansbold{7.5}REGISTERS}}
+  \bitends{\calc{66 + rh + 1}}
+  \rect{\rx 66 \rw \rh}
+  \sidelabel{\calc{66 + rh / 2}}{PC}{PROGRAM COUNTER}
+  \bitends{\calc{34 + rh + 1}}
+  \rect{\rx 34 \rw \rh}
+  \statussplit{8}\statussplit{11}\statussplit{18}\statussplit{25}
+  \statusname{4}{0}\statusname{9.5}{IPL}\statusname{14.5}{OLD}\statusname{21.5}{PREVIOUS}\statusname{28.5}{CURRENT}
+  \sidelabel{\calc{34 + rh / 2}}{STATUS}{STATUS REGISTER}
+  \dash{3 2}
+  \rect{\rx 4 \rw \rh}
+  \linetype{solid}
+  \at anchor:center {\calc{rx + rw / 2} \calc{4 + rh / 2}}{{\sansreg{6}SYSTEM REGISTERS SR0\textendash{}SR9 (PARAGRAPH 2.7)}}
+  \sidelabel{\calc{4 + rh / 2}}{SR}{SUPERVISOR STATE ONLY}
+}}
+\caption{Figure 2-1. Programmer's Model}
+\vfill\eject
+
+// ==========================================================================================
+// Section 2 — a page of text
+// ==========================================================================================
+
+\def headline {\headrule}
+
+\para{2.3}{Program Counter}
+The program counter (PC) holds the address of the instruction being executed. It is not one of the
+general registers and cannot be named as an operand, but a load, store or JALR whose base field names
+r0 uses it as the base, and the ADDPC instruction adds a constant to it. Instructions are 16 or 32
+bits long and are aligned on halfword boundaries, so bit 0 of the PC is always zero. After reset the
+PC holds \tt{0x80000000}, which the address map places at physical address 0.
+
+\para{2.4}{Status Register}
+The status register (STATUS, Figure 2-2) holds the condition codes, the privilege state, the trace
+and interrupt-enable bits, and the interrupt mask. The low 21 bits form three 7-bit levels, a small
+stack. The current level, bits 6:0, governs the processor now. When an exception is taken the stack
+is pushed: the previous level moves to the old level, the current level to the previous level, and
+the current level is set to the supervisor state with interrupts disabled and tracing off, keeping
+its condition codes. The ERET instruction pops it. Three levels allow the operating system to take a
+translation miss on a user address before an exception handler has saved STATUS.
+
+\medskip
+{\set cw {13}\def fieldlabel n {{\sansreg{7}\upcase{\n}}}
+\centerline{\bitformat{32}{\bitfixed{31}{0}\bitfixed{30}{0}\bitfixed{29}{0}\bitfixed{28}{0}\bitfixed{27}{0}\bitfixed{26}{0}\bitfixed{25}{0}\bitfixed{24}{0}\bitfield{23}{21}{IPL}\bitfield{20}{14}{old level}\bitfield{13}{7}{previous level}\bitfixed{6}{S}\bitfixed{5}{E}\bitfixed{4}{T}\bitfixed{3}{N}\bitfixed{2}{Z}\bitfixed{1}{V}\bitfixed{0}{C}}}
+}
+\smallskip
+\centerline{\sansreg{7.5}S = Supervisor state\hskip 1.5em E = Interrupts enabled\hskip 1.5em T = Trace\hskip 1.5em IPL = Interrupt mask, 0\textendash{}7}
+\caption{Figure 2-2. Status Register}
+
+Bits 31:24 read as zero, and writes to them are ignored. The old and previous levels have the same
+layout as the current level, bits 6:0. The interrupt mask, bits 23:21, is the lowest interrupt level
+not accepted; a level 7 interrupt is accepted whatever the mask.
+
+\para{2.5}{Condition Codes}
+The four condition codes occupy bits 3:0 of the current level, in the order of the condition code
+register of other processors of the period, so that the sixteen branch conditions keep their familiar
+meanings. Table 2-1 gives the rule for each.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule ascent:0.6}
+{\sansbold{7.5}BIT}&{\sansbold{7.5}FLAG}&{\sansbold{7.5}SET BY AN ADD, SUBTRACT, COMPARE OR SHIFT}\cr
+\noalign{\hrule ascent:0.6}
+3&N Negative&To bit 31 of the result.\cr
+2&Z Zero&If the result is zero; cleared otherwise.\cr
+1&V Overflow&If the signed result does not fit in 32 bits; cleared otherwise.\cr
+0&C Carry&To the carry out of bit 31 by an add, or to the borrow by a subtract.\cr
+\noalign{\hrule ascent:0.6}
+}}}
+\caption{Table 2-1. Condition Codes}
+
+All arithmetic and logical operations, and the loads, set N and Z from their result, so that a loop
+over a string or a list needs no separate test. Additions, subtractions, comparisons and shifts set C
+and V as well. Stores, branches and the register-list instruction MOVEM leave the condition codes
+unchanged. As on other processors of the period, C after a subtraction or comparison is the
+\italic{borrow}: it is set when the first operand is less than the second, compared as unsigned.
+
+The add-with-carry and subtract-with-carry instructions, ADDC and SUBC, leave Z unchanged when the
+result is zero and clear it otherwise. A multi-word operation therefore begins by setting Z, and
+when its last word is done Z tells whether the whole multi-word result is zero. The shifts set C
+to the last bit shifted out, or clear it for a shift of zero, and always clear V.
+\vfill\eject
+
+// ==========================================================================================
+// Section 8 — ADD
+// ==========================================================================================
+
+\section{8}{Instruction Descriptions}
+\global\set pageno {3}
+
+\instrhead{ADD}{Add}
+
+{\set leftskip {\labelw}\set parskip {0pt}
+
+\entry{Operation:}
+Destination \larrow{} Source1 + Source2
+
+\tt{rd \larrow{} rs + rt}
+
+\entry{Assembler Syntax:}
+\vtop{\halign{#\hfil\hskip 2em&#\hfil\cr
+\tt{ADD rd, rs, rt}&32-bit form\cr
+\tt{ADD rd, rs}&16-bit form: \tt{rd \larrow{} rd + rs}\cr
+\tt{MV rd, rs}&16-bit form: \tt{rd \larrow{} rs + r0}\cr
+}}
+
+\entry{Attributes:}
+Size = (Long). One 32-bit form and two 16-bit forms; the assembler selects a 16-bit form whenever
+the operands allow.
+
+\entry{Description:}
+Adds the source operands, two general registers, and stores the 32-bit result in the destination
+register. The condition codes are set according to the result. If the destination is r0 the result
+is discarded and only the condition codes are changed.
+
+\smallskip
+Each 16-bit form is exactly equivalent to the 32-bit instruction it stands for, condition codes
+included. ADD rd, rs adds rs to rd. MV rd, rs copies rs to rd: it is an ADD with r0 as the second
+source, and so sets N and Z from the value moved and clears V and C.
+
+\entry{Condition Codes:}
+\vtop{\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule ascent:0.6}
+{\sansbold{8}N}&{\sansbold{8}Z}&{\sansbold{8}V}&{\sansbold{8}C}\cr
+\noalign{\hrule ascent:0.6}
+*&*&*&*\cr
+\noalign{\hrule ascent:0.6}
+}}
+
+\smallskip
+\noindent\hbox to:1.5em{N\hfil}Set if the result is negative. Cleared otherwise.
+
+\noindent\hbox to:1.5em{Z\hfil}Set if the result is zero. Cleared otherwise.
+
+\noindent\hbox to:1.5em{V\hfil}Set if an overflow is generated. Cleared otherwise.
+
+\noindent\hbox to:1.5em{C\hfil}Set if a carry is generated out of bit 31. Cleared otherwise.
+
+\entry{Instruction Format:}
+{\sansbold{8}32-BIT FORM}
+
+\vskip 3pt
+\noindent\fmtaddlong
+
+\vskip 6pt
+{\sansbold{8}16-BIT FORMS}
+
+\vskip 3pt
+\noindent\fmtaddshort\hskip 1.5em\raise 4pt\hbox{\tt{ADD rd, rs}}
+
+\vskip 3pt
+\noindent\fmtmvshort\hskip 1.5em\raise 4pt\hbox{\tt{MV rd, rs}}
+
+\entry{Instruction Fields:}
+rd field \textendash{} Specifies the destination register, r0\textendash{}r15; in ADD rd, rs, also the first source.
+
+rs field \textendash{} Specifies the first source register; in ADD rd, rs, the second.
+
+rt field \textendash{} Specifies the second source register.
+
+\entry{Examples:}
+\vtop{\halign{#\hfil\hskip 2em&#\hfil\hskip 2em&#\hfil\cr
+{\sansbold{7.5}ASSEMBLER SYNTAX}&{\sansbold{7.5}HEXADECIMAL}&{\sansbold{7.5}EQUIVALENT TO}\cr
+\exaddlong
+\exaddshort
+\exmvshort
+}}
+\par}
+\vfill\eject
+
+// ==========================================================================================
+// Colophon — not part of the 1979 fiction
+// ==========================================================================================
+
+\nohead
+\vfill
+{\font noto 8 regular\set baselineskip {10}\set parskip {4pt}
+\hrule ascent:0.4
+\vskip 6pt
+{\sansbold{8}About this sample}
+
+This is a sample of a manual for the 48K, a processor designed in 2026 under the rule that it could
+have been built in 1979. The pages were typeset in 2026 with texish, from
+\tt{manual/manual.texish} in the isa79 repository; the instruction formats and examples were
+generated from the isa library's own encoder by \tt{k48mangen}. Faces: Noto Serif and Noto Sans
+(SIL Open Font License), Latin Modern Mono (GUST Font License).
+
+The 1979 copyright notice, the publisher, the document number and the edition line are part of the
+period design. The Bitty Computer Co. is fictional, and nothing in this sample was published in 1979.
+
+Copyright 2026 Edward A. Maxedon, Sr. Released under the ISC License.
+\par}
+\eject

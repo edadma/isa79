@@ -1,0 +1,20 @@
+// The programmer's manual's generated data, as a library: each instruction format the manual draws
+// is read off `isa.encode` — which bits an operand moves and what every other bit holds — and written
+// as texish macros the manual includes, so no encoding in the manual is typed by hand. Module
+// `sh.sysl.isa79.mangen`; the command is `bin/k48mangen.sysl`: `k48mangen out.texish`.
+
+package {
+  name    = "mangen"
+  version = "0.1.0"
+  sysl    = "0.18.1"
+}
+
+dependencies {
+  isa { workspace = true }
+}
+
+// **`os`** for the command to write its file; **`heap`** for the cells and the text.
+requires {
+  os   = true
+  heap = true
+}
