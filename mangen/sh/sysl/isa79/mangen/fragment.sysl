@@ -1,0 +1,87 @@
+module sh.sysl.isa79.mangen
+
+import sysl.buf.Buf
+import sysl.text.str_builder
+import isa.sh.sysl.isa79.isa.{AluOp, Form, ImmOp, Inst, PairOp, Reg, encode, expand, format}
+
+// The texish fragment the manual includes (`manual/manual.texish`): one macro per format diagram and
+// per worked example, each defined as data for the manual's own drawing and setting macros.
+//
+// A diagram is `\def <name> {\bitformat{width}{cells}}`, the cells high bit first: a field is
+// `\bitfield{hi}{lo}{name}` and a fixed bit is `\bitfixed{bit}{value}`. An example is
+// `\def <name> {\example{assembly}{hex}{expansion}}`, the expansion empty for a 32-bit instruction.
+
+// `t` with texish's special characters escaped, so assembly text sets as typed.
+escape(t: string) -> string
+    var out = str_builder()
+
+    for c in t.chars
+        if c == '\\' || c == '{' || c == '}' || c == '$' || c == '&' || c == '#' || c == '%' || c == '~'
+            out.push("\\")
+        out.push_char(c)
+
+    out.finish()
+
+// The macro drawing a `width`-bit format of `cells`.
+format_macro(name: string, width: u32, cells: Buf[Cell]) -> string
+    var t = str_builder()
+
+    t.push(s"\\def ${name} {\\bitformat{${width}}{")
+    for c in cells
+        if c.fixed then t.push(s"\\bitfixed{${c.hi}}{${c.label}}") else t.push(s"\\bitfield{${c.hi}}{${c.lo}}{${c.label}}")
+    t.push("}}\n")
+    t.finish()
+
+// `w` as `digits` hexadecimal digits, upper case, as the period wrote them.
+hex(w: u32, digits: int) -> string
+    val all = f"${w}%08X"
+
+    all[8 - digits..]
+
+// The example macro of a 32-bit instruction.
+long_example(name: string, i: Inst) -> string =
+    s"\\def ${name} {\\example{${escape(format(i))}}{${hex(encode(i), 8)}}{}}\n"
+
+// The example macro of a 16-bit form, with the instruction it expands to.
+short_example(name: string, f: Form) -> string =
+    s"\\def ${name} {\\example{${escape(format(f))}}{${hex(u32(encode(f)), 4)}}{${escape(format(expand(f)))}}}\n"
+
+// The whole fragment: the formats and examples of every instruction page the manual sets. A
+// macro is named for its instruction and form: `fmtaddlong`, `fmtaddshort`, `exaddlong`.
+fragment() -> string
+    var t = str_builder()
+
+    t.push("// The instruction formats and examples of the 48K programmer's manual, read off the isa\n")
+    t.push("// library's encoder by k48mangen (mangen/). Generated: do not edit.\n")
+
+    t.push(format_macro("fmtaddlong", 32, alu_long(AluOp.Add)))
+    t.push(format_macro("fmtaddshort", 16, pair_short(PairOp.Add)))
+    t.push(format_macro("fmtmvshort", 16, pair_short(PairOp.Mv)))
+    t.push(long_example("exaddlong", Inst.Op(AluOp.Add, Reg.R3, Reg.R1, Reg.R2)))
+    t.push(short_example("exaddshort", Form.RegReg(PairOp.Add, Reg.R3, Reg.R1)))
+    t.push(short_example("exmvshort", Form.RegReg(PairOp.Mv, Reg.R3, Reg.R1)))
+
+    t.push(format_macro("fmtaddclong", 32, alu_long(AluOp.Addc)))
+    t.push(format_macro("fmtaddcshort", 16, pair_short(PairOp.Addc)))
+    t.push(long_example("exaddclong", Inst.Op(AluOp.Addc, Reg.R5, Reg.R5, Reg.R7)))
+    t.push(short_example("exaddcshort", Form.RegReg(PairOp.Addc, Reg.R5, Reg.R7)))
+
+    t.push(format_macro("fmtaddilong", 32, imm_long(ImmOp.Addi)))
+    t.push(format_macro("fmtaddishort", 16, imm_short(false)))
+    t.push(format_macro("fmtlishort", 16, imm_short(true)))
+    t.push(long_example("exaddilong", Inst.AluImm(ImmOp.Addi, Reg.R3, Reg.R1, 100)))
+    t.push(short_example("exaddishort", Form.AddiShort(Reg.R3, 5)))
+    t.push(short_example("exlishort", Form.Li(Reg.R3, -2)))
+
+    t.push(format_macro("fmtaddpclong", 32, addpc_long()))
+    t.push(long_example("exaddpclong", Inst.Addpc(Reg.R4, 3)))
+
+    t.push(format_macro("fmtandlong", 32, alu_long(AluOp.And)))
+    t.push(format_macro("fmtandshort", 16, pair_short(PairOp.And)))
+    t.push(long_example("exandlong", Inst.Op(AluOp.And, Reg.R3, Reg.R1, Reg.R2)))
+    t.push(short_example("exandshort", Form.RegReg(PairOp.And, Reg.R3, Reg.R1)))
+
+    t.push(format_macro("fmtandilong", 32, imm_long(ImmOp.Andi)))
+    t.push(long_example("exandilong", Inst.AluImm(ImmOp.Andi, Reg.R2, Reg.R2, -4)))
+    t.finish()
+end fragment

@@ -16,3 +16,7 @@ kcheck/kcheck
 mcheck/mcheck
 display/display
 display/k48display
+mangen/mangen
+mangen/k48mangen
+manual/manual.pdf
+manual/formats.texish

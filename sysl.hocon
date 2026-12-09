@@ -54,5 +54,9 @@
 //   window through the org's `sdl3` package, in real time at 8 MHz, with the host's keyboard and
 //   mouse fed to its devices. A member of its own so that `emu` never links SDL. Its command is
 //   `bin/k48display.sysl`: `k48display prog.bin [--base ADDR] [--fast] [--zoom N]`.
+// - **`mangen/`**, the library `mangen` (module `sh.sysl.isa79.mangen`): the programmer's manual's
+//   generated data — each instruction format it draws, read off `isa.encode` by probing which bits
+//   each operand moves, and its worked examples — written as a texish fragment `manual/` includes.
+//   Its command is `bin/k48mangen.sysl`: `k48mangen out.texish`.
 
-workspace = ["isa", "obj", "asm", "emu", "ld", "ar", "objdump", "kcheck", "mcheck", "display"]
+workspace = ["isa", "obj", "asm", "emu", "ld", "ar", "objdump", "kcheck", "mcheck", "display", "mangen"]
