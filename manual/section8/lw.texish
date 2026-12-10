@@ -5,8 +5,8 @@
   {4}{word}{\excmisalw}
   {\longform{OFFSET FORM}{\fmtlwlong}\longform{INDEXED FORM}{\fmtlwidxlong}\longform{POST-INCREMENT FORM}{\fmtlwpostlong}\longform{PRE-DECREMENT FORM}{\fmtlwprelong}}
   {four forms}
-  {\form{LW rd, [rs + uimm×4]}{16-bit offset form, 0 to 124}\form{LW rd, [r15 + uimm×4]}{16-bit r15-based form, 0 to 252}\form{LW rd, [rs]+}{16-bit post-increment form}\form{LW rd, \textendash{}[rs]}{16-bit pre-decrement form}}
-  {\shortform{\fmtlwoffshort}{LW rd, [rs + uimm×4]}\shortform{\fmtlwspshort}{LW rd, [r15 + uimm×4]}\shortform{\fmtlwpostshort}{LW rd, [rs]+}\shortform{\fmtlwpreshort}{LW rd, \textendash{}[rs]}}
+  {\form{LW rd, [rs + uimm×4]}{16-bit offset form, 0 to 124}\form{LW rd, [r15 + uimm×4]}{16-bit r15-based form, 0 to 252}\form{LW rd, [rs]+}{16-bit post-increment form}\form{LW rd, -[rs]}{16-bit pre-decrement form}}
+  {\shortform{\fmtlwoffshort}{LW rd, [rs + uimm×4]}\shortform{\fmtlwspshort}{LW rd, [r15 + uimm×4]}\shortform{\fmtlwpostshort}{LW rd, [rs]+}\shortform{\fmtlwpreshort}{LW rd, -[rs]}}
   {\field{uimm}{In the 16-bit offset form, an unsigned 5-bit word offset, multiplied by 4. The halfword 0x0000 is \tt{LW r0, [pc + 0]} and is illegal.}
    \fieldsplit{uimm[5], uimm[4:0]}{In the r15-based 16-bit form, an unsigned 6-bit word offset, multiplied by 4, in two pieces: bit 5 beside the opcode, bits 4\textendash{}0 at the top of the halfword. For offsets 0 to 124 the offset form is the same instruction; both encodings are legal and the assembler emits the offset form.}}
   {\exlwlong\exlwidxlong\exlwpostlong\exlwprelong\exlwoffshort\exlwspshort\exlwpostshort\exlwpreshort}

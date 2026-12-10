@@ -6,7 +6,7 @@
   {1}{byte}{}
   {\longform{OFFSET FORM}{\fmtlbulong}\longform{INDEXED FORM}{\fmtlbuidxlong}\longform{POST-INCREMENT FORM}{\fmtlbupostlong}\longform{PRE-DECREMENT FORM}{\fmtlbuprelong}}
   {three forms}
-  {\form{LBU rd, [rs + uimm]}{16-bit offset form, 0 to 7}\form{LBU rd, [rs]+}{16-bit post-increment form}\form{LBU rd, \textendash{}[rs]}{16-bit pre-decrement form}}
-  {\shortform{\fmtlbuoffshort}{LBU rd, [rs + uimm]}\shortform{\fmtlbupostshort}{LBU rd, [rs]+}\shortform{\fmtlbupreshort}{LBU rd, \textendash{}[rs]}}
+  {\form{LBU rd, [rs + uimm]}{16-bit offset form, 0 to 7}\form{LBU rd, [rs]+}{16-bit post-increment form}\form{LBU rd, -[rs]}{16-bit pre-decrement form}}
+  {\shortform{\fmtlbuoffshort}{LBU rd, [rs + uimm]}\shortform{\fmtlbupostshort}{LBU rd, [rs]+}\shortform{\fmtlbupreshort}{LBU rd, -[rs]}}
   {\fieldsplit{uimm[2:1], uimm[0]}{In the 16-bit offset form, an unsigned 3-bit byte offset, 0 to 7, in two pieces: bit 0 at the top of the halfword and bits 2\textendash{}1 in the opcode field.}}
   {\exlbulong\exlbuidxlong\exlbupostlong\exlbuprelong\exlbuoffshort\exlbupostshort\exlbupreshort}

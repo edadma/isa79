@@ -1,6 +1,6 @@
 \instruction{MOVEM}{Move Multiple Registers}{
   \operation{Registers in the list \larrow{} Words in memory, or the reverse}{L = 1: reg[i] \larrow{} word[rs + 4k]\par L = 0: word[rs + 4k] \larrow{} reg[i]}
-  \syntax{\form{MOVEM \{list\}, [rs]}{load, base unchanged}\form{MOVEM \{list\}, [rs]+}{load, post-increment}\form{MOVEM [rs], \{list\}}{store, base unchanged}\form{MOVEM \textendash{}[rs], \{list\}}{store, pre-decrement}}
+  \syntax{\form{MOVEM \{list\}, [rs]}{load, base unchanged}\form{MOVEM \{list\}, [rs]+}{load, post-increment}\form{MOVEM [rs], \{list\}}{store, base unchanged}\form{MOVEM -[rs], \{list\}}{store, pre-decrement}}
   \attributes{\longonly}
   \description{Transfers to or from memory the registers named by a 16-bit mask, with a single instruction.
    Bit L is 1 for a load, which reads the registers from memory, and 0 for a store, which writes them.

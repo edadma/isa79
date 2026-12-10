@@ -234,10 +234,10 @@
 \def storefault {An instruction that takes an exception has changed nothing: not memory, not its base register, not the condition codes. The write does not begin once its translation has failed. EPC names the instruction and BADVADDR holds the address of the access, so the instruction restarts from the beginning after the handler.\par}
 
 // The sentences every load and every store carries; b is the size of the access in bytes.
-\def ldmodes b {The effective address is rs plus the offset in the offset form, and rs plus rt multiplied by \b{}, the size of the access, in the indexed form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{\textendash{}[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. In both auto-modify forms the rt field must be 0.}
+\def ldmodes b {The effective address is rs plus the offset in the offset form, and rs plus rt multiplied by \b{}, the size of the access, in the indexed form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{-[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. In both auto-modify forms the rt field must be 0.}
 \def ldbase {A base of r0 means pc, the address of the instruction itself, in the offset and indexed forms; an auto-modify form with base r0 is illegal, because the pc cannot be written back. If rd is also the base register of an auto-modify form, rd receives the loaded value and the change to the base is lost.}
 \def ldflags mn unit {N and Z are set from the value written to rd, after extension, even when rd is r0, so \tt{\mn{} r0, [rs]} tests a \unit{} in memory without changing any register.}
-\def stmodes b {The effective address is rs plus the offset in the offset form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{\textendash{}[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. There is no indexed store. In both auto-modify forms the rt field must be 0.}
+\def stmodes b {The effective address is rs plus the offset in the offset form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{-[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. There is no indexed store. In both auto-modify forms the rt field must be 0.}
 \def stbase {A base of r0 means pc, the address of the instruction itself, in the offset form; an auto-modify form with base r0 is illegal, because the pc cannot be written back. If rv is also the base register of an auto-modify form, the value stored is rv as it was before the instruction. A store changes no condition code.}
 
 \def ccNload {\cc{N}{Set if the value written to rd, after extension, is negative. Cleared otherwise.}}
@@ -252,7 +252,7 @@
 \def loadop mn name words formula desc bytes unit misal long count shortrows shorts shortfields exrows {
   \instruction{\mn}{\name}{
     \operation{\words}{\formula}
-    \syntax{\form{\mn{} rd, [rs + imm]}{32-bit offset form}\form{\mn{} rd, [rs]}{32-bit offset form, offset 0}\form{\mn{} rd, [rs + rt\if {\= {\bytes} {2}}*2\fi\if {\= {\bytes} {4}}*4\fi]}{32-bit indexed form}\form{\mn{} rd, [rs]+}{32-bit post-increment form}\form{\mn{} rd, \textendash{}[rs]}{32-bit pre-decrement form}\shortrows}
+    \syntax{\form{\mn{} rd, [rs + imm]}{32-bit offset form}\form{\mn{} rd, [rs]}{32-bit offset form, offset 0}\form{\mn{} rd, [rs + rt\if {\= {\bytes} {2}}*2\fi\if {\= {\bytes} {4}}*4\fi]}{32-bit indexed form}\form{\mn{} rd, [rs]+}{32-bit post-increment form}\form{\mn{} rd, -[rs]}{32-bit pre-decrement form}\shortrows}
     \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
     \description{\desc\par\smallskip\ldmodes{\bytes}\par\smallskip\ldbase\par\smallskip\ldflags{\mn}{\unit}}
     \exceptions{A load can take these exceptions, in the order of their priority.\par\smallskip
@@ -278,7 +278,7 @@
 \def storeop mn name words formula desc bytes misal long count shortrows shorts shortfields exrows {
   \instruction{\mn}{\name}{
     \operation{\words}{\formula}
-    \syntax{\form{\mn{} rv, [rs + imm]}{32-bit offset form}\form{\mn{} rv, [rs]}{32-bit offset form, offset 0}\form{\mn{} rv, [rs]+}{32-bit post-increment form}\form{\mn{} rv, \textendash{}[rs]}{32-bit pre-decrement form}\shortrows}
+    \syntax{\form{\mn{} rv, [rs + imm]}{32-bit offset form}\form{\mn{} rv, [rs]}{32-bit offset form, offset 0}\form{\mn{} rv, [rs]+}{32-bit post-increment form}\form{\mn{} rv, -[rs]}{32-bit pre-decrement form}\shortrows}
     \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
     \description{\desc\par\smallskip\stmodes{\bytes}\par\smallskip\stbase}
     \exceptions{A store can take these exceptions, in the order of their priority.\par\smallskip

@@ -5,8 +5,8 @@
   {4}{\excmisalw}
   {\longform{OFFSET FORM}{\fmtswlong}\longform{POST-INCREMENT FORM}{\fmtswpostlong}\longform{PRE-DECREMENT FORM}{\fmtswprelong}}
   {four forms}
-  {\form{SW rd, [rs + uimm×4]}{16-bit offset form, 0 to 124}\form{SW rd, [r15 + uimm×4]}{16-bit r15-based form, 0 to 252}\form{SW rd, [rs]+}{16-bit post-increment form}\form{SW rd, \textendash{}[rs]}{16-bit pre-decrement form}}
-  {\shortform{\fmtswoffshort}{SW rd, [rs + uimm×4]}\shortform{\fmtswspshort}{SW rd, [r15 + uimm×4]}\shortform{\fmtswpostshort}{SW rd, [rs]+}\shortform{\fmtswpreshort}{SW rd, \textendash{}[rs]}}
+  {\form{SW rd, [rs + uimm×4]}{16-bit offset form, 0 to 124}\form{SW rd, [r15 + uimm×4]}{16-bit r15-based form, 0 to 252}\form{SW rd, [rs]+}{16-bit post-increment form}\form{SW rd, -[rs]}{16-bit pre-decrement form}}
+  {\shortform{\fmtswoffshort}{SW rd, [rs + uimm×4]}\shortform{\fmtswspshort}{SW rd, [r15 + uimm×4]}\shortform{\fmtswpostshort}{SW rd, [rs]+}\shortform{\fmtswpreshort}{SW rd, -[rs]}}
   {\field{rd}{In the 16-bit forms, the register whose value is stored; the field named rv in the 32-bit forms.}
    \field{uimm}{In the 16-bit offset form, an unsigned 5-bit word offset, multiplied by 4.}
    \fieldsplit{uimm[5], uimm[4:0]}{In the r15-based 16-bit form, an unsigned 6-bit word offset, multiplied by 4, in two pieces: bit 5 beside the opcode, bits 4\textendash{}0 at the top of the halfword. For offsets 0 to 124 the offset form is the same instruction; both encodings are legal and the assembler emits the offset form.}}

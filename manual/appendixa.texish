@@ -13,7 +13,7 @@ and the map. The value 11 marks a 32-bit instruction, which Table \ref{tab:major
 which Tables \ref{tab:quadzeromap}, \ref{tab:quadonemap} and \ref{tab:quadtwomap} read by the operation field, bits 6:2, called op5, and by bit 15, called
 x.
 
-\def mapcell n t {\rect{\calc{12 + 107 * floor(\n / 8)} \calc{100 - 14 * (\n % 8)} 107 14}\at anchor:west {\calc{16 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{34 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansbold{7}\t}}}
+\def mapcell n t {\rect{\calc{12 + 107 * floor(\n / 8)} \calc{100 - 14 * (\n % 8)} 107 14}\at anchor:west {\calc{16 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{34 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansreg{7}\mono{\t}}}}
 \def mapmajor n t {\mapcell{\n}{\t}}
 \def mapfunc n t {\mapcell{\n}{\t}}
 \def mapsysfunc n t {\mapcell{\n}{\t}}
@@ -52,7 +52,7 @@ major opcode 27. A value that the tables show as a dash is not assigned.
 \caption{Table}{A-3}{Function Map of Major Opcode 27 (SYS)}\label{tab:sysmap}
 
 \def quadhead x {\at anchor:west {\calc{\x + 4} 220}{{\sansbold{6.5}OP5}}\at anchor:west {\calc{\x + 24} 220}{{\sansbold{6.5}X = 0}}\at anchor:west {\calc{\x + 112} 220}{{\sansbold{6.5}X = 1}}}
-\def mapquad n a b {\rect{\calc{12 + 214 * floor(\n / 16)} \calc{200 - 12 * (\n % 16)} 214 12}\at anchor:west {\calc{16 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{36 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansbold{7}\a}}\at anchor:west {\calc{124 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansbold{7}\b}}}
+\def mapquad n a b {\rect{\calc{12 + 214 * floor(\n / 16)} \calc{200 - 12 * (\n % 16)} 214 12}\at anchor:west {\calc{16 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{36 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\a}}}\at anchor:west {\calc{124 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\b}}}}
 
 \para{A.3}{The 16-Bit Quadrants}
 In a 16-bit instruction bits 6:2 hold op5, bit 15 holds x, and the remaining bits hold registers and
