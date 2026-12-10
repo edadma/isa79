@@ -16,7 +16,7 @@ file states exactly what it counts, so that the numbers can be argued with. The 
   **replayed**, not as a bus cycle.
 - **Data.** A byte or halfword access is one bus cycle, a word two (the bus is 16 bits wide).
   MOVEM moves 2 per word; LINK and UNLK 2; SWAP 4 (a word read and a word written in one locked
-  sequence); CAS 2, plus 2 when it stores.
+  sequence); CAS 2, plus 2 when it stores; CASE 1 (its table entry) in range and none out of range.
 - **Faults.** An access that faults never reaches the bus and is not counted. A MOVEM that faults
   partway counts the words before the faulting one, which did move.
 - **Not charged.** In hosted mode the emulator's own work — serving a SYSCALL and refilling a user
@@ -34,7 +34,7 @@ The model of [isa.md](isa.md) § Instruction queue and spec.md § Pipeline:
   halfwords it holds are issued again from it (`replayed`), and the first halfword past them is
   fetched. A loop of up to 12 halfwords, closing branch included, therefore fetches nothing after
   its first pass. Each such branch counts one `restart`.
-- J, JAL, JALR, ERET, MTSR, XSR, a MOVEM that loads PC, every exception and interrupt, a hosted
+- J, JAL, JALR, CASE (in range or not), ERET, MTSR, XSR, a MOVEM that loads PC, every exception and interrupt, a hosted
   SYSCALL, and every other taken branch **discard** the queue.
 - A store into an address the queue holds changes memory but not the queue: a running loop keeps
   executing its old instructions until the queue is discarded.
@@ -56,12 +56,17 @@ cycles, and **E** its execute time:
 
 | Instruction | E (clocks) |
 | --- | --- |
-| Every instruction with no memory access (ALU, shifts, branches, jumps, system) | 2 — the 68000's microcycle (spec.md § Pipeline) |
+| Every instruction with no memory access (ALU, shifts, rotates, bit fields, bit operations, branches, jumps, system) | 2 — the 68000's microcycle (spec.md § Pipeline): ROL, ROR and ROLI are a shift's pass through the barrel shifter; EXTU, EXTS and INS one pass through it with the field mask and merge; BTST, BSET, BCLR and BCHG one ALU pass with the decoded bit |
+| CASE | 2, the compare, plus its table read in 4 × D: 12 clocks in range (2 fetches, 1 data cycle) and 8 out of range (2 fetches) |
 | Loads, stores, LINK, UNLK, MOVEM, SWAP, CAS | 0 — their execute stage is the data access, already in 4 × D |
 | MUL, MULH, MULHU | 18 (spec.md: 2 bits per cycle with Booth recoding) |
 | DIV, DIVU, REM, REMU | 34 (spec.md: 1 bit per cycle, "about 8.5 bus cycles") |
 | MULH/MULHU directly after a MUL of the same rs and rt; REM/REMU directly after a DIV/DIVU of the same signedness, rs and rt, the DIV having written neither | 2 — the paired result is ready, and its one cycle fits in the microcycle |
 | An exception or interrupt entry | 2, with no bus cycles (see below) |
+
+So the rotates, bit-field instructions and 32-bit bit operations take 8 clocks (2 fetches), the
+16-bit BTST, BSET, BCLR and BCHG 4 (1 fetch), and any of them 2 when replayed in loop mode. CASE
+is never replayed: it discards the queue.
 
 A bus cycle is 4 clocks (the 68000's bus shape, 500 ns at 8 MHz). The reading behind the formula:
 

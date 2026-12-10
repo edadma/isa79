@@ -31,6 +31,12 @@ Precise exceptions, the Popek–Goldberg rules, the software-refilled TLB, the f
 - **MOVEM**, a register-list load/store (68000; the 360's LM/STM), measured: calls 21% and trap paths 25% fewer bus cycles. It restarts from the beginning after a fault.
 - **DBNZ**, decrement and branch if not zero (the PDP-11's SOB, the 68000's DBcc), measured: counted loops 12–17% fewer bus cycles.
 - **LINK/UNLK**, the 68000's frame setup and teardown: about 2 halfwords saved per call in functions that need a frame pointer. SP and rd change only after the push completes, so a fault restarts it cleanly.
+- **CASE rs, bound**, the VAX-11/780's CASEL (1977): an unsigned bounds check and a jump through the table of 16-bit offsets that follows it, falling through past the table when out of range. A dense switch dispatches in 3 halfwords and 16 clocks instead of 10 and 44 (round 4).
+- **Bit fields, EXTU/EXTS/INS rd, rs, pos, width**, the PDP-10's LDB and DPB (1966): they take pte_set from 82 bytes to 50 and 36% of its time off (round 4).
+- **Rotates, ROL/ROR by a register and ROLI by an immediate**, the CDC 6600's circular shift (1964), the PDP-11's and the 68000's: a hash loop 27% faster (round 4). 32-bit forms only.
+- **BTST/BSET/BCLR/BCHG with the bit number in a register**, the 68000's, with 16-bit forms: bitmap allocation and freeing 14 bytes and 60 clocks shorter (round 4).
+
+Together the last four take 13% fewer bytes and 12% fewer clocks on round 4's eleven functions, for about 1.2k sites.
 
 ### Candidates under measurement
 
@@ -39,7 +45,6 @@ Precise exceptions, the Popek–Goldberg rules, the software-refilled TLB, the f
 | ALU operation with a memory operand | 68000, PDP-11 | Rejected (round 2): it applies in 4 of 10 routines, always as a compare, and saves 3% |
 | 16-bit encoding as the base, 32-bit as the escape | PDP-11 (16-bit words) | Kept (round 2): 32-bit-only encoding costs 52% more bus cycles |
 | 8 registers in 16-bit forms, 16 in 32-bit forms | PDP-11's 8 registers | Rejected (round 2): its 3% gain comes from wider fields, and it loses 15% on call-heavy code |
-| CASE, bit fields, rotates, bit operations by register number | VAX-11, PDP-10, CDC 6600, 68000 | Recommended (round 4), awaiting approval: 13% fewer bytes and 12% fewer clocks on eleven functions, for about 1.2k sites |
 | SETcc | 68000 Scc | Rejected (round 4): SLT and SLTU already do its work; it saves 4 bytes in eleven functions |
 
 Each must also fit the transistor budget and keep exceptions precise; a multi-register instruction, for instance, must be restartable from the start.
@@ -505,7 +510,7 @@ The 48K has 16 interchangeable 32-bit registers, a separate PC, four condition f
 | General registers | r0–r15, 32 bits; **r0 always reads 0**, writes are discarded |
 | Conventional roles (ABI, not hardware) | r14 = link register, r15 = stack pointer |
 | PC | 32 bits, not a general register; instructions are 2-byte aligned. A load, store or JALR whose base field names r0 addresses relative to the PC |
-| Condition flags | N, Z, C, V in STATUS. ALU operations and loads set N and Z; add, subtract, compare and shift set C and V; stores, branches and MOVEM leave them alone |
+| Condition flags | N, Z, C, V in STATUS. ALU operations and loads set N and Z; add, subtract, compare, shift and rotate set C and V; the bit operations (BTST, BSET, BCLR, BCHG) set Z alone, from the bit's old value; stores, branches, CASE and MOVEM leave them alone |
 | Modes | User and supervisor; one bit in STATUS |
 | Data types | 8-, 16-, 32-bit integers; signed and unsigned by instruction |
 | Byte order | Little-endian |
@@ -534,7 +539,7 @@ All share bits 1:0 = 11, a 5-bit major opcode in bits 6:2, rd in bits 10:7 and r
 | Format | Bits 31:15 | Used by |
 | --- | --- | --- |
 | R | rt (18:15), function (31:19) | Register–register ALU, multiply/divide, indexed loads, system |
-| I | signed 17-bit immediate | ALU with immediate, loads, JALR |
+| I | signed 17-bit immediate | ALU with immediate, loads, JALR, CASE (the bound), bit fields (pos, width − 1 and operation) |
 | S | signed 17-bit offset; rd field holds the value to store | Stores |
 | M | 16-bit register mask (30:15), load/store and direction bits | MOVEM, with rs as the base |
 | B | 21-bit offset in halfwords (±2 MB) in bits 31:11; condition in the rd field | Bcc |
@@ -549,11 +554,11 @@ Every bit of every encoding, flag rule, edge case, system register layout, excep
 
 ### 16-bit forms
 
-The 16-bit set was chosen by measuring hand-compiled C (rounds 1 and 2). Word loads and stores fill a whole quadrant, which buys them a 5-bit offset; SYSCALL #n takes 8 slots, and 6 of the 96 stay reserved for forms a larger corpus may earn.
+The 16-bit set was chosen by measuring hand-compiled C (rounds 1 and 2). Word loads and stores fill a whole quadrant, which buys them a 5-bit offset; SYSCALL #n takes 8 slots, the four bit operations 2, and 4 of the 96 stay reserved for forms a larger corpus may earn.
 
 | Form | Instructions | Fields |
 | --- | --- | --- |
-| Two-register | MV, ADD, ADDC, SUB, SUBC, AND, OR, XOR, SLL, SRL, SRA, CMP, JR, JALR, UNLK | rd, rs (rd is also a source) |
+| Two-register | MV, ADD, ADDC, SUB, SUBC, AND, OR, XOR, SLL, SRL, SRA, CMP, BTST, BSET, BCLR, BCHG, JR, JALR, UNLK | rd, rs (rd is also a source) |
 | Small immediate | ADDI rd, simm6; LI rd, simm6; CMPI rd, simm6; SLLI/SRLI/SRAI rd, uimm5 | rd, 6-bit immediate |
 | Stack | LW/SW rd, \[r15 + uimm6×4\] (0–252) | rd, 6-bit offset |
 | Short memory | LW/SW rd, \[rs + uimm5×4\] (0–124); LBU/SB rd, \[rs + uimm3\] | rd, rs, 5- or 3-bit offset |
@@ -563,18 +568,21 @@ The 16-bit set was chosen by measuring hand-compiled C (rounds 1 and 2). Word lo
 | Jump | J simm12×2 (±4 KB) | 12-bit offset |
 | Trap | SYSCALL #n (0–4095) | 12-bit trap number |
 
-LINK is 32-bit (I format: rd and a 17-bit frame size).
+LINK is 32-bit (I format: rd and a 17-bit frame size), and so are CASE, the bit fields and the rotates: round 4 found one halfword per use for a 16-bit ROLI, in one function.
 
 Every 16-bit instruction is an exact short form of a 32-bit one, so the decoder expands it rather than executing a second instruction set. The 360's 2/4/6-byte formats are the 1964 precedent for mixed lengths.
 
 ## Instruction set
 
-The 32-bit instruction set has 63 instructions (Bcc counted once; CMP is SUB with rd = r0), each justified by something C or the OS cannot do without, or by a measured saving in bus cycles.
+The 32-bit instruction set has 74 instructions (Bcc counted once; CMP is SUB with rd = r0), each justified by something C or the OS cannot do without, or by a measured saving in bus cycles.
 
 | Group | Instructions | Needed for |
 | --- | --- | --- |
 | Register ALU | ADD, ADDC, SUB, SUBC, AND, OR, XOR, SLL, SRL, SRA, SLT, SLTU, CMP, CLZ, SEXTB, SEXTH, ZEXTB, ZEXTH | Arithmetic is 32-bit only: extending loads widen `char` and `short`, narrow stores cut them back, and the four extensions (with 16-bit forms) handle casts and narrow variables kept in registers, as the 68000's EXT did; C's integer operators; ADDC/SUBC for multi-word arithmetic; SLT/SLTU give comparisons as values; CMP is SUB into r0, so it sets flags only; CLZ (count leading zeros) normalizes in float code and scans bitmaps |
-| Immediate ALU | ADDI, ANDI, ORI, XORI, SLTI, SLTIU, SLLI, SRLI, SRAI, CMPI | Constants in expressions without a spare register |
+| Rotates | ROL, ROR | Hashes and checksums; C's `(x << n) \| (x >> (32 − n))` as one instruction |
+| Bit operations | BTST, BSET, BCLR, BCHG (bit number in a register, taken mod 32; 16-bit forms) | `x & (1 << n)`, `x \|= 1 << n`, `x &= ~(1 << n)`, `x ^= 1 << n`: bitmaps, signal masks, free maps. Z gives the bit's old value, as on the 68000 |
+| Immediate ALU | ADDI, ANDI, ORI, XORI, SLTI, SLTIU, SLLI, SRLI, SRAI, ROLI, CMPI | Constants in expressions without a spare register |
+| Bit fields | EXTU, EXTS, INS rd, rs, pos, width | C bit fields, page-table entries and float unpacking: extract zero- or sign-extended, insert into rd. A field past bit 31 is illegal |
 | Constants and addresses | LUI, ADDPC | 32-bit constants; PC-relative addresses beyond ±64 KB (nearer data uses a load or store with base r0, meaning PC) |
 | Loads | LB, LBU, LH, LHU, LW, with offset, post-increment, pre-decrement and scaled-index \[rs + rt×size\] forms | char/short/int with C's sign and zero extension; `*p++`, pops |
 | Stores | SB, SH, SW, with offset, post-increment and pre-decrement forms. There is no indexed store: it would read three registers | Same widths; pushes |
@@ -582,6 +590,7 @@ The 32-bit instruction set has 63 instructions (Bcc counted once; CMP is SUB wit
 | Frames | LINK rd, #-size; UNLK rd | LINK pushes rd, copies SP into rd and subtracts the frame size from SP; UNLK undoes it. Frame-pointer functions: VLAs, alloca, frame-walking debuggers |
 | Branches | Bcc: EQ, NE, LT, GE, LE, GT, LO, HS, LS, HI, MI, PL, VS, VC, always | if/while/for with signed and unsigned compares |
 | Loops | DBNZ | Counted loops: decrement and branch if not zero |
+| Switch dispatch | CASE rs, bound | A dense `switch`: an unsigned bounds check and a jump through the table of 16-bit halfword offsets that follows the instruction; out of range falls through past the table to the default code |
 | Jumps | JAL, JALR | Calls, returns, function pointers, switch tables |
 | Multiply/divide | MUL, MULH, MULHU, DIV, DIVU, REM, REMU | C's `*`, `/`, `%`; 64-bit multiply |
 | Traps and atomics | SYSCALL #n, BREAK, SWAP, CAS | System calls (n, 0–4095, arrives in BADVADDR; plain SYSCALL is #0, with the call number in r1); debugger breakpoints; locks (SWAP, an atomic register–memory exchange); lock-free structures (CAS rd, rt, \[rs\]: if memory equals rd, store rt; rd receives the old value and Z says whether it stored). Both use a locked read-modify-write bus cycle |
@@ -593,6 +602,7 @@ The 32-bit instruction set has 63 instructions (Bcc counted once; CMP is SUB wit
 
 - No block moves, no memory-to-memory operations, no indirect addressing. Each would be a long instruction that holds off interrupts or complicates restart.
 - No floating point. It would be an external coprocessor or software.
+- No SETcc (the 68000's Scc). SLT, SLTU and SLTIU already give C's 0 or 1 for ordered compares; round 4 found it saving 4 bytes in eleven functions.
 - No ALU operations with a memory operand. Round 2 found them in 4 of 10 routines, always as a compare, worth 3% in all; they would break the load/store rule that keeps every instruction to one data access.
 
 ## Exceptions, interrupts and system registers
@@ -818,7 +828,7 @@ The board designer chooses the memory timing, when DTACK is asserted, and how th
 
 Three stages, hardwired: fetch; decode and register read; execute and memory. The execute stage takes 2 clocks for a simple instruction, the 68000's own microcycle. A 12-halfword instruction queue keeps fetch ahead of branches and 32-bit instructions, and keeps the halfwords it has already issued.
 
-**Loop mode:** a taken backward Bcc or DBNZ whose target is still in the queue restarts from the queue without fetching, so a loop of up to 12 halfwords leaves the bus free for data. The CDC 6600's instruction stack did the same in 1964. J, JR, JAL, JALR, SYSCALL, ERET, MTSR, XSR, every exception, and any other taken branch discard the queue. Code that rewrites the instructions of a running loop sees the old ones until the loop exits.
+**Loop mode:** a taken backward Bcc or DBNZ whose target is still in the queue restarts from the queue without fetching, so a loop of up to 12 halfwords leaves the bus free for data. The CDC 6600's instruction stack did the same in 1964. J, JR, JAL, JALR, CASE, SYSCALL, ERET, MTSR, XSR, every exception, and any other taken branch discard the queue. Code that rewrites the instructions of a running loop sees the old ones until the loop exits.
 
 Branches are not delayed. Reset starts at virtual 0x8000\_0000 (physical 0) in supervisor mode.
 
@@ -885,7 +895,7 @@ The blocks of the transistor budget below, arranged by the pipeline stage that u
 
 ## Transistor budget
 
-The estimate is 41–59k transistor sites, 60–87% of the 68000's \~68k; the middle of the range, about 50k, is a quarter smaller. These are hand estimates for NMOS depletion-load logic; the real figure comes from synthesising RTL with Yosys and counting sites from the netlist, then counting the 68000 the same way.
+The estimate is 42–60k transistor sites, 62–88% of the 68000's \~68k; the middle of the range, about 51k, is a quarter smaller. These are hand estimates for NMOS depletion-load logic; the real figure comes from synthesising RTL with Yosys and counting sites from the netlist, then counting the 68000 the same way.
 
 | Block | \~Sites (thousands) | Basis |
 | --- | --- | --- |
@@ -893,21 +903,21 @@ The estimate is 41–59k transistor sites, 60–87% of the 68000's \~68k; the mi
 | TLB, 32 entries | 10–13 | 832 associative cells, 480 data cells, match and drivers |
 | Register file, 15 × 32 bits | 4–6 | Two read ports, one write port |
 | Bus interface and pads | 3–4 | 58 signal pins, byte lanes, 16/32-bit assembly |
-| ALU, 32 bits | 2.5–3.5 | Manchester carry chain, logic functions, SLT, CLZ, index scaling |
-| PC, incrementer, branch adder | 2–3 | Separate adder so branches don't wait for the ALU |
+| ALU, 32 bits | 2.7–3.7 | Manchester carry chain, logic functions, SLT, CLZ, index scaling; a 5-to-32 decoder on the second input for the bit operations |
+| PC, incrementer, branch adder | 2.4–3.4 | Separate adder so branches don't wait for the ALU; CASE's bounds compare and table-entry path into the branch adder |
 | Prefetch queue and 16-bit expansion | 3.5–5.5 | 12 halfwords with loop-mode replay; 16→32-bit expansion PLA |
 | Pipeline latches and bypass | 2–4 | Two stage boundaries, one forwarding path |
 | System registers | 2–3 | 9 registers, mostly 32 bits |
-| Barrel shifter | 1.5–2 | 32 × 32 pass-transistor array |
+| Barrel shifter | 2.1–2.6 | 32 × 32 pass-transistor array, rotating; a width mask and merge with rd for the bit fields |
 | Multiply/divide unit | 2–3 | 64-bit shift register, Booth recoding for 2 bits per cycle, cycle counter, paired-result check |
 | Flags and MOVEM sequencer | \~1.5 | 4 flags and saved copy; 16-bit mask, priority encoder; CAS sequencing; DBNZ reuses the ALU and branch adder |
-| **Total** | **41–59** | **68000: \~68** |
+| **Total** | **42–60** | **68000: \~68** |
 
 The saving comes mostly from the 68000's microcode and nanocode ROMs and its complex addressing logic, which a hardwired load/store design does not need. Part of it is spent on the items below; the rest is margin against the hand estimates.
 
 ### What the headroom buys
 
-Each item passes the 1979 rule and makes the chip faster or the OS's job easier. Together they cost about 8–10k sites, already counted in the table above.
+Each item passes the 1979 rule and makes the chip faster or the OS's job easier. Together they cost about 9–11k sites, already counted in the table above.
 
 | Addition | Gain | \~Sites | Precedent |
 | --- | --- | --- | --- |
@@ -918,6 +928,7 @@ Each item passes the 1979 rule and makes the chip faster or the OS's job easier.
 | CAS, compare and swap | Lock-free lists and counters on multiprocessors | +0.3k | IBM System/370 CS (1970) |
 | Seven interrupt levels on three pins | Unix's spl levels map onto hardware | +0.3k, 1 pin | PDP-11 BR4–BR7 (1970); 68000 |
 | Indexed loads; paired MUL/DIV results | Array access; one divide for both / and % (round 2) | +0.4k | VAX-11/780; System/360 D; 68000 DIVU |
+| CASE, bit fields, rotates, bit operations by register number | 13% fewer bytes and 12% fewer clocks on eleven C functions (round 4) | +1.2k | VAX-11/780 CASEL (1977); PDP-10 LDB/DPB (1966); CDC 6600 circular shift; 68000 BTST/BSET/BCLR/BCHG |
 
 **Considered and left out:**
 
@@ -967,6 +978,10 @@ Every circuit in the 48K had run in a machine by 1979; what is new is only the c
 | Loop mode (replaying loops from the instruction queue) | CDC 6600 instruction stack (1964) |
 | Multiply at 2 bits per cycle | Modified Booth recoding (MacSorley, 1961); IBM System/360 Model 91 |
 | Count leading zeros | DEC PDP-10 JFFO (1966); CDC 6600 normalize |
+| Bounded jump through an inline offset table (CASE) | DEC VAX-11/780 CASEB/CASEW/CASEL (1977) |
+| Bit-field extract and insert (EXTU, EXTS, INS) | DEC PDP-10 LDB/DPB with byte pointers (1966) |
+| Rotate by a register or an immediate | CDC 6600 circular shift (1964); DEC PDP-11 ROL/ROR; Motorola 68000 ROL/ROR; a barrel shifter's wrap-around path |
+| Bit test, set, clear and change by a register-held bit number | Motorola 68000 BTST/BSET/BCLR/BCHG Dn |
 | Compare and swap | IBM System/370 CS (1970) |
 | Seven interrupt priority levels | DEC PDP-11 BR4–BR7 (1970); Motorola 68000 IPL pins (1979) |
 
@@ -984,7 +999,8 @@ Every need of a C compiler and a demand-paged, multi-user Unix is met by a named
 | `long long` | ADDC/SUBC with the carry flag, MULH/MULHU, register pairs |
 | `*`, `/`, `%` | MUL, DIV, DIVU, REM, REMU |
 | Pointers, arrays, `p++`, `*--sp` | Base + offset, post-increment, pre-decrement; scaled-index loads for a\[i\] |
-| Function pointers, `switch` tables | JALR |
+| Function pointers, `switch` tables | JALR; CASE for a dense `switch` |
+| Bit fields, rotates, single bits (`x \|= 1 << n`) | EXTU, EXTS, INS; ROL, ROR, ROLI; BTST, BSET, BCLR, BCHG |
 | Position-independent code and data | One-instruction PC-relative loads and stores (base r0) within ±64 KB; ADDPC beyond |
 | `setjmp`/`longjmp`, signals | All user state is in visible registers; nothing hidden to save |
 | Floating point | Software now; coprocessor opcodes trap so an FPU chip can be added later |
