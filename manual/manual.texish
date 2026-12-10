@@ -225,9 +225,9 @@ Computer Co.
 
 \tocsec{Section 1. Introduction}{}
 \tocpara{1.1}{General Description}{1-1}
-\tocpara{1.2}{Features}{1-2}
-\tocpara{1.3}{Design Rules}{1-3}
-\tocpara{1.4}{Signal Description}{1-4}
+\tocpara{1.2}{Features}{1-1}
+\tocpara{1.3}{Design Rules}{1-2}
+\tocpara{1.4}{Signal Description}{1-2}
 
 \tocsec{Section 2. Programmer's Model}{}
 \tocpara{2.1}{Introduction}{2-1}
@@ -236,42 +236,38 @@ Computer Co.
 \tocpara{2.4}{Status Register}{2-2}
 \tocpara{2.5}{Condition Codes}{2-2}
 \tocpara{2.6}{Privilege States}{2-3}
-\tocpara{2.7}{System Registers}{2-4}
+\tocpara{2.7}{System Registers}{2-3}
 
 \tocsec{Section 3. Data Organization and Addressing}{}
 \tocpara{3.1}{Data Types}{3-1}
 \tocpara{3.2}{Byte Order and Alignment}{3-1}
-\tocpara{3.3}{Register Indirect with Displacement}{3-3}
-\tocpara{3.4}{Postincrement and Predecrement}{3-4}
-\tocpara{3.5}{Indexed Addressing}{3-5}
-\tocpara{3.6}{Program Counter Relative Addressing}{3-6}
-\tocpara{3.7}{Instruction Length and the 16-Bit Forms}{3-7}
+\tocpara{3.3}{Register Indirect with Displacement}{3-2}
+\tocpara{3.4}{Postincrement and Predecrement}{3-2}
+\tocpara{3.5}{Indexed Addressing}{3-3}
+\tocpara{3.6}{Program Counter Relative Addressing}{3-3}
+\tocpara{3.7}{Instruction Length and the 16-Bit Forms}{3-4}
 
 \tocsec{Section 4. Instruction Set Summary}{}
 \tocpara{4.1}{Instruction Formats}{4-1}
-\tocpara{4.2}{Arithmetic and Logical Instructions}{4-3}
-\tocpara{4.3}{Load and Store Instructions}{4-6}
-\tocpara{4.4}{Program Control Instructions}{4-8}
-\tocpara{4.5}{System Control Instructions}{4-10}
-\tocpara{4.6}{The 16-Bit Forms}{4-12}
+\tocpara{4.2}{Arithmetic and Logical Instructions}{4-4}
+\tocpara{4.3}{Load and Store Instructions}{4-5}
+\tocpara{4.4}{Program Control Instructions}{4-5}
+\tocpara{4.5}{System Control Instructions}{4-6}
+\tocpara{4.6}{The 16-Bit Forms}{4-7}
 
 \tocsec{Section 5. Exception Processing}{}
 \tocpara{5.1}{Exception Entry and Return}{5-1}
-\tocpara{5.2}{Exception Causes and Priority}{5-3}
-\tocpara{5.3}{Interrupts}{5-5}
-\tocpara{5.4}{Reset}{5-6}
-\tocpara{5.5}{Tracing}{5-7}
+\tocpara{5.2}{Exception Causes and Priority}{5-2}
+\tocpara{5.3}{Interrupts}{5-3}
+\tocpara{5.4}{Reset}{5-3}
+\tocpara{5.5}{Tracing}{5-3}
 
 \tocsec{Section 6. Memory Management}{}
 \tocpara{6.1}{Address Map}{6-1}
 \tocpara{6.2}{The Translation Lookaside Buffer}{6-2}
-\tocpara{6.3}{Refilling the Buffer}{6-4}
-\tocpara{6.4}{Address Space Identifiers}{6-6}
-
-\tocsec{Section 7. Instruction Execution Times}{}
-\tocpara{7.1}{Bus Cycles and the Instruction Queue}{7-1}
-\tocpara{7.2}{Loop Mode}{7-3}
-\tocpara{7.3}{Execution Times}{7-4}
+\tocpara{6.3}{Refilling the Buffer}{6-3}
+\tocpara{6.4}{Address Space Identifiers}{6-3}
+\tocpara{6.5}{Page Protection and Faults}{6-4}
 \par}
 \vfill\eject
 
@@ -281,45 +277,99 @@ Computer Co.
 \tochead{Paragraph Number}{Page Number}
 {\set parskip {0}\set baselineskip {12}\set parfillskip {0pt}
 
+\tocsec{Section 7. Instruction Execution Times}{}
+\tocpara{7.1}{Bus Cycles and the Instruction Queue}{7-1}
+\tocpara{7.2}{Loop Mode}{7-2}
+\tocpara{7.3}{Execution Times}{7-2}
+
 \tocsec{Section 8. Instruction Descriptions}{}
 \tocpara{8.1}{Introduction}{8-1}
 \tocpara{8.2}{Notation}{8-1}
-\tocpara{8.3}{Instruction Descriptions}{8-3}
 
-\tocsec{Appendix A. Opcode Map}{A-1}
-\tocsec{Appendix B. Exception Vectors}{B-1}
+\tocsec{Appendix A. Opcode Map}{}
+\tocpara{A.1}{Major Opcodes}{A-1}
+\tocpara{A.2}{Function Fields}{A-1}
+\tocpara{A.3}{The 16-Bit Quadrants}{A-2}
+
+\tocsec{Appendix B. Exception Vectors}{}
+\tocpara{B.1}{Vector Addresses}{B-1}
+\tocpara{B.2}{Exception Codes}{B-1}
+
 \tocsec{Appendix C. Pin Assignments}{C-1}
 \par}
 
-\vskip 0.2in
+\vskip 0.3in
 \listtitle{LIST OF ILLUSTRATIONS}
 \tochead{Figure Number}{Page Number}
 {\set parskip {0}\set baselineskip {13}\set parfillskip {0pt}
 \vskip 6pt
+\tocfig{1-1}{Input and Output Signals}{1-3}
 \tocfig{2-1}{Programmer's Model}{2-1}
 \tocfig{2-2}{Status Register}{2-2}
-\tocfig{3-1}{Data Organization in Memory}{3-2}
+\tocfig{2-3}{The Status Register Stack}{2-2}
+\tocfig{2-4}{CAUSE Register}{2-4}
+\tocfig{2-5}{ENTRYHI and ENTRYLO Registers}{2-5}
+\tocfig{2-6}{INDEX, RANDOM and SID Registers}{2-5}
+\tocfig{3-1}{Data Organization in Memory}{3-1}
+\tocfig{3-2}{A 16-Bit Form and Its Expansion}{3-4}
 \tocfig{4-1}{Instruction Formats}{4-2}
-\tocfig{5-1}{The Status Register Stack on Exception Entry}{5-2}
+\tocfig{4-2}{16-Bit Formats}{4-3}
 \tocfig{6-1}{Address Map}{6-1}
-\tocfig{6-2}{Translation Buffer Entry}{6-3}
-\tocfig{7-1}{The Instruction Queue}{7-2}
-\tocfig{C-1}{Pin Assignments, 64-Pin Package}{C-1}
+\tocfig{6-2}{Virtual and Physical Addresses}{6-2}
+\tocfig{C-1}{Pin Assignments}{C-1}
 \par}
+\vfill\eject
 
-\vskip 0.2in
+\vskip 0.3in
 \listtitle{LIST OF TABLES}
 \tochead{Table Number}{Page Number}
-{\set parskip {0}\set baselineskip {13}\set parfillskip {0pt}
+{\set parskip {0}\set baselineskip {12}\set parfillskip {0pt}
 \vskip 6pt
-\tocfig{2-1}{Condition Codes}{2-2}
+\tocfig{2-1}{Condition Codes}{2-3}
 \tocfig{2-2}{System Registers}{2-4}
-\tocfig{4-1}{Major Opcodes}{4-2}
-\tocfig{4-2}{Branch Conditions}{4-9}
-\tocfig{5-1}{Exception Codes}{5-3}
-\tocfig{5-2}{Exception Priority}{5-4}
-\tocfig{7-1}{Instruction Execution Times}{7-4}
-\tocfig{B-1}{Exception Vectors}{B-1}
+\tocfig{3-1}{Data Types}{3-1}
+\tocfig{3-2}{Register Indirect with Displacement, Examples}{3-2}
+\tocfig{3-3}{Postincrement and Predecrement, Examples}{3-3}
+\tocfig{3-4}{Indexed Addressing, Examples}{3-3}
+\tocfig{3-5}{Instruction Length}{3-4}
+\tocfig{4-1}{Major Opcodes}{4-1}
+\tocfig{4-2}{Register Arithmetic and Logical Instructions}{4-4}
+\tocfig{4-3}{Immediate Arithmetic and Logical Instructions}{4-4}
+\tocfig{4-4}{Load and Store Instructions}{4-5}
+\tocfig{4-5}{Program Control Instructions}{4-6}
+\tocfig{4-6}{Branch Conditions}{4-6}
+\tocfig{4-7}{System Control Instructions}{4-6}
+\tocfig{4-8}{Quadrant 0 Forms}{4-7}
+\tocfig{4-9}{Quadrant 1 Two-Register Forms}{4-7}
+\tocfig{4-10}{Quadrant 1 Immediate, Stack, Loop and Auto-Modify Forms}{4-7}
+\tocfig{4-11}{Quadrant 1 One-Register Group}{4-8}
+\tocfig{4-12}{Quadrant 2 Forms}{4-8}
+\tocfig{4-13}{Forms with the Same Expansion}{4-8}
+\tocfig{5-1}{Exception Vectors}{5-1}
+\tocfig{5-2}{Exception Codes}{5-2}
+\tocfig{5-3}{State After Reset}{5-3}
+\tocfig{6-1}{A TLB Entry}{6-2}
+\tocfig{6-2}{Translation Exceptions}{6-4}
+\tocfig{7-1}{Execute Time E}{7-2}
+\tocfig{7-2}{Loops With and Without Loop Mode}{7-2}
+\tocfig{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}{7-3}
+\tocfig{7-4}{Load, Store and Multiple-Word Instructions}{7-3}
+\tocfig{7-5}{Multiply and Divide Instructions}{7-4}
+\tocfig{7-6}{System Control Instructions}{7-4}
+\tocfig{7-7}{Exception Paths}{7-4}
+\tocfig{8-1}{Notation}{8-1}
+\tocfig{8-2}{Condition Code Entries}{8-1}
+\tocfig{8-3}{Assembler Aliases}{8-2}
+\tocfig{A-1}{Major Opcode Map}{A-1}
+\tocfig{A-2}{Function Map of Major Opcode 0 (OP)}{A-1}
+\tocfig{A-3}{Function Map of Major Opcode 27 (SYS)}{A-2}
+\tocfig{A-4}{Quadrant 0 Map}{A-2}
+\tocfig{A-5}{Quadrant 1 Map}{A-3}
+\tocfig{A-6}{Quadrant 2 Map}{A-3}
+\tocfig{B-1}{Vector Addresses}{B-1}
+\tocfig{B-2}{Exception Codes}{B-1}
+\tocfig{C-1}{Pins 1 through 32}{C-2}
+\tocfig{C-2}{Pins 33 through 64}{C-3}
 \par}
 \vfill\eject
 
