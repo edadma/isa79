@@ -88,15 +88,15 @@ no pages: each is described on the page of the instruction it stands for.
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}ALIAS}&{\sansbold{7.5}STANDS FOR}&{\sansbold{7.5}SEE}\cr
 \noalign{\hrule height:0.6}
-MV rd, rs&ADD rd, rs, r0&ADD\cr
-LI rd, imm&ADDI rd, r0, imm&ADDI\cr
-CMP rs, rt&SUB r0, rs, rt&SUB\cr
-TST rs&OR r0, rs, r0&OR\cr
-NOP&ADD r0, r0, r0&ADD\cr
-J target&JAL r0, target&JAL\cr
-CALL target&JAL r14, target&JAL\cr
-JR rs&JALR r0, [rs]&JALR\cr
-RET&JALR r0, [r14]&JALR\cr
+\tt{MV rd, rs}&\tt{ADD rd, rs, r0}&ADD\cr
+\tt{LI rd, imm}&\tt{ADDI rd, r0, imm}&ADDI\cr
+\tt{CMP rs, rt}&\tt{SUB r0, rs, rt}&SUB\cr
+\tt{TST rs}&\tt{OR r0, rs, r0}&OR\cr
+\tt{NOP}&\tt{ADD r0, r0, r0}&ADD\cr
+\tt{J target}&\tt{JAL r0, target}&JAL\cr
+\tt{CALL target}&\tt{JAL r14, target}&JAL\cr
+\tt{JR rs}&\tt{JALR r0, [rs]}&JALR\cr
+\tt{RET}&\tt{JALR r0, [r14]}&JALR\cr
 \noalign{\hrule height:0.6}
 }}}
 \caption{Table}{8-3}{Assembler Aliases}\label{tab:aliases}
