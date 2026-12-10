@@ -11,7 +11,7 @@ decades allowed in. Every hardware feature has a precedent in a machine shipped 
 
 Headline: 16 × 32-bit registers, 16/32-bit instructions with every common operation in 16 bits,
 precise exceptions, a software-refilled 32-entry TLB for demand-paged Unix, and a loop mode that
-runs short loops 1.6–2× as fast as the 68000 on the same memory, in an estimated 41–59k transistor
+runs short loops 1.6–2× as fast as the 68000 on the same memory, in an estimated 42–60k transistor
 sites.
 
 ## Building
