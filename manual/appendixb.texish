@@ -3,9 +3,9 @@
 \section{B}{Exception Vectors}
 \def footline {\footrule{\folio}}
 
-\appendixopener{B}{Exception Vectors}
+\appendixopener{B}{Exception Vectors}\label{app:vectors}
 
-This appendix lists the exception vectors and the exception codes for reference. Section 5 describes
+This appendix lists the exception vectors and the exception codes for reference. Section \ref{sec:exceptions} describes
 how the processor takes an exception.
 
 \para{B.1}{Vector Addresses}
@@ -23,10 +23,10 @@ processor's address space.
 0x00_0080&0x8000_0080&Every other exception, including a TLB miss in supervisor mode\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table B-1. Vector Addresses}
+\caption{Table}{B-1}{Vector Addresses}\label{tab:vectoraddrs}
 
 \para{B.2}{Exception Codes}
-The code of an exception is written to CAUSE when the processor takes it. Table B-2 gives, for each
+The code of an exception is written to CAUSE when the processor takes it. Table \ref{tab:codes} gives, for each
 code, the exception, the virtual address of the vector that the processor takes, and the cause. Codes
 14 through 31 are reserved. BADVADDR receives the faulting virtual address for codes 1 through 6, and
 the number of the call for code 9; for every other code it is not written. Paragraph 5.2 gives the
@@ -53,8 +53,8 @@ priority of the exceptions.
 13&Coprocessor&0x8000_0080&Major opcode 28\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table B-2. Exception Codes}
+\caption{Table}{B-2}{Exception Codes}\label{tab:codes}
 
 A TLB miss in supervisor mode takes the vector 0x8000_0080, not the vector shown for code 1. Reset
-takes the vector 0x8000_0000, as Table B-1 shows.
+takes the vector 0x8000_0000, as Table \ref{tab:vectoraddrs} shows.
 \vfill\eject

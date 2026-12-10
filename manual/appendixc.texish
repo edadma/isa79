@@ -3,9 +3,9 @@
 \section{C}{Pin Assignments}
 \def footline {\footrule{\folio}}
 
-\appendixopener{C}{Pin Assignments}
+\appendixopener{C}{Pin Assignments}\label{app:pins}
 
-The processor is housed in a 64-pin dual in-line package. Figure C-1 shows the package. Pin 1 is at the
+The processor is housed in a 64-pin dual in-line package. Figure \ref{fig:package} shows the package. Pin 1 is at the
 top left, and the numbering runs counter-clockwise: down the left side to pin 32, and up the right side
 to pin 64. The notch marks the top of the package.
 
@@ -30,10 +30,10 @@ master holds the bus. Pins 20 and 21 are reserved for a coprocessor interface an
   \pr{49}{VCC}\pr{50}{A21}\pr{51}{A22}\pr{52}{A23}\pr{53}{GND}\pr{54}{D15}\pr{55}{D14}\pr{56}{D13}
   \pr{57}{D12}\pr{58}{D11}\pr{59}{D10}\pr{60}{D9}\pr{61}{D8}\pr{62}{D7}\pr{63}{D6}\pr{64}{D5}
 }}
-\caption{Figure C-1. Pin Assignments}
+\caption{Figure}{C-1}{Pin Assignments}\label{fig:package}
 \vfill\eject
 
-Tables C-1 and C-2 give the pins in order of their numbers.
+Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their numbers.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -74,7 +74,7 @@ Tables C-1 and C-2 give the pins in order of their numbers.
 32&A4&Out, three-state&\textendash&Address bit 4\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table C-1. Pins 1 through 32}
+\caption{Table}{C-1}{Pins 1 through 32}\label{tab:pinslow}
 \vfill\eject
 
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -115,5 +115,5 @@ Tables C-1 and C-2 give the pins in order of their numbers.
 64&D5&Bidirectional, three-state&\textendash&Data bit 5\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table C-2. Pins 33 through 64}
+\caption{Table}{C-2}{Pins 33 through 64}\label{tab:pinshigh}
 \vfill\eject

@@ -48,15 +48,21 @@
 
 // ===== Headings ===========================================================================
 
-// A paragraph heading in the period's decimal numbering: "2.1 INTRODUCTION".
-\def para n t {\par\medskip\noindent{\sansbold{10}\hbox to:0.45in{\n\hfil}\upcase{\t}}\par\nobreak\noindent}
+// A paragraph heading in the period's decimal numbering: "2.1 INTRODUCTION". It makes its number
+// the one a following \label binds, and files itself into the contents list "toc" at the level its
+// number's depth gives (2 for 6.3, 3 for 1.4.1), so the entry learns the page the heading lands on.
+\def para n t {\set currentlabel {\n}\set currentlabeltype {Paragraph}\set currentlabelname {\t}\par\medskip\noindent{\sansbold{10}\hbox to:0.45in{\n\hfil}\addcontentsline{toc}{\size{\split{\n}{.}}}{\n}{\t}\upcase{\t}}\par\nobreak\noindent}
 
-// A section or appendix opener: the kind and number, then the name, centred between rules.
-\def openerof kind n t {\hrule height:2\vskip 16pt\centerline{\sansbold{13}\kind{} \n}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule height:0.6\vskip 14pt}
+// A section or appendix opener: the kind and number, then the name, centred between rules. The
+// number is the one a following \label binds, and the opener files a level-1 entry into "toc".
+\def openerof kind n t {\set currentlabel {\n}\set currentlabeltype {\kind}\set currentlabelname {\t}\hrule height:2\vskip 16pt\centerline{\sansbold{13}\kind{} \n}\addcontentsline{toc}{1}{\n}{\t}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule height:0.6\vskip 14pt}
 \def opener n t {\openerof{SECTION}{\n}{\t}}
 \def appendixopener n t {\openerof{APPENDIX}{\n}{\t}}
 
-\def caption t {\par\smallskip\centerline{\sansbold{8.5}\t}\medskip}
+// A caption, "Figure 6-1. Address Map": the kind (Figure or Table), the number and the title. The
+// number is the one a following \label binds, and the caption files itself into "lof" (a figure) or
+// "lot" (a table) under the optional short title, or the title when none is given.
+\def caption [short:] kind n t {\set currentlabel {\n}\set currentlabeltype {\kind}\set currentlabelname {\t}\par\smallskip\centerline{\sansbold{8.5}\kind{} \n. \t\addcontentsline{\if {\= {\kind} {Figure}}lof\else lot\fi}{1}{\n}{\if {\short}\short\else\t\fi}}\medskip}
 
 // ===== Instruction formats ================================================================
 // formats.texish defines each format as \bitformat{width}{cells}; the cells are \bitfield{hi}{lo}
@@ -342,7 +348,7 @@ Computer Co.
 \tocfig{4-8}{Quadrant 0 Forms}{4-7}
 \tocfig{4-9}{Quadrant 1 Two-Register Forms}{4-7}
 \tocfig{4-10}{Quadrant 1 Immediate, Stack, Loop and Auto-Modify Forms}{4-7}
-\tocfig{4-11}{Quadrant 1 One-Register Group}{4-8}
+\tocfig{4-11}{Quadrant 1 One-Register Group}{4-7}
 \tocfig{4-12}{Quadrant 2 Forms}{4-8}
 \tocfig{4-13}{Forms with the Same Expansion}{4-8}
 \tocfig{5-1}{Exception Vectors}{5-1}
@@ -354,7 +360,7 @@ Computer Co.
 \tocfig{7-2}{Loops With and Without Loop Mode}{7-2}
 \tocfig{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}{7-3}
 \tocfig{7-4}{Load, Store and Multiple-Word Instructions}{7-3}
-\tocfig{7-5}{Multiply and Divide Instructions}{7-4}
+\tocfig{7-5}{Multiply and Divide Instructions}{7-3}
 \tocfig{7-6}{System Control Instructions}{7-4}
 \tocfig{7-7}{Exception Paths}{7-4}
 \tocfig{8-1}{Notation}{8-1}

@@ -3,12 +3,12 @@
 \section{5}{Exception Processing}
 \def footline {\footrule{\folio}}
 
-\opener{5}{Exception Processing}
+\opener{5}{Exception Processing}\label{sec:exceptions}
 
 \para{5.1}{Exception Entry and Return}
 An exception is an event that makes the processor stop the program it is running and begin a handler
 in supervisor state. Traps, faults and interrupts are all exceptions, and each has one of the codes of
-Table 5-2. Every exception is precise: the instructions before the one that caused it have completed,
+Table \ref{tab:excodes}. Every exception is precise: the instructions before the one that caused it have completed,
 and the instruction that caused it and all those after it have not. An instruction that faults has
 changed nothing: not its destination register, not its base register, not the condition codes, and not
 memory, for the write of a store never starts once its translation has failed. EPC names the
@@ -22,14 +22,14 @@ instruction, or, for an interrupt, the address of the next instruction to run, o
 exception, the address of the instruction after the traced one. A SYSCALL or BREAK leaves EPC naming
 itself.
 
-2. The STATUS stack is pushed, as Figure 2-3 shows: the processor enters the supervisor state with
+2. The STATUS stack is pushed, as Figure \ref{fig:statusstack} shows: the processor enters the supervisor state with
 interrupts disabled and tracing off, and the condition codes keep their values.
 
 3. CAUSE is written with the exception code. BADVADDR and the VPN field of ENTRYHI are written for the
-exceptions that Table 5-2 and paragraph 6.5 name.
+exceptions that Table \ref{tab:excodes} and paragraph 6.5 name.
 
 4. The instruction queue is discarded, and the processor fetches its next instruction from the vector
-of Table 5-1.
+of Table \ref{tab:vectors}.
 
 \smallskip
 No register other than EPC, STATUS, CAUSE, BADVADDR and ENTRYHI changes, and nothing is written to
@@ -47,20 +47,20 @@ held in SCRATCH (paragraph 2.7), so that the handler has a stack without a spare
 0x00_0080&0x8000_0080&Every other exception, including a TLB miss in supervisor mode\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 5-1. Exception Vectors}
+\caption{Table}{5-1}{Exception Vectors}\label{tab:vectors}
 
 The vectors lie in the kernel window (paragraph 6.1), so that fetching from them never needs the
 translation lookaside buffer. The code at the user-mode TLB miss vector has 64 bytes before the general
 vector begins; paragraph 6.3 describes the work it does. At the general vector the handler reads CAUSE
 to learn which exception occurred.
 
-The ERET instruction (see ERET in Section 8) returns from an exception. It pops the STATUS stack, so
+The ERET instruction (see ERET in Section \ref{sec:instructions}) returns from an exception. It pops the STATUS stack, so
 that the current level becomes the previous level and the previous level becomes the old level, and
 it loads PC from EPC. The mode, interrupt enable, trace bit and condition codes of the interrupted
 program come back as they were, without the handler having saved them. ERET is privileged. If the
 restored mode cannot reach the address in EPC, the fetch at that address faults. After a SYSCALL or
 BREAK, the handler adds 2 to EPC, and 2 more when the L bit of CAUSE is set, before it executes ERET
-to continue after the instruction (see SYSCALL and BREAK in Section 8).
+to continue after the instruction (see SYSCALL and BREAK in Section \ref{sec:instructions}).
 
 The stack has three levels so that a handler may take a second exception before it has saved
 anything. A system call from a user program, for example, pushes the user level; if the handler then
@@ -72,10 +72,10 @@ saved EPC destroys it, and the first exception can no longer be resumed.
 
 
 \para{5.2}{Exception Causes and Priority}
-Table 5-2 lists the exceptions. Codes 14 through 31 are reserved. BADVADDR receives the faulting
+Table \ref{tab:excodes} lists the exceptions. Codes 14 through 31 are reserved. BADVADDR receives the faulting
 virtual address when the table says Address, and the number of the call for a system call; for every
 other exception it is not written. CAUSE also records, in the W and F bits, whether the access was a
-write and whether it was an instruction fetch (Figure 2-4).
+write and whether it was an instruction fetch (Figure \ref{fig:cause}).
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -98,7 +98,7 @@ write and whether it was an instruction fetch (Figure 2-4).
 13&Coprocessor&Major opcode 28&Not written\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 5-2. Exception Codes}
+\caption{Table}{5-2}{Exception Codes}\label{tab:excodes}
 
 At most one exception is taken at a time. When several are possible together, the first of the
 following wins.
@@ -141,13 +141,13 @@ is taken. A handler that allows nesting saves STATUS, raises the mask to its own
 interrupts again. The mask is changed with MTSR or XSR, which discard the instruction queue, so that
 the new mask is in force from the next instruction.
 
-The WAIT instruction (see WAIT in Section 8) stops the processor issuing instructions until an
+The WAIT instruction (see WAIT in Section \ref{sec:instructions}) stops the processor issuing instructions until an
 interrupt above the mask is pending, whether or not IE is set. If IE is set, the interrupt is taken
 with EPC naming the instruction after WAIT; if IE is clear, execution continues after WAIT.
 \medskip
 
 \para{5.4}{Reset}
-The RESET pin, with HALT, puts the processor in the state of Table 5-3 and starts it at physical
+The RESET pin, with HALT, puts the processor in the state of Table \ref{tab:resetstate} and starts it at physical
 address 0, which is virtual address 0x8000_0000. The reset handler must set r15 and SCRATCH, fill the
 translation lookaside buffer as needed, and lower the interrupt mask before it enables interrupts.
 
@@ -167,7 +167,7 @@ EPC, CAUSE, BADVADDR, SCRATCH&Undefined\cr
 ENTRYHI, ENTRYLO, INDEX&Undefined\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 5-3. State After Reset}
+\caption{Table}{5-3}{State After Reset}\label{tab:resetstate}
 \medskip
 
 \para{5.5}{Tracing}

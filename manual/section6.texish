@@ -3,10 +3,10 @@
 \section{6}{Memory Management}
 \def footline {\footrule{\folio}}
 
-\opener{6}{Memory Management}
+\opener{6}{Memory Management}\label{sec:mmu}
 
 \para{6.1}{Address Map}
-The processor forms 32-bit addresses, which fall in three ranges (Figure 6-1). Addresses 0x0000_0000
+The processor forms 32-bit addresses, which fall in three ranges (Figure \ref{fig:addrmap}). Addresses 0x0000_0000
 through 0x7FFF_FFFF are virtual, in both user and supervisor state, and are translated through the
 translation lookaside buffer, the TLB (paragraph 6.2). Addresses 0x8000_0000 through 0x80FF_FFFF are the
 \italic{kernel window}. They are usable in the supervisor state only, and they are not translated: the
@@ -32,7 +32,7 @@ address bits the processor does not implement are never silently ignored.
   \lab{296}{66}{PHYSICAL = LOW 24 BITS}
   \lab{296}{32}{USER AND SUPERVISOR}
 }}
-\caption{Figure 6-1. Address Map (not to scale)}
+\caption[Address Map]{Figure}{6-1}{Address Map (not to scale)}\label{fig:addrmap}
 
 The kernel, the exception vectors and the page tables belong in the kernel window, so that fetching a
 vector or reading a page table never needs the TLB, and the refill handler can never miss.
@@ -44,7 +44,7 @@ Physical memory is 16 MB: 4,096 frames of 4 KB.
 Translation is done by a 32-entry, fully associative buffer, the TLB, with pages of 4 KB. A virtual
 address is a 20-bit virtual page number, the VPN, in bits 31:12, and a 12-bit offset in the page in
 bits 11:0. The TLB replaces the VPN with a 12-bit physical frame number, the PFN, and the offset is
-unchanged (Figure 6-2).
+unchanged (Figure \ref{fig:vtop}).
 
 \medskip
 {\set cw {13}\def fieldlabel n {{\sansreg{7}\n}}
@@ -55,9 +55,9 @@ unchanged (Figure 6-2).
 \centerline{\bitformat{24}{\bitfield{23}{12}{PFN}\bitfield{11}{0}{offset in page}}}
 }
 \vskip 10pt
-\caption{Figure 6-2. Virtual and Physical Addresses}
+\caption{Figure}{6-2}{Virtual and Physical Addresses}\label{fig:vtop}
 
-Each entry holds the parts of Table 6-1. An access matches an entry when the VPN of the address equals
+Each entry holds the parts of Table \ref{tab:tlbentry}. An access matches an entry when the VPN of the address equals
 the VPN of the entry and either the ASID of the entry equals the current ASID (paragraph 6.4) or G is
 set. The entry that matches supplies the frame. If it has V clear, the TLB invalid exception is raised;
 if the access is a write and it has W clear, the TLB modified exception is raised; if no entry matches,
@@ -76,11 +76,11 @@ W&1&Writable; a write with W clear raises the TLB modified exception\cr
 G&1&Global; the entry matches every ASID\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 6-1. A TLB Entry}
+\caption{Table}{6-1}{A TLB Entry}\label{tab:tlbentry}
 
-An entry is written from the registers ENTRYHI and ENTRYLO (Figure 2-5): ENTRYHI supplies the VPN and
+An entry is written from the registers ENTRYHI and ENTRYLO (Figure \ref{fig:entryregs}): ENTRYHI supplies the VPN and
 the ASID, and ENTRYLO the PFN and V, W and G. Three privileged instructions use the buffer, and each
-is described in Section 8.
+is described in Section \ref{sec:instructions}.
 
 \smallskip
 \tt{TLBP} searches the TLB for the entry that matches ENTRYHI. It sets INDEX to the slot of the match
@@ -107,7 +107,7 @@ the operating system keeps in memory. The format of the page table is the choice
 system; the processor never reads it.
 
 A TLB miss in user mode has a vector of its own, 0x8000_0040. A TLB miss in supervisor mode, on a user address, goes to the general vector, 0x8000_0080
-(Table 5-1). On the miss the processor writes the number of the faulting page into the VPN field of
+(Table \ref{tab:vectors}). On the miss the processor writes the number of the faulting page into the VPN field of
 ENTRYHI and leaves the ASID, so that ENTRYHI already holds the tag that TLBWR needs. The refill handler
 therefore does the following.
 
@@ -155,7 +155,7 @@ invalid or TLB modified exception writes the VPN field alone.
 \medskip
 
 \para{6.5}{Page Protection and Faults}
-Four exceptions arise from translation (Table 6-2). Each is raised before the instruction that caused
+Four exceptions arise from translation (Table \ref{tab:translexc}). Each is raised before the instruction that caused
 it has changed anything, and EPC names that instruction, so that after the handler has dealt with the
 cause, ERET runs the instruction again. The fault may be on an instruction fetch, when F is set in
 CAUSE, or on a data access, when F is clear; for a write, W is set. For a store, the write never
@@ -174,7 +174,7 @@ TLB invalid&2&0x8000_0080&Address&Page of the address\cr
 TLB modified&3&0x8000_0080&Address&Page of the address\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 6-2. Translation Exceptions}
+\caption{Table}{6-2}{Translation Exceptions}\label{tab:translexc}
 
 \italic{Protection}, code 5, is raised by a user-mode access to 0x8000_0000 or above, and by any access,
 in either state, to 0x8100_0000 or above. BADVADDR holds the address. The TLB is not consulted and ENTRYHI

@@ -7,13 +7,13 @@
 \section{2}{Programmer's Model}
 \def footline {\footrule{\folio}}
 
-\opener{2}{Programmer's Model}
+\opener{2}{Programmer's Model}\label{sec:model}
 
 \para{2.1}{Introduction}
 The programmer's model of the 48K consists of sixteen 32-bit general registers, a 32-bit program
-counter, and a 32-bit status register, as shown in Figure 2-1. The general registers hold data and
+counter, and a 32-bit status register, as shown in Figure \ref{fig:model}. The general registers hold data and
 addresses alike. The processor operates in one of two privilege states, the user state and the
-supervisor state. The registers of Figure 2-1 are available in both; the system registers described
+supervisor state. The registers of Figure \ref{fig:model} are available in both; the system registers described
 in paragraph 2.7 are available in the supervisor state only.
 
 \para{2.2}{General Registers}
@@ -63,7 +63,7 @@ r14 holds the return address of a subroutine call and r15 is the stack pointer.
   \at anchor:center {\calc{rx + rw / 2} \calc{4 + rh / 2}}{{\sansreg{6}SYSTEM REGISTERS SR0\textendash{}SR9 (PARAGRAPH 2.7)}}
   \sidelabel{\calc{4 + rh / 2}}{SR}{SUPERVISOR STATE ONLY}
 }}
-\caption{Figure 2-1. Programmer's Model}
+\caption{Figure}{2-1}{Programmer's Model}\label{fig:model}
 \vfill\eject
 
 // ==========================================================================================
@@ -79,7 +79,7 @@ bits long and are aligned on halfword boundaries, so bit 0 of the PC is always z
 PC holds \tt{0x80000000}, which the address map places at physical address 0.
 
 \para{2.4}{Status Register}
-The status register (STATUS, Figure 2-2) holds the condition codes, the privilege state, the trace
+The status register (STATUS, Figure \ref{fig:status}) holds the condition codes, the privilege state, the trace
 and interrupt-enable bits, and the interrupt mask. The low 21 bits form three 7-bit levels, a small
 stack. The current level, bits 6:0, governs the processor now. When an exception is taken the stack
 is pushed: the previous level moves to the old level, the current level to the previous level, and
@@ -93,11 +93,11 @@ translation miss on a user address before an exception handler has saved STATUS.
 }
 \smallskip
 \centerline{\sansreg{7.5}S = Supervisor state\hskip 1.5em E = Interrupts enabled\hskip 1.5em T = Trace\hskip 1.5em IPL = Interrupt mask, 0\textendash{}7}
-\caption{Figure 2-2. Status Register}
+\caption{Figure}{2-2}{Status Register}\label{fig:status}
 
 Bits 31:24 read as zero, and writes to them are ignored. The old and previous levels have the same
 layout as the current level, bits 6:0. The interrupt mask, bits 23:21, is the lowest interrupt level
-not accepted; a level 7 interrupt is accepted whatever the mask. Figure 2-3 shows how the levels
+not accepted; a level 7 interrupt is accepted whatever the mask. Figure \ref{fig:statusstack} shows how the levels
 move on exception entry and on return. The flags of the interrupted program are kept at each level,
 and the old level's previous contents are discarded when an exception pushes the stack.
 
@@ -127,12 +127,12 @@ and the old level's previous contents are discarded when an exception pushes the
   \at anchor:west {376 44}{{\sansreg{6.5}PREVIOUS \larrow{} OLD}}
   \at anchor:west {376 22}{{\sansreg{6.5}OLD UNCHANGED}}
 }}
-\caption{Figure 2-3. The Status Register Stack}
+\caption{Figure}{2-3}{The Status Register Stack}\label{fig:statusstack}
 
 \para{2.5}{Condition Codes}
 The four condition codes occupy bits 3:0 of the current level, in the order of the condition code
 register of other processors of the period, so that the sixteen branch conditions keep their familiar
-meanings. Table 2-1 gives the rule for each.
+meanings. Table \ref{tab:ccodes} gives the rule for each.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -145,7 +145,7 @@ meanings. Table 2-1 gives the rule for each.
 0&C Carry&To the carry out of bit 31 by an add, or to the borrow by a subtract.\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 2-1. Condition Codes}
+\caption{Table}{2-1}{Condition Codes}\label{tab:ccodes}
 
 All arithmetic and logical operations, and the loads, set N and Z from their result, so that a loop
 over a string or a list needs no separate test. Additions, subtractions, comparisons and shifts set C
@@ -163,7 +163,7 @@ The processor is in the supervisor state when bit 6 of the current level of STAT
 the user state when it is clear. The S bit is also presented on the signal SUP with every bus cycle.
 The operating system runs in the supervisor state; the programs it controls run in the user state.
 
-\italic{The user state.} A program in the user state has the registers of Figure 2-1 and may execute
+\italic{The user state.} A program in the user state has the registers of Figure \ref{fig:model} and may execute
 every instruction except the privileged instructions. There are eight privileged instructions: ERET,
 WAIT, MFSR, MTSR, XSR, TLBP, TLBWI and TLBWR. The attempt to execute one in the user state raises the
 privileged instruction exception, code 8; the instruction has no other effect. The system registers
@@ -176,7 +176,7 @@ and raises the system call exception, code 9, with the 12-bit number of the requ
 user program to 0x80000000 or above raises the protection exception, code 5. The supervisor state may
 also address 0x80000000 through 0x80FFFFFF, which is not translated: the physical address is the low 24
 bits of the virtual address. An access in either state to 0x81000000 or above raises the protection
-exception. Section 6 describes the address map.
+exception. Section \ref{sec:mmu} describes the address map.
 
 \italic{Changing state.} The processor enters the supervisor state when it takes an exception, which
 sets S in the new current level, and returns to the state of the interrupted program with ERET, which
@@ -193,7 +193,7 @@ The ten system registers, SR0 through SR9, hold the state of exception processin
 management. They are available only in the supervisor state, and only through three privileged
 instructions: \tt{MFSR rd, SR} copies a system register to rd, \tt{MTSR SR, rs} copies rs to a system
 register, and \tt{XSR rd, SR} exchanges rd and a system register. In the assembler the registers are
-named as in Table 2-2. A write by MTSR or XSR to a register marked read-only changes nothing and is not
+named as in Table \ref{tab:sysregs}. A write by MTSR or XSR to a register marked read-only changes nothing and is not
 an error. A register number from 10 through 15 is illegal and raises the illegal instruction exception,
 code 7.
 
@@ -214,7 +214,7 @@ code 7.
 9&SID&Read-only&Chip identification\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 2-2. System Registers}
+\caption{Table}{2-2}{System Registers}\label{tab:sysregs}
 
 \italic{STATUS} (SR0) is described in paragraphs 2.4 and 2.5.
 
@@ -225,7 +225,7 @@ exception, the address of the faulting instruction. A SYSCALL or BREAK leaves EP
 is a single register: a second exception taken before a handler has saved it destroys it. Bit 0 of EPC
 reads as zero, so that ERET always resumes at an even address.
 
-\italic{CAUSE} (SR2) holds the reason for the last exception, in the format of Figure 2-4. The code
+\italic{CAUSE} (SR2) holds the reason for the last exception, in the format of Figure \ref{fig:cause}. The code
 field gives the exception, as paragraph 5.2 lists; for an interrupt, code 0, the lvl field gives the
 interrupt level. W is set when the faulting access was a write, and F when the fault was on an
 instruction fetch. L is set when the SYSCALL or BREAK that raised the exception is 32 bits long, and
@@ -238,7 +238,7 @@ for these two.
 \centerline{\bitformat{32}{\bitfield{31}{11}{0}\bitfield{10}{10}{L}\bitfield{9}{9}{F}\bitfield{8}{8}{W}\bitfield{7}{5}{lvl}\bitfield{4}{0}{code}}}
 }
 \vskip 10pt
-\caption{Figure 2-4. CAUSE Register}
+\caption{Figure}{2-4}{CAUSE Register}\label{fig:cause}
 
 \italic{BADVADDR} (SR3) receives the faulting virtual address when the exception is a TLB miss, a TLB
 invalid, a TLB modified, a misaligned access, a protection or a bus error exception. For a system call
@@ -250,7 +250,7 @@ the interrupted program with the kernel stack pointer, so that the handler has a
 spare register.
 
 \italic{ENTRYHI} (SR5) and \italic{ENTRYLO} (SR6) hold the translation lookaside buffer entry that is
-to be written or probed, in the formats of Figure 2-5. The ASID in bits 5:0 of ENTRYHI is the current
+to be written or probed, in the formats of Figure \ref{fig:entryregs}. The ASID in bits 5:0 of ENTRYHI is the current
 address space: every translated access is matched against it. When a TLB miss, TLB invalid or TLB
 modified exception occurs, the processor writes the number of the faulting page into the VPN field of
 ENTRYHI, leaving the ASID, so that the refill handler does not shift BADVADDR. The PFN field of
@@ -268,7 +268,7 @@ exception. Bits 11:6 of ENTRYHI read as zero and ignore writes.
 \centerline{\bitformat{32}{\bitfield{31}{24}{0}\bitfield{23}{12}{PFN}\bitfield{11}{3}{0}\bitfield{2}{2}{V}\bitfield{1}{1}{W}\bitfield{0}{0}{G}}}
 }
 \vskip 10pt
-\caption{Figure 2-5. ENTRYHI and ENTRYLO Registers}
+\caption{Figure}{2-5}{ENTRYHI and ENTRYLO Registers}\label{fig:entryregs}
 
 \italic{INDEX} (SR7) names the buffer slot, 0 through 31, that TLBWI writes. TLBP sets INDEX to the slot
 that matches ENTRYHI, with P clear; if no slot matches it sets P and leaves the slot field as it was.
@@ -293,5 +293,5 @@ Bits 31:16 read as zero.
 \centerline{\bitformat{32}{\bitfield{31}{16}{0}\bitfield{15}{8}{0x48}\bitfield{7}{0}{revision}}}
 }
 \vskip 10pt
-\caption{Figure 2-6. INDEX, RANDOM and SID Registers}
+\caption{Figure}{2-6}{INDEX, RANDOM and SID Registers}\label{fig:indexregs}
 \vfill\eject

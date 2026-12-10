@@ -6,7 +6,7 @@
 \section{8}{Instruction Descriptions}
 \def footline {\footrule{\folio}}
 
-\opener{8}{Instruction Descriptions}
+\opener{8}{Instruction Descriptions}\label{sec:instructions}
 
 \para{8.1}{Introduction}
 This section describes every instruction of the 48K, one to a page, in alphabetical order of
@@ -28,7 +28,7 @@ INSTRUCTION FIELDS&The meaning of each named field.\cr
 EXAMPLES&Assembled instructions, in hexadecimal.\cr}
 
 \para{8.2}{Notation}
-Table 8-1 gives the symbols used in the operation formulas and the register and field names.
+Table \ref{tab:notation} gives the symbols used in the operation formulas and the register and field names.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -50,7 +50,7 @@ clz(x)&Leading zero bits of x&The number of zero bits above the highest 1 bit.\c
 sext, zext&Sign-extended, zero-extended&To 32 bits.\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 8-1. Notation}
+\caption{Table}{8-1}{Notation}\label{tab:notation}
 
 The condition-code box of each page names N, Z, V and C in turn, with one of these entries beneath
 each. The condition codes are described in paragraph 2.5.
@@ -67,7 +67,7 @@ each. The condition codes are described in paragraph 2.5.
 U&Undefined.\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 8-2. Condition Code Entries}
+\caption{Table}{8-2}{Condition Code Entries}\label{tab:ccentries}
 
 The 16-bit forms are described under the 32-bit instruction each one expands to. A 16-bit form is
 exactly equivalent to that instruction in every respect, condition codes included. Where a form names
@@ -80,7 +80,7 @@ A field of an instruction marked 0 in a diagram must be zero. An instruction wit
 such a field, or with an unassigned opcode or function code, takes the \italic{illegal instruction}
 exception.
 
-The assembler also reads the aliases of Table 8-3. They are not instructions of their own, and have
+The assembler also reads the aliases of Table \ref{tab:aliases}. They are not instructions of their own, and have
 no pages: each is described on the page of the instruction it stands for.
 
 \medskip
@@ -99,7 +99,7 @@ JR rs&JALR r0, [rs]&JALR\cr
 RET&JALR r0, [r14]&JALR\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 8-3. Assembler Aliases}
+\caption{Table}{8-3}{Assembler Aliases}\label{tab:aliases}
 \vfill\eject
 
 \global\set pageno {3}

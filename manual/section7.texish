@@ -9,7 +9,7 @@
 \section{7}{Instruction Execution Times}
 \def footline {\footrule{\folio}}
 
-\opener{7}{Instruction Execution Times}
+\opener{7}{Instruction Execution Times}\label{sec:timing}
 
 This section gives the time every instruction takes. Paragraph 7.1 defines the bus cycle and the
 unit in which the times are counted, paragraph 7.2 describes loop mode, and paragraph 7.3 gives
@@ -55,7 +55,7 @@ instruction runs while the next halfword is fetched. The time of an instruction 
 \centerline{\tt{clocks = max(4 × F, E) + 4 × D}}
 \medskip
 
-and Table 7-1 gives E. A 16-bit instruction expands to exactly one 32-bit instruction, so a 16-bit
+and Table \ref{tab:exectime} gives E. A 16-bit instruction expands to exactly one 32-bit instruction, so a 16-bit
 form and the 32-bit form it expands to differ in time only in F.
 
 \medskip
@@ -72,7 +72,7 @@ REM or REMU after a DIV or DIVU of the same sign, rs and rt&2\cr
 Entry to an exception or interrupt&2\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 7-1. Execute Time E}
+\caption{Table}{7-1}{Execute Time E}\label{tab:exectime}
 
 An instruction with no data access has an E of 2 clocks, the length of the 68000's microcycle. It
 overlaps its own fetch, so that a straight run of instructions of this kind costs 4 clocks for each
@@ -88,13 +88,13 @@ after its first pass.
 
 In loop mode only the execute time is left. A replayed instruction with no data access costs
 max(0, 2) = 2 clocks, half a bus cycle. A replayed load or store costs 4 × D clocks, the time of
-its data accesses. The last column of Tables 7-3 to 7-6 gives these times.
+its data accesses. The last column of Tables \ref{tab:timesarith} to \ref{tab:timessys} gives these times.
 
 A loop that is longer than the queue, or contains an instruction that discards the queue, is not
 held, and each pass fetches in full. A backward branch to an address the queue no longer holds
 discards the queue as any other taken branch does.
 
-Table 7-2 gives six loops, each pass counted as the sum of the bus cycles of its instructions, each
+Table \ref{tab:loops} gives six loops, each pass counted as the sum of the bus cycles of its instructions, each
 instruction in its 16-bit form where there is one. The third column is the number of bus cycles a
 pass takes when loop mode is not used, and the fifth the number it takes in loop mode. The fourth
 column is the time of a pass in loop mode, in bus cycles (clocks divided by 4).
@@ -113,13 +113,13 @@ strcmp&5&7&3.5&2\cr
 Kernel wakeup scan&7&9&4.5&2\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 7-2. Loops With and Without Loop Mode}
+\caption{Table}{7-2}{Loops With and Without Loop Mode}\label{tab:loops}
 
 The wakeup scan's load of a word at an offset from a register is a 16-bit instruction: the
 5-bit word offset of quadrant 0 reaches bytes 0 through 124.
 
 \para{7.3}{Execution Times}
-Tables 7-3 to 7-6 give the time of every instruction. Each row names the instructions that share a
+Tables \ref{tab:timesarith} to \ref{tab:timessys} give the time of every instruction. Each row names the instructions that share a
 time. The columns are:
 
 \medskip
@@ -128,7 +128,7 @@ the instruction has no form of that length.
 
 \italic{F+D}: the fetch cycles and the data cycles, the bus cycles of the instruction.
 
-\italic{Clocks}: max(4 × F, E) + 4 × D, from Table 7-1.
+\italic{Clocks}: max(4 × F, E) + 4 × D, from Table \ref{tab:exectime}.
 
 \italic{Loop mode}: the clocks when the instruction is replayed from the queue, with F equal to 0.
 A dash means that the instruction discards the queue, so that a loop holding it is not held.
@@ -140,7 +140,7 @@ instructions. A taken branch discards the queue unless it is the loop branch of 
 
 MV, CMP, LI and TST are forms of ADD, SUB, ADDI and OR and take their times. J, JR, CALL and RET
 are forms of JAL and JALR. The indexed and auto-modify loads and stores take the times of the
-load or store of the same width, in the short form where Section 4 gives one.
+load or store of the same width, in the short form where Section \ref{sec:summary} gives one.
 
 \medskip
 \centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
@@ -163,7 +163,7 @@ load or store of the same width, in the short form where Section 4 gives one.
 \trow{JR, JALR}{1+0}{4}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 7-3. Arithmetic, Logical, Shift, Branch and Jump Instructions}
+\caption{Table}{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}\label{tab:timesarith}
 
 \medskip
 \centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
@@ -182,13 +182,13 @@ load or store of the same width, in the short form where Section 4 gives one.
 \trow{CAS, stored}{\nf}{\nf}{2+4}{24}{16}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 7-4. Load, Store and Multiple-Word Instructions}
+\caption{Table}{7-4}{Load, Store and Multiple-Word Instructions}\label{tab:timesload}
 
 A MOVEM that moves no register, an empty mask, makes no access and costs the fetches only: 8 clocks.
 A MOVEM moves at most 16 words, so that with its own fetch it uses at most 34 bus cycles, 136 clocks
 or 17 µs at 8 MHz, and it is not interrupted. A load of a word at a misaligned address, or
 an access whose translation faults, makes no data cycle: the instruction is charged its fetches
-and the entry to the exception it raises, described after Table 7-6.
+and the entry to the exception it raises, described after Table \ref{tab:timessys}.
 
 \medskip
 \centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
@@ -202,7 +202,7 @@ and the entry to the exception it raises, described after Table 7-6.
 \qrow{REM, REMU, directly after a DIV or DIVU of the same sign, rs and rt}{2+0}{8}{2}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 7-5. Multiply and Divide Instructions}
+\caption{Table}{7-5}{Multiply and Divide Instructions}\label{tab:timesmul}
 
 MUL, MULH, MULHU, DIV, DIVU, REM and REMU have no 16-bit form. A multiply produces 2 bits a
 clock with Booth recoding, and its 18 clocks exceed the 8 clocks of its fetch, so the time of the
@@ -224,7 +224,7 @@ long multiply or divide that an interrupt abandons is run again in full after th
 \trow{COP, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 7-6. System Control Instructions}
+\caption{Table}{7-6}{System Control Instructions}\label{tab:timessys}
 
 SYSCALL, BREAK and COP are charged their fetches and, because each raises an exception, the entry
 described below. An instruction with an unassigned encoding is charged its fetches and the entry
@@ -238,7 +238,7 @@ pushes the STATUS stack, writes CAUSE, discards the queue and fetches from the v
 instructions of the handler are charged as any others. An instruction that faults has changed
 nothing and is run again after the handler returns, so its fetches are charged again.
 
-Table 7-7 gives the time of the trap layer of the supervisor, from the first instruction at the
+Table \ref{tab:excpaths} gives the time of the trap layer of the supervisor, from the first instruction at the
 vector through its ERET, plus the 2 clocks of entry. The times are in clocks, and in microseconds
 at 8 MHz, which are the clocks divided by 8.
 
@@ -255,7 +255,7 @@ TLB miss in supervisor mode, nested in a system call&33&130&522&65.25\cr
 Write of 13 bytes, its nested miss included&155&374&1,524&190.5\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table 7-7. Exception Paths}
+\caption{Table}{7-7}{Exception Paths}\label{tab:excpaths}
 
 The refill takes 14 instructions, of which 12 are 32-bit, and 4 of them move data. The faulting
 instruction's own fetch is not in the figure; it is fetched again after the ERET. The general

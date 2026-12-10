@@ -26,9 +26,18 @@ hexadecimal number is written with the prefix 0x. Register names are lower case 
 are capitals (ADD, LW). Bits are numbered from 0 and a field is written high bit first, as bits 10:7.
 
 Paragraphs are numbered decimally with `\para{6.2}{The Translation Lookaside Buffer}`, which sets
-"6.2 THE TRANSLATION LOOKASIDE BUFFER". Figures and tables are captioned with `\caption{Figure 6-1.
-Address Map}` or `\caption{Table 6-1. ...}`, numbered within the section, and referred to in the text
-as "Figure 6-1" and "paragraph 6.2".
+"6.2 THE TRANSLATION LOOKASIDE BUFFER". Figures and tables are captioned with
+`\caption{Figure}{6-1}{Address Map}` or `\caption{Table}{6-1}{A TLB Entry}`, numbered within the
+section, and referred to in the text as "Figure 6-1" and "paragraph 6.2".
+
+**A reference to a figure, table, section or appendix is written by label, never by number.** Put
+`\label{name}` straight after the `\caption{...}` or `\opener{...}` it names, on the same line, and
+write `Figure \ref{fig:addrmap}`, `Table \ref{tab:excodes}`, `Section \ref{sec:instructions}`,
+`Appendix \ref{app:pins}` in the text; the wording around the number stays the writer's. Names are
+`fig:`, `tab:`, `sec:` (Sections 1 to 8) and `app:` (Appendices A to C) followed by lower-case
+letters; grep `\\label{` for the ones in use. A misspelt name prints "??". Paragraph references are
+still typed as numbers ("paragraph 6.3"): a `\label` after `\para` sets a word space before the
+paragraph's first word (a texish bug, reported), so paragraphs carry no labels yet.
 
 ## Sources of fact
 
@@ -51,7 +60,13 @@ In `manual.texish`:
   1; the folio is `n-page`. Appendices use a letter for `n` (`\section{A}{Opcode Map}` gives A-1).
 - `\opener{n}{Name}` draws the section opener, "SECTION n" and the name between rules. It always
   prints the word SECTION, also for an appendix.
-- `\para{n.m}{Title}`, `\caption{text}`, `\tt{text}` (typewriter), `\italic{text}`, `\larrow{}`.
+- `\para{n.m}{Title}`, `\caption{kind}{n}{Title}`, `\tt{text}` (typewriter), `\italic{text}`,
+  `\larrow{}`. `\para`, `\caption` and the openers make their number the one a following `\label`
+  binds, and file an entry into texish's contents lists (`toc`, `lof`, `lot`) with the page it lands
+  on. A caption whose title is longer than its line in the List of Tables or Illustrations gives the
+  short form first: `\caption[Address Map]{Figure}{6-1}{Address Map (not to scale)}`. The contents
+  pages themselves are still typed: texish records an entry's page as the bare page number (3), not
+  the folio as printed (6-3), so they cannot be generated yet.
 - `\sansbold{pt}`, `\sansreg{pt}`, `\sansblack{pt}` select the heading face at a size.
 - `\vfill\eject` ends a page. `\section` turns the running head off on the section's first page and
   on for every later page, so an opener page's text may run on to the next page; never set

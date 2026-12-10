@@ -3,7 +3,7 @@
 \section{1}{Introduction}
 \def footline {\footrule{\folio}}
 
-\opener{1}{Introduction}
+\opener{1}{Introduction}\label{sec:intro}
 
 \para{1.1}{General Description}
 The 48K is a 32-bit microprocessor for systems programmed in C and run under a multiuser operating
@@ -87,9 +87,9 @@ the user state. No instruction run in the user state reveals what state the proc
 address that the chip does not implement always faults; it is never ignored.
 
 \para{1.4}{Signal Description}
-The signals of the 48K are shown grouped by function in Figure 1-1. The arrows show the direction of
+The signals of the 48K are shown grouped by function in Figure \ref{fig:signals}. The arrows show the direction of
 each signal group with respect to the processor. The signal names and the numbers of the pins that carry
-them are listed in Appendix C. An active-low signal is asserted at its low level; the signal R/W is
+them are listed in Appendix \ref{app:pins}. An active-low signal is asserted at its low level; the signal R/W is
 high for a read. Every output marked three-state floats while another device holds the bus.
 
 \medskip
@@ -122,7 +122,7 @@ high for a read. Every output marked three-state floats while another device hol
   \rgroup{72}{CLOCK}{CLK}\rin{72}
   \rgroup{30}{POWER}{VCC (2), GND (2)}\line{\cr 30 343 30}
 }}
-\caption{Figure 1-1. Input and Output Signals}
+\caption{Figure}{1-1}{Input and Output Signals}\label{fig:signals}
 
 \para{1.4.1}{Address Bus}
 The address bus, A23 through A1, carries the physical address of a transfer on twenty-three three-state outputs. The
