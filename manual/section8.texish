@@ -18,12 +18,13 @@ Figure \ref{fig:descformat} shows the entries of a page, marked on the page of \
 
 // Figure 8-1: the top of an instruction page, torn off at the right, with each entry called out.
 // The callouts and the sample are the two columns of one alignment, so each arrow sits on the first
-// baseline of its entry; the picture clips the alignment along the torn edge.
+// baseline of its entry; the picture clips the alignment along the torn edge. A sample row sits 8pt
+// in from its column, so it is 8pt wider than the page: its text keeps a real page's measure.
 \set calloutw {2in}
 \set tearx {5.5in}
 \def calloutarrow {\raise 0.5pt\hbox{\picture width:5 height:4 {\nostroke\fill{black}\polygon{0 0 5 2 0 4}}}}
 \def callout t {\hbox to:\calloutw{\sansreg{6}\t\hskip 4pt\leaders\hbox{\vrule width:1 height:2.8 depth:-2.3}{0pt plus 1fil}\calloutarrow\hskip 8pt}}
-\def samplerow body {\vtop{\set leftskip {\calc{labelw + 8pt}}\set parskip {0pt}
+\def samplerow body {\vtop{\set hsize {\calc{hsize + 8pt}}\set leftskip {\calc{labelw + 8pt}}\set parskip {0pt}
   \def entry label {\noindent\llap{\hbox to:\labelw{\sansbold{9}\label\hfil}}\ignorespaces}\body}}
 \def tear h {\curveto{\calc{tearx - 10} \calc{\h * 0.8} \calc{tearx + 12} \calc{\h * 0.6} \calc{tearx - 2} \calc{\h * 0.45}}\curveto{\calc{tearx - 12} \calc{\h * 0.3} \calc{tearx + 8} \calc{\h * 0.15} \calc{tearx + 3} 0}}
 
