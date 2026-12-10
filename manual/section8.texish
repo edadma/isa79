@@ -14,18 +14,51 @@ mnemonic. The 48K has 63 instructions. \tt{Bcc}, the conditional branch, is desc
 sixteen conditions. Each instruction is described in the 32-bit encoding that defines it; where it
 also has a 16-bit form, the form is described on the same page.
 
-A page has the following entries.
+Figure \ref{fig:descformat} shows the entries of a page, marked on the page of \tt{ADD}.
 
-\smallskip
-\halign{\hskip 1em\sansbold{8}#\hfil\hskip 1.5em&#\hfil\cr
-OPERATION&What the instruction does, in words and then as a formula.\cr
-ASSEMBLER SYNTAX&Each form the assembler reads, 16-bit forms and aliases included.\cr
-ATTRIBUTES&The size of the instruction: the 32-bit form, and the number of 16-bit forms.\cr
-DESCRIPTION&The action in full, with its special cases.\cr
-CONDITION CODES&A box showing the effect on N, Z, V and C, and a line for each flag.\cr
-INSTRUCTION FORMAT&A diagram of each encoding, high bit at the left.\cr
-INSTRUCTION FIELDS&The meaning of each named field.\cr
-EXAMPLES&Assembled instructions, in hexadecimal.\cr}
+// Figure 8-1: the top of an instruction page, torn off at the right, with each entry called out.
+// The callouts and the sample are the two columns of one alignment, so each arrow sits on the first
+// baseline of its entry; the picture clips the alignment along the torn edge.
+\set calloutw {2in}
+\set tearx {5.5in}
+\def calloutarrow {\raise 0.5pt\hbox{\picture width:5 height:4 {\nostroke\fill{black}\polygon{0 0 5 2 0 4}}}}
+\def callout t {\hbox to:\calloutw{\sansreg{6}\t\hskip 4pt\leaders\hbox{\vrule width:1 height:2.8 depth:-2.3}{0pt plus 1fil}\calloutarrow\hskip 8pt}}
+\def samplerow body {\vtop{\set leftskip {\calc{labelw + 8pt}}\set parskip {0pt}
+  \def entry label {\noindent\llap{\hbox to:\labelw{\sansbold{9}\label\hfil}}\ignorespaces}\body}}
+\def tear h {\curveto{\calc{tearx - 10} \calc{\h * 0.8} \calc{tearx + 12} \calc{\h * 0.6} \calc{tearx - 2} \calc{\h * 0.45}}\curveto{\calc{tearx - 12} \calc{\h * 0.3} \calc{tearx + 8} \calc{\h * 0.15} \calc{tearx + 3} 0}}
+
+\setbox descsample \vbox{\halign{#&#\cr
+\callout{INSTRUCTION MNEMONIC AND NAME}&\samplerow{\hbox to:\calc{hsize - 8pt}{\hskip 8pt\sansbold{20}ADD\hskip 1.2in\sansbold{13}Add\hfil}\vskip 3pt\hrule height:2}\cr
+\noalign{\vskip 4pt}
+\callout{OPERATION, IN WORDS AND AS A FORMULA}&\samplerow{\operation{Destination \larrow{} Source\textsub{1} + Source\textsub{2}}{rd \larrow{} rs + rt}}\cr
+\noalign{\vskip 7pt}
+\callout{EACH FORM THE ASSEMBLER READS}&\samplerow{\syntax{\form{ADD rd, rs, rt}{32-bit form}\form{ADD rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs}}\form{MV rd, rs}{16-bit form: \tt{rd \larrow{} rs + r0}}}}\cr
+\noalign{\vskip 7pt}
+\callout{SIZE OF THE INSTRUCTION AND ITS FORMS}&\samplerow{\attributes{\withshort{two forms}}}\cr
+\noalign{\vskip 7pt}
+\callout{THE ACTION IN FULL}&\samplerow{\description{Adds the source operands, two general registers, and stores the 32-bit result in the destination register. The condition codes are set according to the result.}}\cr
+\noalign{\vskip 7pt}
+\callout{EFFECT ON N, Z, V AND C}&\samplerow{\ccodes{*}{*}{*}{*}{\ccN\ccZ\ccV\ccC}}\cr
+\noalign{\vskip 7pt}
+\callout{EACH ENCODING, HIGH BIT AT THE LEFT}&\samplerow{\formats{\fmtaddlong}{}}\cr
+\noalign{\vskip 7pt}
+\callout{THE MEANING OF EACH NAMED FIELD}&\samplerow{\fields{\field{rd}{Specifies the destination register, r0\textendash{}r15.}}}\cr
+\noalign{\vskip 7pt}
+\callout{ASSEMBLED EXAMPLES, IN HEXADECIMAL}&\samplerow{\examples{\exaddlong}}\cr
+\noalign{\vskip 8pt}}}
+\set sampleht {\ht descsample}\set sampledp {\dp descsample}
+\set sampleh {\calc{sampleht + sampledp}}
+
+\medskip
+\centerline{\picture width:\hsize height:\sampleh {
+  \group{
+    \clip{\path{\moveto{0 0}\lineto{0 \sampleh}\lineto{\tearx \sampleh}\tear{\sampleh}\close}}
+    \at anchor:northwest {0 \sampleh}{\box descsample}}
+  \stroke{black}\nofill\linewidth{0.6}
+  \line{\calloutw 0 \calloutw \sampleh}\line{\calloutw 0 \calc{tearx + 3} 0}
+  \path{\moveto{\tearx \sampleh}\tear{\sampleh}}
+}}
+\caption{Figure}{8-1}{Instruction Description Format}\label{fig:descformat}
 
 \para{8.2}{Notation}\label{para:notation}
 Table \ref{tab:notation} gives the symbols used in the operation formulas and the register and field names.
