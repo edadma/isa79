@@ -5,18 +5,18 @@
 // ==========================================================================================
 
 \section{2}{Programmer's Model}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \opener{2}{Programmer's Model}\label{sec:model}
 
-\para{2.1}{Introduction}
+\para{2.1}{Introduction}\label{para:modelintro}
 The programmer's model of the 48K consists of sixteen 32-bit general registers, a 32-bit program
 counter, and a 32-bit status register, as shown in Figure \ref{fig:model}. The general registers hold data and
 addresses alike. The processor operates in one of two privilege states, the user state and the
 supervisor state. The registers of Figure \ref{fig:model} are available in both; the system registers described
-in paragraph 2.7 are available in the supervisor state only.
+in paragraph \ref{para:sysregs} are available in the supervisor state only.
 
-\para{2.2}{General Registers}
+\para{2.2}{General Registers}\label{para:genregs}
 The sixteen general registers, r0 through r15, are each 32 bits wide. Register r0 is special: it
 always reads as zero, and a value written to it is discarded. A move is therefore an \tt{ADD} with r0 as a
 source, and a store of zero needs no register loaded with zero. Where r0 is named as the base of a
@@ -71,14 +71,14 @@ r14 holds the return address of a subroutine call and r15 is the stack pointer.
 // ==========================================================================================
 
 
-\para{2.3}{Program Counter}
+\para{2.3}{Program Counter}\label{para:pc}
 The program counter (PC) holds the address of the instruction being executed. It is not one of the
 general registers and cannot be named as an operand, but a load, store or \tt{JALR} whose base field names
 r0 uses it as the base, and the \tt{ADDPC} instruction adds a constant to it. Instructions are 16 or 32
 bits long and are aligned on halfword boundaries, so bit 0 of the PC is always zero. After reset the
 PC holds \tt{0x80000000}, which the address map places at physical address 0.
 
-\para{2.4}{Status Register}
+\para{2.4}{Status Register}\label{para:statusreg}
 The status register (STATUS, Figure \ref{fig:status}) holds the condition codes, the privilege state, the trace
 and interrupt-enable bits, and the interrupt mask. The low 21 bits form three 7-bit levels, a small
 stack. The current level, bits 6:0, governs the processor now. When an exception is taken the stack
@@ -129,7 +129,7 @@ and the old level's previous contents are discarded when an exception pushes the
 }}
 \caption{Figure}{2-3}{The Status Register Stack}\label{fig:statusstack}
 
-\para{2.5}{Condition Codes}
+\para{2.5}{Condition Codes}\label{para:condcodes}
 The four condition codes occupy bits 3:0 of the current level, in the order of the condition code
 register of other processors of the period, so that the sixteen branch conditions keep their familiar
 meanings. Table \ref{tab:ccodes} gives the rule for each.
@@ -158,7 +158,7 @@ result is zero and clear it otherwise. A multi-word operation therefore begins b
 when its last word is done Z tells whether the whole multi-word result is zero. The shifts set C
 to the last bit shifted out, or clear it for a shift of zero, and always clear V.
 
-\para{2.6}{Privilege States}
+\para{2.6}{Privilege States}\label{para:privilege}
 The processor is in the supervisor state when bit 6 of the current level of STATUS, S, is set, and in
 the user state when it is clear. The S bit is also presented on the signal SUP with every bus cycle.
 The operating system runs in the supervisor state; the programs it controls run in the user state.
@@ -167,7 +167,7 @@ The operating system runs in the supervisor state; the programs it controls run 
 every instruction except the privileged instructions. There are eight privileged instructions: \tt{ERET},
 \tt{WAIT}, \tt{MFSR}, \tt{MTSR}, \tt{XSR}, \tt{TLBP}, \tt{TLBWI} and \tt{TLBWR}. The attempt to execute one in the user state raises the
 privileged instruction exception, code 8; the instruction has no other effect. The system registers
-of paragraph 2.7 are therefore out of the reach of a user program. \tt{SYSCALL} and \tt{BREAK} are not
+of paragraph \ref{para:sysregs} are therefore out of the reach of a user program. \tt{SYSCALL} and \tt{BREAK} are not
 privileged: a \tt{SYSCALL} is the means by which a user program asks the operating system for a service,
 and raises the system call exception, code 9, with the 12-bit number of the request in BADVADDR.
 
@@ -182,13 +182,13 @@ exception. Section \ref{sec:mmu} describes the address map.
 sets S in the new current level, and returns to the state of the interrupted program with \tt{ERET}, which
 restores S from the previous level. \tt{MTSR} and \tt{XSR} discard the instruction queue, so that a change to S
 by a write to STATUS governs the instruction that follows. Following RESET the processor is in the
-supervisor state, with interrupts disabled, tracing off and the interrupt mask at 7 (paragraph 5.4).
+supervisor state, with interrupts disabled, tracing off and the interrupt mask at 7 (paragraph \ref{para:reset}).
 
 No instruction executed in the user state can discover that it is not running in the supervisor
 state under the control of a monitor: every instruction that reads or writes STATUS or any other
 system register is privileged, and traps.
 
-\para{2.7}{System Registers}
+\para{2.7}{System Registers}\label{para:sysregs}
 The ten system registers, SR0 through SR9, hold the state of exception processing and memory
 management. They are available only in the supervisor state, and only through three privileged
 instructions: \tt{MFSR rd, SR} copies a system register to rd, \tt{MTSR SR, rs} copies rs to a system
@@ -216,7 +216,7 @@ code 7.
 }}}
 \caption{Table}{2-2}{System Registers}\label{tab:sysregs}
 
-\italic{STATUS} (SR0) is described in paragraphs 2.4 and 2.5.
+\italic{STATUS} (SR0) is described in paragraphs \ref{para:statusreg} and \ref{para:condcodes}.
 
 \italic{EPC} (SR1) receives the address at which the program is to resume when the processor takes an
 exception, and \tt{ERET} jumps to it. For an interrupt it is the address of the next instruction to run;
@@ -226,7 +226,7 @@ is a single register: a second exception taken before a handler has saved it des
 reads as zero, so that \tt{ERET} always resumes at an even address.
 
 \italic{CAUSE} (SR2) holds the reason for the last exception, in the format of Figure \ref{fig:cause}. The code
-field gives the exception, as paragraph 5.2 lists; for an interrupt, code 0, the lvl field gives the
+field gives the exception, as paragraph \ref{para:causes} lists; for an interrupt, code 0, the lvl field gives the
 interrupt level. W is set when the faulting access was a write, and F when the fault was on an
 instruction fetch. L is set when the \tt{SYSCALL} or \tt{BREAK} that raised the exception is 32 bits long, and
 is zero for every other code; the handler resumes after the instruction at EPC + 2 + 2L. Bits

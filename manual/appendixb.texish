@@ -1,14 +1,14 @@
 // Appendix B — Exception Vectors. Included by manual.texish.
 
 \section{B}{Exception Vectors}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \appendixopener{B}{Exception Vectors}\label{app:vectors}
 
 This appendix lists the exception vectors and the exception codes for reference. Section \ref{sec:exceptions} describes
 how the processor takes an exception.
 
-\para{B.1}{Vector Addresses}
+\para{B.1}{Vector Addresses}\label{para:vecaddr}
 The processor fetches its next instruction from one of three vectors, which lie in the kernel window.
 The physical address is the address on the bus, and the virtual address is the address in the
 processor's address space.
@@ -25,7 +25,7 @@ processor's address space.
 }}}
 \caption{Table}{B-1}{Vector Addresses}\label{tab:vectoraddrs}
 
-\para{B.2}{Exception Codes}
+\para{B.2}{Exception Codes}\label{para:veccodes}
 The code of an exception is written to CAUSE when the processor takes it. Table \ref{tab:codes} gives, for each
 code, the exception, the virtual address of the vector that the processor takes, and the cause. Codes
 14 through 31 are reserved. BADVADDR receives the faulting virtual address for codes 1 through 6, and

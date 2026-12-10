@@ -1,7 +1,7 @@
 // Appendix C — Pin Assignments. Included by manual.texish.
 
 \section{C}{Pin Assignments}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \appendixopener{C}{Pin Assignments}\label{app:pins}
 

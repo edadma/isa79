@@ -40,9 +40,15 @@ section, and referred to in the text as "Figure 6-1" and "paragraph 6.2".
 write `Figure \ref{fig:addrmap}`, `Table \ref{tab:excodes}`, `Section \ref{sec:instructions}`,
 `Appendix \ref{app:pins}` in the text; the wording around the number stays the writer's. Names are
 `fig:`, `tab:`, `sec:` (Sections 1 to 8) and `app:` (Appendices A to C) followed by lower-case
-letters; grep `\\label{` for the ones in use. A misspelt name prints "??". Paragraph references are
-still typed as numbers ("paragraph 6.3"): a `\label` after `\para` sets a word space before the
-paragraph's first word (a texish bug, reported), so paragraphs carry no labels yet.
+letters; grep `\\label{` for the ones in use. A misspelt name prints "??".
+
+**Every paragraph carries a label too**, `\para{6.2}{The Translation Lookaside Buffer}\label{para:tlb}`,
+named `para:` plus lower-case letters, and is referred to as `paragraph \ref{para:tlb}`; a number
+is never typed. A new `\para` gets its label in the same edit. The label goes straight after the
+`\para{...}{...}` on the same line, except where the paragraph opens with vertical material (a
+`\smallskip`, a list): there it goes after that material, because a label left in the heading's
+empty line sets a blank line before the list. No page may print "??" (check with `pdftotext` and
+grep).
 
 ## Sources of fact
 
@@ -71,9 +77,11 @@ In `manual.texish`:
   `\larrow{}`. `\para`, `\caption` and the openers make their number the one a following `\label`
   binds, and file an entry into texish's contents lists (`toc`, `lof`, `lot`) with the page it lands
   on. A caption whose title is longer than its line in the List of Tables or Illustrations gives the
-  short form first: `\caption[Address Map]{Figure}{6-1}{Address Map (not to scale)}`. The contents
-  pages themselves are still typed: texish records an entry's page as the bare page number (3), not
-  the folio as printed (6-3), so they cannot be generated yet.
+  short form first: `\caption[Address Map]{Figure}{6-1}{Address Map (not to scale)}`. The Contents, List
+  of Illustrations and List of Tables are generated from those entries by `\contentslist` (formats
+  `tocline` and `figline` in `manual.texish`); never type an entry. The page printed is the folio
+  from `\thepage`: roman in the front matter, `n-page` once `\section` has run. The contents list
+  breaks its page before the section named by `tocbreakat`.
 - `\sansbold{pt}`, `\sansreg{pt}`, `\sansblack{pt}` select the heading face at a size.
 - `\vfill\eject` ends a page. `\section` turns the running head off on the section's first page and
   on for every later page, so an opener page's text may run on to the next page; never set

@@ -1,11 +1,11 @@
 // Section 1 — Introduction. Included by manual.texish.
 
 \section{1}{Introduction}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \opener{1}{Introduction}\label{sec:intro}
 
-\para{1.1}{General Description}
+\para{1.1}{General Description}\label{para:description}
 The 48K is a 32-bit microprocessor for systems programmed in C and run under a multiuser operating
 system. Its programmer's model is a set of sixteen 32-bit general registers, a 32-bit program counter
 and a 32-bit status register. Its virtual address is 32 bits wide; its external bus carries a 16-bit
@@ -27,7 +27,7 @@ memory, and every other instruction works on registers. The device is made in an
 depletion-load process, runs from a single +5 volt supply, and dissipates about 1.5 watts.
 
 \para{1.2}{Features}
-\smallskip
+\smallskip\label{para:features}
 \def item {\par\noindent\llap{\hbox to:0.25in{\textbullet\hfil}}\ignorespaces}
 \def bullets b {{\set leftskip {0.3in}\set parskip {0pt}\b\par}}
 \bullets{
@@ -56,7 +56,7 @@ access, and a LOCK signal for indivisible sequences
 }
 \vfill\eject
 
-\para{1.3}{Design Rules}
+\para{1.3}{Design Rules}\label{para:designrules}
 The 48K was designed to run programs written in C under a Unix-like operating system, and every part
 of it answers to that use. Four aims governed the design.
 
@@ -86,7 +86,7 @@ system register, and \tt{ERET}, \tt{WAIT} and the translation buffer instruction
 the user state. No instruction run in the user state reveals what state the processor is in. A virtual
 address that the chip does not implement always faults; it is never ignored.
 
-\para{1.4}{Signal Description}
+\para{1.4}{Signal Description}\label{para:signals}
 The signals of the 48K are shown grouped by function in Figure \ref{fig:signals}. The arrows show the direction of
 each signal group with respect to the processor. The signal names and the numbers of the pins that carry
 them are listed in Appendix \ref{app:pins}. An active-low signal is asserted at its low level; the signal R/W is
@@ -124,25 +124,25 @@ high for a read. Every output marked three-state floats while another device hol
 }}
 \caption{Figure}{1-1}{Input and Output Signals}\label{fig:signals}
 
-\para{1.4.1}{Address Bus}
+\para{1.4.1}{Address Bus}\label{para:addressbus}
 The address bus, A23 through A1, carries the physical address of a transfer on twenty-three three-state outputs. The
 bus moves a halfword at a time, so address bit 0 does not leave the chip: it selects between the
 byte strobes. Addresses on the pins are always physical; the translation of a virtual address is
 done on the chip and nothing outside it need know about it.
 
-\para{1.4.2}{Byte Strobes (UDS, LDS)}
+\para{1.4.2}{Byte Strobes (UDS, LDS)}\label{para:bytestrobes}
 The upper data strobe and lower data strobe are three-state outputs that tell memory which half of the
 data bus carries data. A halfword or word access asserts both strobes. A byte access at an even
 address asserts LDS, and the byte travels on D7\textendash{}D0; a byte access at an odd address
 asserts UDS, and the byte travels on D15\textendash{}D8. A word is transferred as two halfword cycles,
 the lower address first. The strobes allow a memory board to decode its bank enables directly.
 
-\para{1.4.3}{Data Bus}
+\para{1.4.3}{Data Bus}\label{para:databus}
 The data bus, D15 through D0, is a 16-bit bidirectional path with three-state outputs. A byte write drives the byte on
 both halves of the bus, so that memory needs no steering; only the strobe tells which half is
 written. A byte read takes the byte from the strobed half.
 
-\para{1.4.4}{Asynchronous Bus Control (AS, R/W, DTACK)}
+\para{1.4.4}{Asynchronous Bus Control (AS, R/W, DTACK)}\label{para:buscontrol}
 The address strobe AS is an output that tells the system that the address and the status signals are
 valid. The read/write signal R/W is an output that gives the direction of the transfer: high for a
 read, low for a write. The data transfer acknowledge DTACK is an input with which the addressed
@@ -150,7 +150,7 @@ device tells the processor that the transfer may end. The processor starts a cyc
 DTACK, so that a slow device lengthens the cycle by whole clock periods and a fast one costs nothing
 extra. A cycle is never shorter than four clock periods.
 
-\para{1.4.5}{Interrupt Request}
+\para{1.4.5}{Interrupt Request}\label{para:interruptrequest}
 The three interrupt level inputs, IPL2 through IPL0, carry an encoded level from 0, no request, to 7, the highest; the
 levels are inverted on the pins. The processor samples the inputs each clock period and accepts a
 level when two successive samples agree. A level above the interrupt mask in STATUS is taken between
@@ -160,25 +160,25 @@ every interrupt enters at one vector. A device removes its request when its hand
 device's status register. A system with several devices on one level encodes them with a priority
 encoder.
 
-\para{1.4.6}{Bus Arbitration (BR, BG, BGACK)}
+\para{1.4.6}{Bus Arbitration (BR, BG, BGACK)}\label{para:arbitration}
 A device that is to become bus master, a direct memory access controller or a second processor,
 asserts the bus request BR. The processor answers with the bus grant BG as soon as any locked sequence
 has ended. The device waits for AS to be negated, asserts the bus grant acknowledge BGACK, and drives
 the bus. The processor floats every three-state pin until BGACK is negated. Three signals allow a
 chain of requesters to share one grant without a race.
 
-\para{1.4.7}{System Control (RESET, HALT, BERR)}
-RESET and HALT are inputs. Asserted together they reset the processor, as paragraph 5.4 describes; the
+\para{1.4.7}{System Control (RESET, HALT, BERR)}\label{para:systemcontrol}
+RESET and HALT are inputs. Asserted together they reset the processor, as paragraph \ref{para:reset} describes; the
 system holds them for the power-up time given in the data sheet. HALT asserted alone stops the processor
 at the end of the current bus cycle, or at the end of a locked sequence, with the bus idle and still
 driven; a front panel may use it to step bus cycles. The bus error input BERR, asserted in place of
 DTACK, ends the cycle and raises the bus error exception, code 6.
-\para{1.4.8}{Processor Status (SUP, PRG)}
+\para{1.4.8}{Processor Status (SUP, PRG)}\label{para:processorstatus}
 SUP is high when the access is made in the supervisor state, and PRG is high when the access is an
 instruction fetch. Both are valid with the address. External logic can use SUP to keep user programs
 out of a region of the address space, and PRG to refuse an instruction fetch from a device.
 
-\para{1.4.9}{Locked and Word Access (LOCK, WORD)}
+\para{1.4.9}{Locked and Word Access (LOCK, WORD)}\label{para:lockword}
 LOCK is asserted from the address of the first transfer of a \tt{SWAP} or \tt{CAS} instruction to the end of the
 last; each transfer inside the sequence is an ordinary bus cycle. The processor does not grant the
 bus while LOCK is asserted, so no other master can enter the sequence. LOCK is valid with the first
@@ -188,9 +188,9 @@ instruction fetches and halfword and byte accesses leave it negated. On the firs
 address together name the pair of halfwords, so a decoder can refuse a word access before it has
 written either half.
 
-\para{1.4.10}{Clock, Power and Reserved Pins}
+\para{1.4.10}{Clock, Power and Reserved Pins}\label{para:clockpower}
 CLK is a single TTL-level input at 8 megahertz, from which the processor makes its own internal
 phases. Two pins carry the +5 volt supply and two the ground. Two pins are reserved for the
-interface to a coprocessor that will answer the coprocessor instructions of paragraph 5.2; on this
+interface to a coprocessor that will answer the coprocessor instructions of paragraph \ref{para:causes}; on this
 device they are not connected, and a board leaves them open.
 \vfill\eject

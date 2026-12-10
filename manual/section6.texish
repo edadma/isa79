@@ -1,14 +1,14 @@
 // Section 6 — Memory Management. Included by manual.texish.
 
 \section{6}{Memory Management}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \opener{6}{Memory Management}\label{sec:mmu}
 
-\para{6.1}{Address Map}
+\para{6.1}{Address Map}\label{para:addrmap}
 The processor forms 32-bit addresses, which fall in three ranges (Figure \ref{fig:addrmap}). Addresses 0x0000_0000
 through 0x7FFF_FFFF are virtual, in both user and supervisor state, and are translated through the
-translation lookaside buffer, the TLB (paragraph 6.2). Addresses 0x8000_0000 through 0x80FF_FFFF are the
+translation lookaside buffer, the TLB (paragraph \ref{para:tlb}). Addresses 0x8000_0000 through 0x80FF_FFFF are the
 \italic{kernel window}. They are usable in the supervisor state only, and they are not translated: the
 physical address is the low 24 bits of the virtual address, so that virtual address 0x8000_0000 + k is
 physical byte k. Addresses 0x8100_0000 through 0xFFFF_FFFF always raise the protection exception, so that
@@ -40,7 +40,7 @@ Physical memory is 16 MB: 4,096 frames of 4 KB.
 \vfill\eject
 
 
-\para{6.2}{The Translation Lookaside Buffer}
+\para{6.2}{The Translation Lookaside Buffer}\label{para:tlb}
 Translation is done by a 32-entry, fully associative buffer, the TLB, with pages of 4 KB. A virtual
 address is a 20-bit virtual page number, the VPN, in bits 31:12, and a 12-bit offset in the page in
 bits 11:0. The TLB replaces the VPN with a 12-bit physical frame number, the PFN, and the offset is
@@ -58,10 +58,10 @@ unchanged (Figure \ref{fig:vtop}).
 \caption{Figure}{6-2}{Virtual and Physical Addresses}\label{fig:vtop}
 
 Each entry holds the parts of Table \ref{tab:tlbentry}. An access matches an entry when the VPN of the address equals
-the VPN of the entry and either the ASID of the entry equals the current ASID (paragraph 6.4) or G is
+the VPN of the entry and either the ASID of the entry equals the current ASID (paragraph \ref{para:asid}) or G is
 set. The entry that matches supplies the frame. If it has V clear, the TLB invalid exception is raised;
 if the access is a write and it has W clear, the TLB modified exception is raised; if no entry matches,
-the TLB miss exception is raised (paragraph 6.5).
+the TLB miss exception is raised (paragraph \ref{para:faults}).
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -100,7 +100,7 @@ operating system that needs one marks entries invalid and watches for the TLB in
 The kernel window does not use the buffer.
 \medskip
 
-\para{6.3}{Refilling the Buffer}
+\para{6.3}{Refilling the Buffer}\label{para:refill}
 The processor has no page-table walker. When a user program touches a page that has no entry in the
 TLB, the processor takes a TLB miss exception, and software copies the entry in from a page table that
 the operating system keeps in memory. The format of the page table is the choice of the operating
@@ -135,15 +135,15 @@ vector.
 
 If the page has no table entry, the table holds an entry with V clear. Written into the buffer it
 does no harm, and the instruction that runs again raises the TLB invalid exception, which goes to the
-general vector, where the operating system decides what a missing page means (paragraph 6.5). A table
+general vector, where the operating system decides what a missing page means (paragraph \ref{para:faults}). A table
 in which every root word addresses a leaf, a shared leaf of zeros where nothing is mapped, spares the
 refill handler the test for a missing leaf.
 \medskip
 
-\para{6.4}{Address Space Identifiers}
+\para{6.4}{Address Space Identifiers}\label{para:asid}
 Every TLB entry carries a 6-bit address space identifier, the ASID, in bits 5:0 of ENTRYHI when it is
 written. The current ASID is bits 5:0 of ENTRYHI, and every translated access is matched against it
-(paragraph 6.2). An entry with another ASID is not matched, though it stays in the buffer. An operating
+(paragraph \ref{para:tlb}). An entry with another ASID is not matched, though it stays in the buffer. An operating
 system with several processes therefore gives each its own ASID, up to 64, and switches between them by
 writing ENTRYHI, without emptying the TLB.
 
@@ -154,7 +154,7 @@ in force from the next instruction. The processor never changes the ASID of ENTR
 invalid or TLB modified exception writes the VPN field alone.
 \medskip
 
-\para{6.5}{Page Protection and Faults}
+\para{6.5}{Page Protection and Faults}\label{para:faults}
 Four exceptions arise from translation (Table \ref{tab:translexc}). Each is raised before the instruction that caused
 it has changed anything, and EPC names that instruction, so that after the handler has dealt with the
 cause, \tt{ERET} runs the instruction again. The fault may be on an instruction fetch, when F is set in
@@ -182,7 +182,7 @@ is not written. No entry written to the buffer can make the access succeed, so t
 an error of the program that made it.
 
 \italic{TLB miss}, code 1, is raised when no entry matches the address. BADVADDR holds the address, and
-ENTRYHI holds its VPN beside the current ASID. The handler of paragraph 6.3 writes the entry with \tt{TLBWR}
+ENTRYHI holds its VPN beside the current ASID. The handler of paragraph \ref{para:refill} writes the entry with \tt{TLBWR}
 and executes \tt{ERET}; the instruction runs again and finds its page.
 
 \italic{TLB invalid}, code 2, is raised when the entry that matches has V clear. BADVADDR and ENTRYHI
@@ -190,7 +190,7 @@ hold the address and its VPN, as for a miss. The page is not present, or the ope
 invalidated its entry to observe a reference. If the access is a mistake, the handler treats it as an
 error of the program. Otherwise it makes the page present, updates the page table, and replaces the
 entry. Because an entry that matches the address is already in the buffer, the handler finds its slot
-with \tt{TLBP} and writes the new entry there with \tt{TLBWI}, so as not to write a duplicate (paragraph 6.2).
+with \tt{TLBP} and writes the new entry there with \tt{TLBWI}, so as not to write a duplicate (paragraph \ref{para:tlb}).
 It then executes \tt{ERET}.
 
 \italic{TLB modified}, code 3, is raised by a write to an entry that matches and has W clear. BADVADDR and
@@ -205,6 +205,6 @@ user's memory on the user's behalf, is handled in the same way. The address that
 a handler treats one that cannot be mapped as an error of the user's program rather than of the
 kernel.
 
-Within one instruction the data-access faults are checked in the order of paragraph 5.2: misaligned,
+Within one instruction the data-access faults are checked in the order of paragraph \ref{para:causes}: misaligned,
 protection, TLB miss, TLB invalid, TLB modified. In \tt{MOVEM} the first word to fault is the one reported.
 \vfill\eject

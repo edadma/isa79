@@ -5,11 +5,11 @@
 // ==========================================================================================
 
 \section{3}{Data Organization and Addressing}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \opener{3}{Data Organization and Addressing}\label{sec:data}
 
-\para{3.1}{Data Types}
+\para{3.1}{Data Types}\label{para:datatypes}
 The 48K operates on three sizes of integer, shown in Table \ref{tab:datatypes}: the byte, of 8 bits, the halfword, of
 16 bits, and the word, of 32 bits. Memory is addressed by byte, and an address is 32 bits. A register
 always holds 32 bits, and every arithmetic and logical instruction operates on all 32 of them. A byte
@@ -41,7 +41,7 @@ A load of a word needs no extension. A store writes the low 8, 16 or 32 bits of 
 changes no flags. Bit 0 is the least significant bit of every type, and a field written as bits 15:8
 of a word is the second byte of the word in memory.
 
-\para{3.2}{Byte Order and Alignment}
+\para{3.2}{Byte Order and Alignment}\label{para:byteorder}
 The 48K is little-endian: of the bytes of a halfword or a word, the one at the lowest address holds
 the least significant bits. A word at address A occupies the bytes A through A+3. Byte A holds bits
 7:0, byte A+1 bits 15:8, byte A+2 bits 23:16 and byte A+3 bits 31:24. A halfword at address A
@@ -77,16 +77,16 @@ always even, being a count of halfwords.
 A 32-bit instruction in memory is stored as two halfwords, the low halfword first, so that the
 processor fetches bits 15:0 of the instruction at the lower address, as for any other halfword.
 
-\para{3.3}{Register Indirect with Displacement}
+\para{3.3}{Register Indirect with Displacement}\label{para:regindirect}
 The commonest addressing form adds a signed 17-bit displacement to a base register. It is written in
 the assembler as \tt{[rs + n]} or \tt{[rs - n]}, with n in decimal, and \tt{[rs]} for a displacement
 of zero. The effective address is the contents of rs plus the displacement, sign-extended to 32 bits,
 a range of \textendash{}65536 through 65535 bytes. The loads \tt{LB}, \tt{LBU}, \tt{LH}, \tt{LHU} and \tt{LW}, the stores \tt{SB},
 \tt{SH} and \tt{SW}, and the jump \tt{JALR} use this form; \tt{SWAP}, \tt{CAS} and \tt{MOVEM} use it with a displacement of zero.
 A base of r0 does not read the zero register but names the address of the instruction itself, as
-paragraph 3.6 describes. The base register is not changed.
+paragraph \ref{para:pcrelative} describes. The base register is not changed.
 
-The short forms of paragraph 3.7 carry a smaller, unsigned displacement, scaled by the size of the
+The short forms of paragraph \ref{para:instrlength} carry a smaller, unsigned displacement, scaled by the size of the
 access: \tt{LW} and \tt{SW} with a base register and a displacement of 0 through 124, in multiples of
 4; \tt{LW} and \tt{SW} with r15 as the base and a displacement of 0 through 252, in multiples of 4;
 and \tt{LBU} and \tt{SB} with a base register and a displacement of 0 through 7.
@@ -105,7 +105,7 @@ and \tt{LBU} and \tt{SB} with a base register and a displacement of 0 through 7.
 }}}
 \caption{Table}{3-2}{Register Indirect with Displacement, Examples}\label{tab:dispexamples}
 
-\para{3.4}{Postincrement and Predecrement}
+\para{3.4}{Postincrement and Predecrement}\label{para:postpre}
 Two forms use the base register as a pointer and change it by the size of the access, so that a
 sequence of them walks through a string, an array or a stack. In the postincrement form,
 \tt{[rs]+}, the effective address is the contents of rs; when the access completes, rs is increased
@@ -138,7 +138,7 @@ register in the list. These rules hold for every load and store:
 }}}
 \caption{Table}{3-3}{Postincrement and Predecrement, Examples}\label{tab:postincexamples}
 
-\para{3.5}{Indexed Addressing}
+\para{3.5}{Indexed Addressing}\label{para:indexed}
 The loads can also add a second register to the base. The assembler writes the form \tt{[rs + rt]}
 for a byte, \tt{[rs + rt*2]} for a halfword and \tt{[rs + rt*4]} for a word. The effective address is
 the contents of rs plus the contents of rt multiplied by the size of the access, so that rt is an
@@ -161,7 +161,7 @@ The indexed form is available for \tt{LB}, \tt{LBU}, \tt{LH}, \tt{LHU} and \tt{L
 }}}
 \caption{Table}{3-4}{Indexed Addressing, Examples}\label{tab:indexexamples}
 
-\para{3.6}{Program Counter Relative Addressing}
+\para{3.6}{Program Counter Relative Addressing}\label{para:pcrelative}
 Where the base field of a load, a store, \tt{SWAP}, \tt{CAS}, \tt{MOVEM} or \tt{JALR} names r0, the processor uses the
 address of the instruction itself, not zero. The assembler writes the base as \tt{pc}, and refuses
 r0 there: \tt{LW r1, [pc + 8]} reads the word 8 bytes beyond the address of the \tt{LW}. The address is
@@ -181,7 +181,7 @@ instruction plus twice the count. The assembler writes the distance in bytes fro
 and a 16-bit \tt{J} reaches 4 KB either way.
 
 \vfill\eject
-\para{3.7}{Instruction Length and the 16-Bit Forms}
+\para{3.7}{Instruction Length and the 16-Bit Forms}\label{para:instrlength}
 Instructions are fetched one halfword at a time, and bits 1:0 of the first halfword give the length,
 as Table \ref{tab:length} shows. A halfword whose bits 1:0 are 11 begins a 32-bit instruction, and the second
 halfword follows it at the next higher address. The other three values, called quadrants 0, 1 and 2,
@@ -224,6 +224,6 @@ or cleared memory raises an exception at once.
 The assembler emits the 16-bit encoding whenever the instruction has one, and the 32-bit encoding
 otherwise; a program is written in the 32-bit spellings, and the 16-bit forms are chosen for it.
 \tt{SYSCALL} has a suffix, \tt{SYSCALL.W}, that asks for the 32-bit form. The 16-bit forms and what each
-expands to are listed in paragraph 4.6.
+expands to are listed in paragraph \ref{para:short}.
 \vfill\eject
 

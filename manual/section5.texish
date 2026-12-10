@@ -1,11 +1,11 @@
 // Section 5 — Exception Processing. Included by manual.texish.
 
 \section{5}{Exception Processing}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \opener{5}{Exception Processing}\label{sec:exceptions}
 
-\para{5.1}{Exception Entry and Return}
+\para{5.1}{Exception Entry and Return}\label{para:entry}
 An exception is an event that makes the processor stop the program it is running and begin a handler
 in supervisor state. Traps, faults and interrupts are all exceptions, and each has one of the codes of
 Table \ref{tab:excodes}. Every exception is precise: the instructions before the one that caused it have completed,
@@ -26,7 +26,7 @@ itself.
 interrupts disabled and tracing off, and the condition codes keep their values.
 
 3. CAUSE is written with the exception code. BADVADDR and the VPN field of ENTRYHI are written for the
-exceptions that Table \ref{tab:excodes} and paragraph 6.5 name.
+exceptions that Table \ref{tab:excodes} and paragraph \ref{para:faults} name.
 
 4. The instruction queue is discarded, and the processor fetches its next instruction from the vector
 of Table \ref{tab:vectors}.
@@ -35,7 +35,7 @@ of Table \ref{tab:vectors}.
 No register other than EPC, STATUS, CAUSE, BADVADDR and ENTRYHI changes, and nothing is written to
 memory. In particular r15 is not saved: the first instruction of a handler is usually \tt{XSR r15,
 SCRATCH}, which exchanges the stack pointer of the interrupted program with the kernel stack pointer
-held in SCRATCH (paragraph 2.7), so that the handler has a stack without a spare register.
+held in SCRATCH (paragraph \ref{para:sysregs}), so that the handler has a stack without a spare register.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -49,9 +49,9 @@ held in SCRATCH (paragraph 2.7), so that the handler has a stack without a spare
 }}}
 \caption{Table}{5-1}{Exception Vectors}\label{tab:vectors}
 
-The vectors lie in the kernel window (paragraph 6.1), so that fetching from them never needs the
+The vectors lie in the kernel window (paragraph \ref{para:addrmap}), so that fetching from them never needs the
 translation lookaside buffer. The code at the user-mode TLB miss vector has 64 bytes before the general
-vector begins; paragraph 6.3 describes the work it does. At the general vector the handler reads CAUSE
+vector begins; paragraph \ref{para:refill} describes the work it does. At the general vector the handler reads CAUSE
 to learn which exception occurred.
 
 The \tt{ERET} instruction (see \tt{ERET} in Section \ref{sec:instructions}) returns from an exception. It pops the STATUS stack, so
@@ -71,7 +71,7 @@ saved EPC destroys it, and the first exception can no longer be resumed.
 \medskip
 
 
-\para{5.2}{Exception Causes and Priority}
+\para{5.2}{Exception Causes and Priority}\label{para:causes}
 Table \ref{tab:excodes} lists the exceptions. Codes 14 through 31 are reserved. BADVADDR receives the faulting
 virtual address when the table says Address, and the number of the call for a system call; for every
 other exception it is not written. CAUSE also records, in the W and F bits, whether the access was a
@@ -124,7 +124,7 @@ halfword is issued, so a prefetch past the end of a page, or one discarded by a 
 In \tt{MOVEM} the first word to fault is the one reported.
 \medskip
 
-\para{5.3}{Interrupts}
+\para{5.3}{Interrupts}\label{para:interrupts}
 Three pins, IPL0 through IPL2, carry an interrupt level from 0 (none) to 7. The processor takes an
 interrupt, exception code 0, between two instructions when the level is above the interrupt mask in
 bits 23:21 of STATUS and the interrupt enable bit, IE, of the current level is set. CAUSE records the
@@ -146,7 +146,7 @@ interrupt above the mask is pending, whether or not IE is set. If IE is set, the
 with EPC naming the instruction after \tt{WAIT}; if IE is clear, execution continues after \tt{WAIT}.
 \medskip
 
-\para{5.4}{Reset}
+\para{5.4}{Reset}\label{para:reset}
 The RESET pin, with HALT, puts the processor in the state of Table \ref{tab:resetstate} and starts it at physical
 address 0, which is virtual address 0x8000_0000. The reset handler must set r15 and SCRATCH, fill the
 translation lookaside buffer as needed, and lower the interrupt mask before it enables interrupts.
@@ -170,10 +170,10 @@ ENTRYHI, ENTRYLO, INDEX&Undefined\cr
 \caption{Table}{5-3}{State After Reset}\label{tab:resetstate}
 \medskip
 
-\para{5.5}{Tracing}
+\para{5.5}{Tracing}\label{para:tracing}
 When the T bit of the current level of STATUS is set, the processor takes a trace exception, code
 12, on completing each instruction that began with T set. EPC then names the instruction after the
 traced one. Because entry to any exception clears T in the new current level, a trace handler is not
 itself traced, and \tt{ERET} restores T from the previous level when it returns to the traced program.
-Trace has priority over an interrupt that arrived during the traced instruction (paragraph 5.2).
+Trace has priority over an interrupt that arrived during the traced instruction (paragraph \ref{para:causes}).
 \vfill\eject

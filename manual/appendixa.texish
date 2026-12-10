@@ -1,7 +1,7 @@
 // Appendix A — Opcode Map. Included by manual.texish.
 
 \section{A}{Opcode Map}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \appendixopener{A}{Opcode Map}\label{app:opcodes}
 
@@ -18,7 +18,7 @@ x.
 \def mapfunc n t {\mapcell{\n}{\t}}
 \def mapsysfunc n t {\mapcell{\n}{\t}}
 
-\para{A.1}{Major Opcodes}
+\para{A.1}{Major Opcodes}\label{para:opmajor}
 Table \ref{tab:majormap} gives the instruction for each value of the major opcode, bits 6:2 of a 32-bit instruction.
 The values run down each column of eight and then across, so that the value in a cell is its major
 opcode. Major opcode 0 (OP) selects the register operations of Table \ref{tab:opmap}, and major opcode 27 (SYS)
@@ -32,7 +32,7 @@ through 31 are not assigned.
 }}
 \caption{Table}{A-1}{Major Opcode Map}\label{tab:majormap}
 
-\para{A.2}{Function Fields}
+\para{A.2}{Function Fields}\label{para:opfunc}
 The R format carries a 13-bit function field in bits 31:19. Table \ref{tab:opmap} gives the operation selected by
 each function value of major opcode 0, and Table \ref{tab:sysmap} the operation selected by each function value of
 major opcode 27. A value that the tables show as a dash is not assigned.
@@ -54,7 +54,7 @@ major opcode 27. A value that the tables show as a dash is not assigned.
 \def quadhead x {\at anchor:west {\calc{\x + 4} 220}{{\sansbold{6.5}OP5}}\at anchor:west {\calc{\x + 24} 220}{{\sansbold{6.5}X = 0}}\at anchor:west {\calc{\x + 112} 220}{{\sansbold{6.5}X = 1}}}
 \def mapquad n a b {\rect{\calc{12 + 214 * floor(\n / 16)} \calc{200 - 12 * (\n % 16)} 214 12}\at anchor:west {\calc{16 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{36 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\a}}}\at anchor:west {\calc{124 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\b}}}}
 
-\para{A.3}{The 16-Bit Quadrants}
+\para{A.3}{The 16-Bit Quadrants}\label{para:opquad}
 In a 16-bit instruction bits 6:2 hold op5, bit 15 holds x, and the remaining bits hold registers and
 immediate values. Each of Tables \ref{tab:quadzeromap}, \ref{tab:quadonemap} and \ref{tab:quadtwomap} gives, for each value of op5, the instruction
 selected when x is 0 and when x is 1. Where the same instruction appears under both values, x is a bit

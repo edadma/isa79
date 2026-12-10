@@ -7,15 +7,15 @@
 \def qrow p q r s {\p&\q&\r&\s\cr}
 
 \section{7}{Instruction Execution Times}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \opener{7}{Instruction Execution Times}\label{sec:timing}
 
 This section gives the time every instruction takes. Paragraph 7.1 defines the bus cycle and the
-unit in which the times are counted, paragraph 7.2 describes loop mode, and paragraph 7.3 gives
+unit in which the times are counted, paragraph \ref{para:loopmode} describes loop mode, and paragraph \ref{para:exectimes} gives
 the times in tables, with the rules for reading them.
 
-\para{7.1}{Bus Cycles and the Instruction Queue}
+\para{7.1}{Bus Cycles and the Instruction Queue}\label{para:buscycles}
 The processor has a 16-bit data bus. A transfer of one halfword or one byte is a \italic{bus cycle},
 and a bus cycle takes 4 clocks when the device answers DTACK in time. At the clock rate of 8 MHz a
 clock is 125 ns and a bus cycle 500 ns. A device that does not answer in time adds whole clocks
@@ -45,7 +45,7 @@ but not the queue, so a running loop keeps executing its old instructions until 
 discarded.
 
 \tt{J}, \tt{JAL}, \tt{JALR}, \tt{ERET}, \tt{MTSR}, \tt{XSR}, a \tt{MOVEM} that loads pc, every exception and interrupt, and every
-taken branch other than the loop branch of paragraph 7.2, discard the queue. The next halfword
+taken branch other than the loop branch of paragraph \ref{para:loopmode}, discard the queue. The next halfword
 issued is fetched from the target or from the vector.
 
 Each instruction has an execute time E, in clocks. Fetching overlaps executing: the execute of one
@@ -79,7 +79,7 @@ overlaps its own fetch, so that a straight run of instructions of this kind cost
 bus cycle and no more. The execute stage of a load, a store and the other instructions that
 access data is the data access itself, which is already counted in 4 × D, so E is 0.
 
-\para{7.2}{Loop Mode}
+\para{7.2}{Loop Mode}\label{para:loopmode}
 A taken \tt{Bcc} or \tt{DBNZ} to a lower address that the queue holds restarts from the queue. The halfwords
 the queue holds from the target onward are issued again, and the first halfword past them is
 fetched. A halfword issued again from the queue is \italic{replayed}: it costs no bus cycle, so
@@ -118,7 +118,7 @@ Kernel wakeup scan&7&9&4.5&2\cr
 The wakeup scan's load of a word at an offset from a register is a 16-bit instruction: the
 5-bit word offset of quadrant 0 reaches bytes 0 through 124.
 
-\para{7.3}{Execution Times}
+\para{7.3}{Execution Times}\label{para:exectimes}
 Tables \ref{tab:timesarith} to \ref{tab:timessys} give the time of every instruction. Each row names the instructions that share a
 time. The columns are:
 
@@ -136,7 +136,7 @@ A dash means that the instruction discards the queue, so that a loop holding it 
 \medskip
 A branch costs the same whether it is taken or not. A taken branch costs no refill time beyond
 the fetches of the instructions at its target, which are counted as the fetches of those
-instructions. A taken branch discards the queue unless it is the loop branch of paragraph 7.2.
+instructions. A taken branch discards the queue unless it is the loop branch of paragraph \ref{para:loopmode}.
 
 \tt{MV}, \tt{CMP}, \tt{LI} and \tt{TST} are forms of \tt{ADD}, \tt{SUB}, \tt{ADDI} and \tt{OR} and take their times. \tt{J}, \tt{JR}, \tt{CALL} and \tt{RET}
 are forms of \tt{JAL} and \tt{JALR}. The indexed and auto-modify loads and stores take the times of the

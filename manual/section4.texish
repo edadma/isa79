@@ -11,12 +11,12 @@
 // ==========================================================================================
 
 \section{4}{Instruction Set Summary}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \opener{4}{Instruction Set Summary}\label{sec:summary}
 
-\para{4.1}{Instruction Formats}
-An instruction is 32 bits or 16 bits long, as paragraph 3.7 describes. Every 32-bit instruction has
+\para{4.1}{Instruction Formats}\label{para:formats}
+An instruction is 32 bits or 16 bits long, as paragraph \ref{para:instrlength} describes. Every 32-bit instruction has
 one of the formats of Figure \ref{fig:formats}, named for the way it uses its fields: R, I, S, M, B, U and J, and
 two special cases of R, the SYS format and the coprocessor instruction. All of them put the major
 opcode in bits 6:2, the destination register rd in bits 10:7 and the register rs in bits 14:11, so
@@ -105,7 +105,7 @@ In the U format, \tt{LUI} and \tt{ADDPC}, the field is imm21, shifted left 11 pl
 a halfword offset as in the B format.
 
 \italic{SYS format.} Major 27 is an R format whose bits 31:24 must be zero and whose bits 23:19 select
-one of the traps, atomic operations and privileged instructions of paragraph 4.5. Register fields that
+one of the traps, atomic operations and privileged instructions of paragraph \ref{para:system}. Register fields that
 a function does not use must be zero. \tt{SYSCALL} puts its trap number, 0 through 4095, in bits 18:7,
 where the three register fields would be: rd holds bits 3:0, rs bits 7:4 and rt bits 11:8.
 
@@ -130,7 +130,7 @@ bit 4 is bit 15, and bits 3:0 are bits 14:11. Paragraph 4.6 lists every form.
 \caption{Figure}{4-2}{16-Bit Formats}\label{fig:shortformats}
 \vfill\eject
 
-\para{4.2}{Arithmetic and Logical Instructions}
+\para{4.2}{Arithmetic and Logical Instructions}\label{para:arithmetic}
 The arithmetic and logical instructions work on 32-bit registers. Table \ref{tab:regarith} lists the register forms,
 all of major opcode 0, and Table \ref{tab:immarith} the forms with an immediate. N, Z, C and V are the flags of the
 status register; a flag column that names N and Z only leaves C and V unchanged, and a dash means no
@@ -202,10 +202,10 @@ after the sign extension. The shift amount of \tt{SLLI}, \tt{SRLI} and \tt{SRAI}
 is formed by \tt{LUI rd, c >> 11} followed by \tt{ORI rd, rd, c \& 0x7FF}. In \tt{ADDPC}, addr is the
 address of the instruction itself.
 
-\para{4.3}{Load and Store Instructions}
+\para{4.3}{Load and Store Instructions}\label{para:loadstore}
 Table \ref{tab:loadstore} lists the instructions that move data between registers and memory, the register-list
 instruction \tt{MOVEM}, the frame instructions \tt{LINK} and \tt{UNLK}, and the atomic instructions \tt{SWAP} and \tt{CAS}. The
-addressing forms are described in paragraphs 3.3 through 3.6. A halfword must be at an even address
+addressing forms are described in paragraphs \ref{para:regindirect} through \ref{para:pcrelative}. A halfword must be at an even address
 and a word at an address that is a multiple of 4, or the misaligned exception is raised and nothing
 changes. Loads set N and Z from the value written to rd, after extension, even when rd is r0; stores
 change no flags. A base of r0 means the address of the instruction itself, except in the auto-modify
@@ -252,7 +252,7 @@ bus sequence. \tt{CAS} sets Z to 1 if it stored and to 0 if not, and leaves N, C
 illegal for it. \tt{LDX} and \tt{STX}, the register-indexed and auto-modify forms, are majors 17 and 21; \tt{SWAP},
 \tt{CAS} and \tt{UNLK} are functions of major 27.
 
-\para{4.4}{Program Control Instructions}
+\para{4.4}{Program Control Instructions}\label{para:control}
 The branches, the loop instruction and the jumps change the program counter, as Table \ref{tab:control} shows. None
 changes the flags, and none is delayed. A branch, \tt{DBNZ} or \tt{JAL} offset counts halfwords from the address
 of the instruction itself; the assembler writes the offset as a distance in bytes. A \tt{JALR} target with
@@ -297,7 +297,7 @@ bits 10:7.
 }}}
 \caption{Table}{4-6}{Branch Conditions}\label{tab:conditions}
 
-\para{4.5}{System Control Instructions}
+\para{4.5}{System Control Instructions}\label{para:system}
 The instructions of Table \ref{tab:system} are functions of major opcode 27, except \tt{COP}. Those marked privileged
 raise the privileged instruction exception when executed in the user state. \tt{MFSR}, \tt{MTSR} and \tt{XSR} name a
 system register, sr, by the number or the name given in Table \ref{tab:sysregs}.
@@ -330,12 +330,12 @@ discard the instruction queue, so that a change of mode, address space identifie
 in force from the next instruction. A write by \tt{MTSR} or \tt{XSR} to a read-only register changes nothing and
 is not an error.
 
-\para{4.6}{The 16-Bit Forms}
+\para{4.6}{The 16-Bit Forms}\label{para:short}
 Every 16-bit form expands to exactly one 32-bit instruction, given in the last column of the tables
 that follow, and behaves as that instruction does, flags included. The forms are grouped by the
-quadrant of paragraph 3.7. In these tables d and s name the register fields, bits 10:7 and 14:11, rd
+quadrant of paragraph \ref{para:instrlength}. In these tables d and s name the register fields, bits 10:7 and 14:11, rd
 and rs are the registers they select, and an immediate written with a field list takes its bits from
-those fields as paragraph 4.1 describes.
+those fields as paragraph \ref{para:formats} describes.
 
 Quadrant 0 has two forms, selected by bit 15. Its \tt{uimm5} is bits 6:2, scaled by 4.
 

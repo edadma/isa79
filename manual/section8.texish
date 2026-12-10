@@ -4,11 +4,11 @@
 // comment is a page not yet written.
 
 \section{8}{Instruction Descriptions}
-\def footline {\footrule{\folio}}
+\def footline {\footrule{\thepage}}
 
 \opener{8}{Instruction Descriptions}\label{sec:instructions}
 
-\para{8.1}{Introduction}
+\para{8.1}{Introduction}\label{para:descintro}
 This section describes every instruction of the 48K, one to a page, in alphabetical order of
 mnemonic. The 48K has 63 instructions. \tt{Bcc}, the conditional branch, is described once for all of its
 sixteen conditions. Each instruction is described in the 32-bit encoding that defines it; where it
@@ -27,7 +27,7 @@ INSTRUCTION FORMAT&A diagram of each encoding, high bit at the left.\cr
 INSTRUCTION FIELDS&The meaning of each named field.\cr
 EXAMPLES&Assembled instructions, in hexadecimal.\cr}
 
-\para{8.2}{Notation}
+\para{8.2}{Notation}\label{para:notation}
 Table \ref{tab:notation} gives the symbols used in the operation formulas and the register and field names.
 
 \medskip
@@ -53,7 +53,7 @@ sext, zext&Sign-extended, zero-extended&To 32 bits.\cr
 \caption{Table}{8-1}{Notation}\label{tab:notation}
 
 The condition-code box of each page names N, Z, V and C in turn, with one of these entries beneath
-each. The condition codes are described in paragraph 2.5.
+each. The condition codes are described in paragraph \ref{para:condcodes}.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr

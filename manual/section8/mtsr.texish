@@ -3,7 +3,7 @@
   \syntax{\form{MTSR sr, rs}{32-bit form; sr is a register name or a number, 0 to 9}}
   \attributes{\longonly{} Privileged.}
   \description{Copies the source register into the system register named by sr. The system registers
-   and their numbers are those of Table 2-2: STATUS 0, EPC 1, CAUSE 2, BADVADDR 3, SCRATCH 4,
+   and their numbers are those of Table \ref{tab:sysregs}: STATUS 0, EPC 1, CAUSE 2, BADVADDR 3, SCRATCH 4,
    ENTRYHI 5, ENTRYLO 6, INDEX 7, RANDOM 8 and SID 9. A write to a read-only register (CAUSE,
    BADVADDR, RANDOM, SID) changes nothing and is not an error. A register number from 10 to 15
    raises the \italic{illegal instruction} exception. Bits that read as 0 in a register, such as
