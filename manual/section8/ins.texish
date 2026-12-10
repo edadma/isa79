@@ -1,0 +1,24 @@
+\instruction{INS}{Insert Bit Field}{
+  \operation{The bit field of Destination \larrow{} the low bits of Source; the other bits of Destination are unchanged}{rd[pos + width \textendash{} 1:pos] \larrow{} rs[width \textendash{} 1:0]}
+  \syntax{\form{INS rd, rs, pos, width}{32-bit form}}
+  \attributes{\longonly}
+  \description{Replaces the field of width bits, 1 to 32, whose lowest bit is bit pos, 0 to 31, of the
+   destination register with the low width bits of the source register. The other bits of the
+   destination register are unchanged. N and Z are set according to the whole new value of the
+   destination register. V and C are not affected.\par\smallskip
+   The field must lie within the word: pos + width must not exceed 32. \tt{INS rd, r0, pos, width}
+   clears a field.
+   \note{\tt{INS} reads rd as well as rs: rs supplies the field's value, and rd is the word into
+   which the field is written and which receives the merged result.}}
+  \exceptions{\tt{INS} can take this exception.\par\smallskip
+   \excillegal{pos + width above 32; a nonzero bit in bits 31:27.}}
+  \ccodes{*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  \formats{\fmtinslong}{}
+  \fields{\field{rd}{Specifies the register holding the word into which the field is inserted, r0\textendash{}r15; it receives the result.}
+   \field{rs}{Specifies the register holding the field's value in its low bits, r0\textendash{}r15.}
+   \field{pos}{Specifies the position of the lowest bit of the field, 0 to 31.}
+   \field{w-1}{Specifies the width of the field less 1, 0 to 31; the width is 1 to 32.}}
+  \examples{\exinslong}
+  \listing{Replace bits 11:8 of r3 with the value 5, and then read them back sign-extended. r1 holds 5.}{
+   \li{}{INS r3, r1, 8, 4}{the low 4 bits of r1 go to bits 11:8 of r3}
+   \li{}{EXTS r2, r3, 8, 4}{r2 receives 5; had r1 held 13, r2 would receive \textendash{}3}}}

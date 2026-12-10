@@ -40,12 +40,13 @@ pass through the translation lookaside buffer on their way to the bus interface.
 \item Sixteen 32-bit general registers; register r0 always reads zero, which gives a register move, a
 compare and a test without added instructions
 \item 32-bit program counter, 32-bit virtual address space, 24-bit physical address
-\item Instructions of 16 and 32 bits, aligned on halfword boundaries; 63 instructions in the 32-bit
+\item Instructions of 16 and 32 bits, aligned on halfword boundaries; 74 instructions in the 32-bit
 set, and 16-bit forms of the most frequent of them
 \item Load and store architecture with byte, halfword and word data, signed and unsigned; little-endian byte order
 \item Postincrement and predecrement addressing, register-list load and store (\tt{MOVEM}), frame
 setup and teardown (\tt{LINK} and \tt{UNLK}), and decrement-and-branch (\tt{DBNZ})
 \item Hardware multiply and divide, signed and unsigned, with remainders
+\item Bit-field extract and insert (\tt{EXTU}, \tt{EXTS}, \tt{INS}), rotates, register bit operations (\tt{BTST}, \tt{BSET}, \tt{BCLR}, \tt{BCHG}) and table-driven switch dispatch (\tt{CASE})
 \item Four condition codes, N, Z, V and C, set by arithmetic and logical operations and by loads
 \item Atomic exchange (\tt{SWAP}) and compare-and-swap (\tt{CAS}), run as one locked bus sequence
 \item On-chip memory management: 32-entry translation lookaside buffer, 4-kilobyte pages, 6-bit

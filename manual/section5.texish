@@ -90,7 +90,7 @@ write and whether it was an instruction fetch (Figure \ref{fig:cause}).
 4&Misaligned&A misaligned data access, or a \tt{JALR} to an odd address&Address\cr
 5&Protection&User access to 0x8000_0000 up; any access to 0x8100_0000 up&Address\cr
 6&Bus error&The bus error pin during the access&Address\cr
-7&Illegal instruction&An unassigned encoding or a nonzero must-be-zero field&Not written\cr
+7&Illegal instruction&An unassigned encoding, a nonzero must-be-zero field, a bit field past bit 31 or a negative \tt{CASE} bound&Not written\cr
 8&Privileged instruction&A privileged instruction in user mode&Not written\cr
 9&System call&\tt{SYSCALL \#n}&n, zero-extended\cr
 10&Breakpoint&\tt{BREAK}&Not written\cr

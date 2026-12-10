@@ -1,0 +1,12 @@
+\regop{ROL}{Rotate Left}
+  {Destination \larrow{} Source\textsub{1} rotated left by Source\textsub{2}}{rs rotated left by rt[4:0]}
+  {Rotates the first source operand left by the number of bits given in the low 5 bits of the
+   second source operand, and stores the result in the destination register. Each bit shifted out
+   of bit 31 re-enters at bit 0. A count of 32 or more is taken modulo 32, and a count of 0, 32, 64
+   and so on leaves the operand unchanged. N and Z are set according to the result. V is
+   cleared.\par\smallskip
+   \note{C is set to bit 0 of the result, which is the last bit rotated out of bit 31. It is cleared
+   if the count is 0 modulo 32, even when the operand has bit 0 set.}}
+  {*}{*}{0}{*}{\ccN\ccZ\ccVclear\cc{C}{Set to bit 0 of the result. Cleared if the count is 0 modulo 32.}}
+  {\fmtrollong}{}{}{}
+  {\exrollong}

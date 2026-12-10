@@ -1,0 +1,11 @@
+\bitop{BCLR}{Bit Clear}
+  {Destination \larrow{} Source with the bit numbered by Source\textsub{2} cleared}{rs \& ~(1 << rt[4:0])}
+  {Tests the bit of the first source register numbered by the low 5 bits of the second source
+   register, 0 to 31, clears that bit, and stores the changed word in the destination register. The
+   bit number is taken modulo 32. Z is set if the bit was 0 before the operation and cleared if it
+   was 1. N, V and C are not affected.\par\smallskip
+   \sameas{} \tt{BCLR rd, rs} clears in rd the bit numbered by rs.
+   \caution{Z describes the bit as it was before the operation, not the word stored: after
+   \tt{BCLR} the bit is always 0, and Z = 0 means that the bit was 1.}}
+  {\fmtbclrlong}{\fmtbclrshort}
+  {\exbclrlong\exbclrshort}

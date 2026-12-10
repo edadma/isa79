@@ -1,0 +1,50 @@
+\instruction{CASE}{Case Dispatch}{
+  \operation{If Selector is not above Bound, as unsigned numbers, PC \larrow{} PC + (table entry × 2), the first line below; otherwise PC \larrow{} the address after the table, the second}
+   {pc \larrow{} pc + 2 × sext(half[pc + 4 + 2 × rs])\par pc \larrow{} pc + 4 + 2 × (bound + 1)}
+  \syntax{\form{CASE rs, bound}{32-bit form, followed by bound + 1 table entries}}
+  \attributes{\longonly{} The table of bound + 1 halfwords follows the instruction.}
+  \description{Compares the selector in rs with the bound given in the instruction, 0 to 65,535, as
+   unsigned numbers. If rs is not above the bound, the instruction reads the halfword at the address
+   of the \tt{CASE} plus 4 plus twice rs, and replaces the program counter with the address of the
+   \tt{CASE} plus twice that halfword, taken as a signed number. If rs is above the bound, the
+   program counter becomes the address after the table, and nothing is read. The condition codes
+   are not affected.\par\smallskip
+   The table of bound + 1 halfwords begins at the address of the \tt{CASE} plus 4, so that entry i is
+   the target for selector i. Each entry is a signed 16-bit count of halfwords from the address of
+   the \tt{CASE} itself, as in every branch and jump, and reaches \textendash{}65,536 to +65,534 bytes.
+   An entry of 0 names the \tt{CASE}, which is legal and runs it again. The table needs no alignment
+   beyond the halfword. The code for a selector out of range is written directly after the table, and
+   needs no branch.\par\smallskip
+   The compare is unsigned, so a negative selector is a large number and is out of range. A table
+   that begins at a selector other than 0 is reached by subtracting the lowest selector first, as in
+   the example below. A selector in r0 is always 0, and selects entry 0.\par\smallskip
+   \note{\tt{CASE} always transfers control, in range or not, so it discards the instruction queue
+   and is never replayed from the loop queue. In range it takes one halfword data access; out of
+   range it takes none.}
+   \caution{The compare is unsigned. A selector below the lowest case, once that case is
+   subtracted, is negative and goes out of range, to the code after the table; it does not select an entry.}}
+  \exceptions{The table read is a data access. \tt{CASE} can take these exceptions, in the order of their priority.\par\smallskip
+   \excprot\excmiss\excinval\excbus
+   \excillegal{Bit 31 set, that is, a negative bound; a nonzero rd field.}\par\smallskip
+   \tt{CASE} changes nothing before its table read completes, so an exception on the read leaves the
+   program counter and every register unchanged. EPC names the \tt{CASE} and BADVADDR holds the address of
+   the entry; the \tt{CASE} restarts from the beginning after the handler. A \tt{CASE} out of range reads
+   nothing and cannot take an exception after it is decoded.\par}
+  \ccnone
+  \formats{\fmtcaselong}{}
+  \fields{\field{rs}{Specifies the register holding the selector, r0\textendash{}r15.}
+   \field{bound}{Specifies an unsigned 16-bit constant, 0 to 65,535, one less than the number of table entries. Bit 31 must be 0.}}
+  \examples{\excaselong}
+  \listing{Dispatch on the selector in r4, which is 1, 2 or 3, to one of three routines; any other value runs the code after the table. The \tt{ADDI} subtracts the lowest selector, 1, so that selector 1 becomes entry 0 and selector 0 becomes \textendash{}1, which is out of range. The entries are written as label differences, in halfwords from \tt{sw}; the assembler gives them as 0x0007, 0x0009 and 0x000B.}{
+   \li{}{ADDI r4, r4, -1}{}
+   \li{sw:}{CASE r4, 2}{three entries}
+   \li{}{.half (a0 - sw) / 2, (a1 - sw) / 2}{}
+   \li{}{.half (a2 - sw) / 2}{}
+   \li{dflt:}{LI r1, 0}{default}
+   \li{}{JR r14}{}
+   \li{a0:}{LI r1, 10}{selector 1}
+   \li{}{JR r14}{}
+   \li{a1:}{LI r1, 20}{selector 2}
+   \li{}{JR r14}{}
+   \li{a2:}{LI r1, 30}{selector 3}
+   \li{}{JR r14}{}}}

@@ -208,6 +208,38 @@
     \examples{\exrows}}
 }
 
+// bitop{MN}{Name}{operation in words}{formula}{description}
+//      {32-bit diagram}{16-bit diagram}{example rows}
+//
+// A register bit operation that writes its result: BSET, BCLR, BCHG. rs is the word and rt the bit
+// number in the 32-bit form; the 16-bit form is rd <- rd op rs, with the bit number in rs. Only Z is
+// affected, and it describes the bit's old value.
+\def ccZbit {\cc{Z}{Set if the bit was 0 before the operation. Cleared if it was 1.}}
+\def bitop mn name words rhs desc long short exrows {
+  \instruction{\mn}{\name}{
+    \operation{\words}{\rhs}
+    \syntax{\form{\mn{} rd, rs, rt}{32-bit form}\form{\mn{} rd, rs}{16-bit form: \tt{\mn{} rd, rd, rs}}}
+    \attributes{\withshort{a form}}
+    \description{\desc}
+    \ccodes{\textendash{}}{*}{\textendash{}}{\textendash{}}{\ccnot{N}\ccZbit\ccnot{V}\ccnot{C}}
+    \formats{\long}{\shortforms{FORM}{\shortform{\short}{\mn{} rd, rs}}}
+    \fields{
+      \field{rd}{Specifies the destination register, r0\textendash{}r15; in \tt{\mn{} rd, rs}, also the register holding the word.}
+      \field{rs}{Specifies the register holding the word, r0\textendash{}r15; in \tt{\mn{} rd, rs}, the register holding the bit number.}
+      \field{rt}{Specifies the register holding the bit number, of which the low 5 bits are used.}}
+    \examples{\exrows}}
+}
+
+// listing{introduction}{rows}
+//
+// A worked example in running assembly: the introduction, then rows written \li{label}{assembly}{note}.
+\def li lab asm note {\tt{\lab}&\tt{\asm}&\note\cr}
+\def listing intro rows {
+  \entry{Program Example:}\intro\par
+  \smallskip
+  \noindent\vtop{\halign{#\hfil\hskip 1.5em&#\hfil\hskip 1.5em&#\hfil\cr\rows}}\hfil\par
+}
+
 // ===== Memory access — entries, wording and the load and store families ====================
 
 // The exceptions an instruction can take: \exceptions{ intro and \exc lines }.

@@ -1,0 +1,22 @@
+\instruction{BTST}{Bit Test}{
+  \operation{Z \larrow{} the complement of the bit of Source numbered by the bit number}{Z \larrow{} NOT rs[rt[4:0]]}
+  \syntax{\form{BTST rs, rt}{32-bit form}\form{BTST rd, rs}{16-bit form: the bit of rd numbered by rs}}
+  \attributes{\withshort{a form}}
+  \description{Tests the bit of the source register numbered by the low 5 bits of the bit-number
+   register, 0 to 31, and sets Z if the bit is 0 or clears Z if the bit is 1. The bit number is taken
+   modulo 32. No register is written, and N, V and C are not affected. The rd field of the 32-bit
+   form must be 0.\par\smallskip
+   \sameas{} In \tt{BTST rd, rs}, rd holds the word and rs the bit number.
+   \note{\tt{BTST r5, r4} followed by \tt{BNE} branches when bit r4 of r5 is 1, because a set
+   bit leaves Z cleared.}}
+  \exceptions{\tt{BTST} can take this exception.\par\smallskip
+   \excillegal{A nonzero rd field in the 32-bit form.}}
+  \ccodes{\textendash{}}{*}{\textendash{}}{\textendash{}}{\ccnot{N}\cc{Z}{Set if the bit tested is 0. Cleared if it is 1.}\ccnot{V}\ccnot{C}}
+  \formats{\fmtbtstlong}{\shortforms{FORM}{\shortform{\fmtbtstshort}{BTST rd, rs}}}
+  \fields{\field{rs}{Specifies the register holding the word tested, r0\textendash{}r15; in \tt{BTST rd, rs}, the register holding the bit number.}
+   \field{rt}{Specifies the register holding the bit number, of which the low 5 bits are used.}}
+  \examples{\exbtstlong\exbtstshort}
+  \listing{Wait until bit 3 of the status word at the address in r6 is 1; r4 holds 3.}{
+   \li{poll:}{LW r5, [r6]}{read the status word}
+   \li{}{BTST r5, r4}{Z = 1 while the bit is 0}
+   \li{}{BEQ poll}{repeat until the bit is 1}}}

@@ -65,7 +65,7 @@ the oldest halfword drops out beyond 12. Issuing any other halfword that the que
 starts the queue afresh with that halfword.
 \caution{A store into an address the queue holds changes memory but not the queue, so a running loop keeps executing its old instructions until the queue is discarded.}
 
-\tt{J}, \tt{JAL}, \tt{JALR}, \tt{ERET}, \tt{MTSR}, \tt{XSR}, a \tt{MOVEM} that loads pc, every exception and interrupt, and every
+\tt{J}, \tt{JAL}, \tt{JALR}, \tt{CASE} (in range or not), \tt{ERET}, \tt{MTSR}, \tt{XSR}, a \tt{MOVEM} that loads pc, every exception and interrupt, and every
 taken branch other than the loop branch of paragraph \ref{para:loopmode}, discard the queue. The next halfword
 issued is fetched from the target or from the vector.
 
@@ -85,6 +85,7 @@ form and the 32-bit form it expands to differ in time only in F.
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}E (CLOCKS)}\cr
 \noalign{\hrule height:0.6}
 Every instruction with no data access&2\cr
+\tt{CASE}, which reads its table entry in 4 × D&2\cr
 Loads, stores, \tt{LINK}, \tt{UNLK}, \tt{MOVEM}, \tt{SWAP}, \tt{CAS}&0\cr
 \tt{MUL}, \tt{MULH}, \tt{MULHU}&18\cr
 \tt{DIV}, \tt{DIVU}, \tt{REM}, \tt{REMU}&34\cr
@@ -98,7 +99,11 @@ Entry to an exception or interrupt&2\cr
 An instruction with no data access has an E of 2 clocks, the length of the 68000's microcycle. It
 overlaps its own fetch, so that a straight run of instructions of this kind costs 4 clocks for each
 bus cycle and no more. The execute stage of a load, a store and the other instructions that
-access data is the data access itself, which is already counted in 4 × D, so E is 0.
+access data is the data access itself, which is already counted in 4 × D, so E is 0. The rotates, the
+bit-field instructions and the bit operations have no data access and an E of 2: a rotate is a pass through the barrel
+shifter, a bit-field instruction a pass through it with the field mask and merge, and a bit operation one pass through the
+ALU with the decoded bit. \tt{CASE} compares in its E of 2 and then reads one table entry, so that it takes 12 clocks in range, with
+2 fetches and 1 data cycle, and 8 clocks out of range, with 2 fetches and none.
 
 \para{7.2}{Loop Mode}\label{para:loopmode}
 A taken \tt{Bcc} or \tt{DBNZ} to a lower address that the queue holds restarts from the queue. The halfwords
@@ -173,6 +178,9 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{SLL}, \tt{SRL}, \tt{SRA}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{ADDI}, \tt{CMPI}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{SLLI}, \tt{SRLI}, \tt{SRAI}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{ROL}, \tt{ROR}, \tt{ROLI}}{\nf}{\nf}{2+0}{8}{2}
+\trow{\tt{EXTU}, \tt{EXTS}, \tt{INS}}{\nf}{\nf}{2+0}{8}{2}
+\trow{\tt{BTST}, \tt{BSET}, \tt{BCLR}, \tt{BCHG}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{SEXTB}, \tt{SEXTH}, \tt{ZEXTB}, \tt{ZEXTH}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{SLT}, \tt{SLTU}, \tt{CLZ}}{\nf}{\nf}{2+0}{8}{2}
 \trow{\tt{SLTI}, \tt{SLTIU}}{\nf}{\nf}{2+0}{8}{2}
@@ -182,9 +190,11 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{DBNZ}\tabmark{a}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{J}, \tt{JAL}}{1+0}{4}{2+0}{8}{\nf}
 \trow{\tt{JR}, \tt{JALR}}{1+0}{4}{2+0}{8}{\nf}
+\trow{\tt{CASE}, selector in range\tabmark{b}}{\nf}{\nf}{2+1}{12}{\nf}
+\trow{\tt{CASE}, selector out of range\tabmark{b}}{\nf}{\nf}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
-}}{\tablenote{a}{The time is the same whether the branch is taken or not. A taken branch costs no refill beyond the fetches at its target.}}
-\caption{Table}{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}\label{tab:timesarith}
+}}{\tablenote{a}{The time is the same whether the branch is taken or not. A taken branch costs no refill beyond the fetches at its target.}\tablenote{b}{\tt{CASE} reads one table entry when the selector is in range and none when it is out of range. It discards the queue either way, so it is never replayed in loop mode.}}
+\caption{Table}{7-3}{Arithmetic, Logical, Shift, Bit, Branch and Jump Instructions}\label{tab:timesarith}
 
 \medskip
 \centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr

@@ -1,0 +1,16 @@
+\instruction{ROLI}{Rotate Left Immediate}{
+  \operation{Destination \larrow{} Source rotated left by Amount}{rd \larrow{} rs rotated left by amount}
+  \syntax{\form{ROLI rd, rs, amount}{32-bit form}}
+  \attributes{\longonly}
+  \description{Rotates the source register left by the amount given in the instruction, 0 to 31, and
+   stores the result in the destination register. Each bit shifted out of bit 31 re-enters at bit
+   0. N and Z are set according to the result. V is cleared.\par\smallskip
+   A right rotate by n bits is \tt{ROLI} by (32 \textendash{} n) modulo 32.
+   \note{C is set to bit 0 of the result, which is the last bit rotated out of bit 31. It is cleared
+   for an amount of 0.}}
+  \ccodes{*}{*}{0}{*}{\ccN\ccZ\ccVclear\cc{C}{Set to bit 0 of the result. Cleared if the amount is 0.}}
+  \formats{\fmtrolilong}{}
+  \fields{\fieldrd
+   \field{rs}{Specifies the source register, r0\textendash{}r15.}
+   \field{shamt}{Specifies the rotate amount, 0 to 31.}}
+  \examples{\exrolilong}}

@@ -10,7 +10,7 @@
 
 \para{8.1}{Introduction}\label{para:descintro}
 This section describes every instruction of the 48K, one to a page, in alphabetical order of
-mnemonic. The 48K has 63 instructions. \tt{Bcc}, the conditional branch, is described once for all of its
+mnemonic. The 48K has 74 instructions. \tt{Bcc}, the conditional branch, is described once for all of its
 sixteen conditions. Each instruction is described in the 32-bit encoding that defines it; where it
 also has a 16-bit form, the form is described on the same page.
 
@@ -78,6 +78,8 @@ pc&Address of the instruction&Used for r0 as a base, and by \tt{ADDPC}.\cr
 + \textendash{} × ÷&Add, subtract, multiply, divide&\cr
 \&  |  ^&Bitwise AND, OR, exclusive OR&\cr
 << >>&Shift left, shift right&\cr
+rotated left, rotated right&Rotate&Each bit shifted out at one end re-enters at the other.\cr
+NOT&Complement&Of a single bit.\cr
 mod&Remainder of unsigned division&\cr
 x[h:l]&Bits h to l of x&Bits are numbered from 0, the low bit.\cr
 clz(x)&Leading zero bits of x&The number of zero bits above the highest 1 bit.\cr
@@ -145,8 +147,13 @@ no pages: each is described on the page of the instruction it stands for.
 \include{section8/and.texish}
 \include{section8/andi.texish}
 \include{section8/bcc.texish}
+\include{section8/bchg.texish}
+\include{section8/bclr.texish}
 \include{section8/break.texish}
+\include{section8/bset.texish}
+\include{section8/btst.texish}
 \include{section8/cas.texish}
+\include{section8/case.texish}
 \include{section8/clz.texish}
 \include{section8/cmpi.texish}
 \include{section8/cop.texish}
@@ -154,6 +161,9 @@ no pages: each is described on the page of the instruction it stands for.
 \include{section8/div.texish}
 \include{section8/divu.texish}
 \include{section8/eret.texish}
+\include{section8/exts.texish}
+\include{section8/extu.texish}
+\include{section8/ins.texish}
 \include{section8/jal.texish}
 \include{section8/jalr.texish}
 \include{section8/lb.texish}
@@ -173,6 +183,9 @@ no pages: each is described on the page of the instruction it stands for.
 \include{section8/ori.texish}
 \include{section8/rem.texish}
 \include{section8/remu.texish}
+\include{section8/rol.texish}
+\include{section8/roli.texish}
+\include{section8/ror.texish}
 \include{section8/sb.texish}
 \include{section8/sextb.texish}
 \include{section8/sexth.texish}
