@@ -143,8 +143,8 @@ the page present.
 
 \italic{The processor can be protected and virtualized.} Every instruction that reads or writes a
 system register, and \tt{ERET}, \tt{WAIT} and the translation buffer instructions, is privileged and traps in
-the user state. No instruction run in the user state reveals what state the processor is in. A virtual
-address that the chip does not implement always faults; it is never ignored.
+the user state. No instruction run in the user state reveals what state the processor is in.
+\note{A virtual address that the chip does not implement always faults; it is never ignored.}
 
 \para{1.4}{Signal Description}\label{para:signals}
 The signals of the 48K are shown grouped by function in Figure \ref{fig:signals}. The arrows show the direction of

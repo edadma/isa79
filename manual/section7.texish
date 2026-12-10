@@ -62,9 +62,8 @@ data cycles. With E = 0 the instruction takes 4 × F + 4 × D = 12 clocks.
 The \italic{instruction queue} holds the last 12 halfwords issued from consecutive addresses, with
 their values as fetched. Issuing the halfword at the address just past the queue appends it, and
 the oldest halfword drops out beyond 12. Issuing any other halfword that the queue does not hold
-starts the queue afresh with that halfword. A store into an address the queue holds changes memory
-but not the queue, so a running loop keeps executing its old instructions until the queue is
-discarded.
+starts the queue afresh with that halfword.
+\caution{A store into an address the queue holds changes memory but not the queue, so a running loop keeps executing its old instructions until the queue is discarded.}
 
 \tt{J}, \tt{JAL}, \tt{JALR}, \tt{ERET}, \tt{MTSR}, \tt{XSR}, a \tt{MOVEM} that loads pc, every exception and interrupt, and every
 taken branch other than the loop branch of paragraph \ref{para:loopmode}, discard the queue. The next halfword

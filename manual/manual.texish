@@ -33,6 +33,13 @@
 \def doctitle {48K 32-BIT MICROPROCESSOR PROGRAMMER'S REFERENCE MANUAL}
 \def larrow {$\leftarrow$}
 
+// NOTE and CAUTION: the word centred in bold sans between two rules, the text beneath it. The box is a
+// \vbox, so it never breaks across a page, and its measure is the line less the left skip in force, so
+// on an instruction page it stands in the text column.
+\def notebox head t {\par\medskip\set notew {\calc{hsize - leftskip}}\hbox to:\hsize{\kern\calc{leftskip}\vbox{\set hsize {\notew}\set leftskip {0pt}\hrule height:0.6\vskip 3pt\centerline{\sansbold{8.5}\head}\vskip 2pt\noindent\hskip 1.5em\t\par\vskip 3pt\hrule height:0.6}}\medskip}
+\def note t {\notebox{NOTE}{\t}}
+\def caution t {\notebox{CAUTION}{\t}}
+
 // ===== Running heads and feet =============================================================
 // Each is ONE line: a newline would set a space against the edge.
 

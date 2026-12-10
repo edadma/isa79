@@ -81,6 +81,13 @@ In `manual.texish`:
   `tocline` and `figline` in `manual.texish`); never type an entry. The page printed is the folio
   from `\thepage`: roman in the front matter, `n-page` once `\section` has run. The contents list
   breaks its page before the section named by `tocbreakat`.
+- `\note{text}` sets a short aside: NOTE centred in bold sans between two rules, the text indented
+  beneath. Use it for a fact the reader could miss that harms nothing: a side effect, a restart rule,
+  an operation that changes nothing. `\caution{text}` is the same box headed CAUTION, for what loses
+  data, gives an unpredictable result or keeps running the wrong code: a rule software must keep.
+  Both are one unbreakable box, so keep the text to a few lines; they work in running text and
+  inside an instruction page's `\description`. Convert a sentence the sources already state; never add
+  a fact for a box, and use few (about a dozen in the manual).
 - `\sansbold{pt}`, `\sansreg{pt}`, `\sansblack{pt}` select the heading face at a size.
 - `\vfill\eject` ends a page. `\section` turns the running head off on the section's first page and
   on for every later page, so an opener page's text may run on to the next page; never set

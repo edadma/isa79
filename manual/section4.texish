@@ -327,8 +327,8 @@ leave EPC naming themselves, and set the L bit of CAUSE when they are 32 bits lo
 16-bit form. \tt{ERET} restores the flags and the privilege state from the status register stack. \tt{WAIT} ends
 when an interrupt above the mask is pending, whether or not interrupts are enabled. \tt{MTSR} and \tt{XSR}
 discard the instruction queue, so that a change of mode, address space identifier or interrupt mask is
-in force from the next instruction. A write by \tt{MTSR} or \tt{XSR} to a read-only register changes nothing and
-is not an error.
+in force from the next instruction.
+\note{A write by \tt{MTSR} or \tt{XSR} to a read-only register changes nothing and is not an error.}
 
 \para{4.6}{The 16-Bit Forms}\label{para:short}
 Every 16-bit form expands to exactly one 32-bit instruction, given in the last column of the tables

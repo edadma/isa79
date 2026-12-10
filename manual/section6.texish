@@ -93,11 +93,10 @@ instruction, from 31 to 0 and round again, so that the hardware needs no replace
 
 \smallskip
 Bits 31:24 and 11:3 of ENTRYLO must be written as zero, or \tt{TLBWI} and \tt{TLBWR} raise the illegal
-instruction exception. Two entries that match the same address give an unpredictable translation,
-though they never damage the chip; software must not write a duplicate, and a \tt{TLBP} before a \tt{TLBWR} is
-the usual guard. Reset clears the V bit of every entry. The processor keeps no reference bit; an
+instruction exception. Reset clears the V bit of every entry. The processor keeps no reference bit; an
 operating system that needs one marks entries invalid and watches for the TLB invalid exception.
 The kernel window does not use the buffer.
+\caution{Two entries that match the same address give an unpredictable translation, though they never damage the chip. Software must not write a duplicate; a \tt{TLBP} before a \tt{TLBWR} is the usual guard.}
 \medskip
 
 \para{6.3}{Refilling the Buffer}\label{para:refill}
