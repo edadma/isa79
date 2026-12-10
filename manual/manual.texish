@@ -40,6 +40,12 @@
 \def note t {\notebox{NOTE}{\t}}
 \def caution t {\notebox{CAUTION}{\t}}
 
+// Table footnotes. \tabmark{a} is the raised marker in a cell; \tablenote{a}{text} sets the note in
+// small type, hung under the table's bottom rule. The letters are written out, a first, so they
+// restart in every table. Put the notes between the table and its \caption.
+\def tabmark m {\raise 2.5pt\hbox{\font noto 6 regular\m}}
+\def tablenote m t {\par\vskip 3pt\hbox to:\hsize{\font noto 7 regular\set baselineskip {9}\hbox to:1.2em{\tabmark{\m}\hfil}\vbox{\set hsize {\calc{hsize - 1.2em}}\noindent\t\par}}}
+
 // ===== Running heads and feet =============================================================
 // Each is ONE line: a newline would set a space against the edge.
 

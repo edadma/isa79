@@ -178,12 +178,13 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{SLTI}, \tt{SLTIU}}{\nf}{\nf}{2+0}{8}{2}
 \trow{\tt{ANDI}, \tt{ORI}, \tt{XORI}}{\nf}{\nf}{2+0}{8}{2}
 \trow{\tt{LUI}, \tt{ADDPC}}{\nf}{\nf}{2+0}{8}{2}
-\trow{\tt{Bcc}, taken or not}{1+0}{4}{2+0}{8}{2}
-\trow{\tt{DBNZ}, taken or not}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{Bcc}\tabmark{a}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{DBNZ}\tabmark{a}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{J}, \tt{JAL}}{1+0}{4}{2+0}{8}{\nf}
 \trow{\tt{JR}, \tt{JALR}}{1+0}{4}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
 }}}
+\tablenote{a}{The time is the same whether the branch is taken or not. A taken branch costs no refill beyond the fetches at its target.}
 \caption{Table}{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}\label{tab:timesarith}
 
 \medskip
@@ -240,11 +241,12 @@ long multiply or divide that an interrupt abandons is run again in full after th
 \noalign{\hrule height:0.6}
 \trow{\tt{MFSR}, \tt{TLBP}, \tt{TLBWI}, \tt{TLBWR}, \tt{WAIT}}{\nf}{\nf}{2+0}{8}{2}
 \trow{\tt{MTSR}, \tt{XSR}, \tt{ERET}}{\nf}{\nf}{2+0}{8}{\nf}
-\trow{\tt{SYSCALL \#n}, plus entry}{1+0}{4}{2+0}{8}{\nf}
-\trow{\tt{BREAK}, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
-\trow{\tt{COP}, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{\tt{SYSCALL \#n}\tabmark{a}}{1+0}{4}{2+0}{8}{\nf}
+\trow{\tt{BREAK}\tabmark{a}}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{\tt{COP}\tabmark{a}}{\nf}{\nf}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
 }}}
+\tablenote{a}{Plus the 2 clocks of exception entry, described below.}
 \caption{Table}{7-6}{System Control Instructions}\label{tab:timessys}
 
 \tt{SYSCALL}, \tt{BREAK} and \tt{COP} are charged their fetches and, because each raises an exception, the entry

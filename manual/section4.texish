@@ -143,9 +143,9 @@ and \tt{TST rs} is \tt{OR r0, rs, r0}. \tt{MV rd, rs} is \tt{ADD rd, rs, r0}.
 {\sansbold{7}MNEMONIC}&{\sansbold{7}OPERATION}&{\sansbold{7}FLAGS}\cr
 \noalign{\hrule height:0.6}
 \mrow{ADD rd, rs, rt}{rd \larrow{} rs + rt}{N Z C V}
-\mrow{ADDC rd, rs, rt}{rd \larrow{} rs + rt + C}{N C V, Z*}
+\mrow{ADDC rd, rs, rt}{rd \larrow{} rs + rt + C}{N C V, Z\tabmark{a}}
 \mrow{SUB rd, rs, rt}{rd \larrow{} rs − rt}{N Z C V}
-\mrow{SUBC rd, rs, rt}{rd \larrow{} rs − rt − C}{N C V, Z*}
+\mrow{SUBC rd, rs, rt}{rd \larrow{} rs − rt − C}{N C V, Z\tabmark{a}}
 \mrow{AND rd, rs, rt}{rd \larrow{} rs \& rt}{N Z}
 \mrow{OR rd, rs, rt}{rd \larrow{} rs | rt}{N Z}
 \mrow{XOR rd, rs, rt}{rd \larrow{} rs ^ rt}{N Z}
@@ -168,10 +168,10 @@ and \tt{TST rs} is \tt{OR r0, rs, r0}. \tt{MV rd, rs} is \tt{ADD rd, rs, r0}.
 \mrow{ZEXTH rd, rs}{rd \larrow{} rs[15:0], zero-extended}{N Z}
 \noalign{\hrule height:0.6}
 }}}
+\tablenote{a}{\tt{ADDC} and \tt{SUBC} clear Z if the result is nonzero and leave it unchanged otherwise, so that Z tells whether a multi-word result is zero.}
 \caption{Table}{4-2}{Register Arithmetic and Logical Instructions}\label{tab:regarith}
 
-*\tt{ADDC} and \tt{SUBC} clear Z if the result is nonzero and leave it unchanged otherwise, so that Z tells
-whether a multi-word result is zero. The shifts use the low 5 bits of rt, set C to the last bit
+The shifts use the low 5 bits of rt, set C to the last bit
 shifted out, or clear it for a shift of zero, and always clear V. A division by zero in \tt{DIV}, \tt{DIVU}, \tt{REM}
 or \tt{REMU} raises the divide by zero exception before rd is written. \tt{DIV} of 0x80000000 by \textendash{}1 gives
 0x80000000 and sets V.
