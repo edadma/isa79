@@ -15,13 +15,13 @@ its format, its opcode bits and the flags it affects; the instruction formats; t
 addressing forms; the branch conditions; and the exception vectors. It decides nothing. Where the
 card and a section differ, the section governs.
 
-\para{D.1}{Arrangement of the Card}\label{para:cardarr}
+\para{D.1}{Arrangement of the Card}\label{para:cardarr}\index{quick reference card}\index{reference card}
 The card is printed on the three pages that follow, each turned a quarter turn, so that the manual
 is read with its top edge to the right. Side 1 (Figure \ref{fig:cardone}) lists the instructions in the order of Section \ref{sec:summary}. Side 2
 (Figure \ref{fig:cardtwo}) gives the 32-bit instruction formats, the opcode maps and the 16-bit forms. Side 3
 (Figure \ref{fig:cardthree}) gives the registers, the system registers, the addressing forms and the exceptions.
 
-\para{D.2}{Notation}\label{para:cardnote}
+\para{D.2}{Notation}\label{para:cardnote}\index{notation}\index{flags}\index{ADDC}\index{SUBC}\index{ERET}\index{MTSR}\index{XSR}
 Mnemonics, operands and encodings are set in typewriter type. Opcode and function fields are written in binary,
 high bit first: the opcode column is bits 6:2 of the first halfword of a 32-bit instruction, and
 the function column is bits 23:19. A dash in a column means that the field does not exist for the
@@ -203,7 +203,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \noalign{\hrule height:0.5}
 }
 \qnote{\tt{COP}, opcode \tt{11100}, raises the coprocessor exception. Loads set N and Z from the value written to rd, even when rd is r0; stores change no flags. A base of r0 means the address of the instruction itself, except in the auto-modify forms and \tt{MOVEM} with write-back, where it is illegal. A halfword access needs an even address, a word access an address that is a multiple of 4. \tt{MOVEM} moves at most 17 words; the program counter, mask bit 0, may be listed in a load only. \tt{LINK} and \tt{UNLK} are illegal with rd = r0 or r15, and \tt{DBNZ} with rd = r0.}
-}}\caption{Figure}{D-1}{Card Side 1: Instruction Set}\label{fig:cardone}}
+}}\caption{Figure}{D-1}{Card Side 1: Instruction Set}\label{fig:cardone}\index{quick reference card}\index{reference card}\index{instruction set}\index{ADD}\index{ADDC}\index{SUB}\index{SUBC}\index{AND}\index{OR}\index{XOR}\index{SLL}\index{SRL}\index{SRA}\index{SLT}\index{SLTU}\index{CLZ}\index{MUL}\index{MULH}\index{MULHU}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{SEXTB}\index{SEXTH}\index{ZEXTB}\index{ZEXTH}\index{ADDI}\index{SLTI}\index{SLTIU}\index{ANDI}\index{ORI}\index{XORI}\index{CMPI}\index{SLLI}\index{SRLI}\index{SRAI}\index{LUI}\index{ADDPC}\index{LB}\index{LBU}\index{LH}\index{LHU}\index{LW}\index{SB}\index{SH}\index{SW}\index{MOVEM}\index{LINK}\index{UNLK}\index{SWAP}\index{CAS}\index{Bcc}\index{DBNZ}\index{JAL}\index{JALR}\index{SYSCALL}\index{BREAK}\index{ERET}\index{WAIT}\index{MFSR}\index{MTSR}\index{XSR}\index{TLBP}\index{TLBWI}\index{TLBWR}\index{COP}\index{flags}\index{condition codes}\index{assembler aliases}}
 \vfill\eject
 
 // ===== Side 2: encodings ====================================================================
@@ -328,7 +328,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 24\textendash{}31&\tt{SYSCALL \#n}&n = \{op5[2:0], x, s, d\}\cr
 \noalign{\hrule height:0.5}
 }
-}}\caption{Figure}{D-2}{Card Side 2: Formats, Opcode Maps and 16-Bit Forms}\label{fig:cardtwo}}
+}}\caption{Figure}{D-2}{Card Side 2: Formats, Opcode Maps and 16-Bit Forms}\label{fig:cardtwo}\index{quick reference card}\index{instruction formats}\index{opcode map}\index{forms, 16-bit}\index{quadrants}\index{R format}\index{I format}\index{S format}\index{M format}\index{B format}\index{U format}\index{J format}\index{SYS format}}
 \vfill\eject
 
 // ===== Side 3: registers, addressing and exceptions =========================================
@@ -435,5 +435,5 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \qf{12 Trace}{Completing an instruction that began with T = 1.}
 \qf{13 Coprocessor}{Major opcode 28.}
 \qnote{On entry: EPC is loaded; the STATUS stack is pushed; CAUSE is written (and BADVADDR for codes 1 through 6 and 9); the queue is discarded and the vector is fetched. Priority, first wins: reset, interrupt, trace, fetch faults, decode (illegal, coprocessor, privileged, system call, breakpoint), execute (misaligned \tt{JALR}, divide by zero), data access. Reset starts at 0x8000_0000 with S = 1, E = 0, T = 0, mask 7.}
-}}\caption[Card Side 3: Registers, Addressing, Exceptions]{Figure}{D-3}{Card Side 3: Registers, Addressing and Exceptions}\label{fig:cardthree}}
+}}\caption[Card Side 3: Registers, Addressing, Exceptions]{Figure}{D-3}{Card Side 3: Registers, Addressing and Exceptions}\label{fig:cardthree}\index{quick reference card}\index{general registers}\index{system registers}\index{status register}\index{STATUS}\index{addressing modes}\index{branch conditions}\index{exceptions}\index{exception vectors}\index{exception codes}\index{vector addresses}}
 \vfill\eject

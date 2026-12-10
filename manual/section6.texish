@@ -5,7 +5,7 @@
 
 \opener{6}{Memory Management}\label{sec:mmu}
 
-\para{6.1}{Address Map}\label{para:addrmap}
+\para{6.1}{Address Map}\label{para:addrmap}\index{address map}\index{virtual address space}\index{kernel window}\index{translated addresses}\index{untranslated addresses}\index{physical address}\index{protection exception}\index{supervisor state}\index{user state}\index{translation lookaside buffer}\index{TLB}\index{unimplemented address bits}
 The processor forms 32-bit addresses, which fall in three ranges (Figure \ref{fig:addrmap}). Addresses 0x0000_0000
 through 0x7FFF_FFFF are virtual, in both user and supervisor state, and are translated through the
 translation lookaside buffer, the TLB (paragraph \ref{para:tlb}). Addresses 0x8000_0000 through 0x80FF_FFFF are the
@@ -40,7 +40,7 @@ Physical memory is 16 MB: 4,096 frames of 4 KB.
 \vfill\eject
 
 
-\para{6.2}{The Translation Lookaside Buffer}\label{para:tlb}
+\para{6.2}{The Translation Lookaside Buffer}\label{para:tlb}\index{translation lookaside buffer}\index{TLB}\index{TLB entry}\index{fully associative buffer}\index{page size}\index{pages}\index{VPN}\index{virtual page number}\index{PFN}\index{physical frame number}\index{offset in page}\index{virtual address}\index{physical address}\index{address translation}
 Translation is done by a 32-entry, fully associative buffer, the TLB, with pages of 4 KB. A virtual
 address is a 20-bit virtual page number, the VPN, in bits 31:12, and a 12-bit offset in the page in
 bits 11:0. The TLB replaces the VPN with a 12-bit physical frame number, the PFN, and the offset is
@@ -78,29 +78,29 @@ G&1&Global; the entry matches every ASID\cr
 }}}
 \caption{Table}{6-1}{A TLB Entry}\label{tab:tlbentry}
 
-An entry is written from the registers ENTRYHI and ENTRYLO (Figure \ref{fig:entryregs}): ENTRYHI supplies the VPN and
+An entry is written\index{TLB entry}\index{ENTRYHI}\index{ENTRYLO}\index{ASID}\index{V bit}\index{W bit}\index{G bit}\index{global entries}\index{page bits}\index{TLBP}\index{TLBWI}\index{TLBWR}\index{privileged instructions} from the registers ENTRYHI and ENTRYLO (Figure \ref{fig:entryregs}): ENTRYHI supplies the VPN and
 the ASID, and ENTRYLO the PFN and V, W and G. Three privileged instructions use the buffer, and each
 is described in Section \ref{sec:instructions}.
 
 \smallskip
-\tt{TLBP} searches the TLB for the entry that matches ENTRYHI. It sets INDEX to the slot of the match
+\tt{TLBP}\index{INDEX}\index{TLB slot}\index{probe} searches the TLB for the entry that matches ENTRYHI. It sets INDEX to the slot of the match
 with P clear, or, if none matches, it sets P and leaves the slot field as it was.
 
 \tt{TLBWI} writes ENTRYHI and ENTRYLO into the slot that INDEX names.
 
-\tt{TLBWR} writes ENTRYHI and ENTRYLO into the slot that RANDOM names. RANDOM counts down by one every
+\tt{TLBWR} writes ENTRYHI and ENTRYLO into the slot that RANDOM names.\index{RANDOM}\index{replacement}\index{random replacement} RANDOM counts down by one every
 instruction, from 31 to 0 and round again, so that the hardware needs no replacement logic.
 
 \smallskip
 Bits 31:24 and 11:3 of ENTRYLO must be written as zero, or \tt{TLBWI} and \tt{TLBWR} raise the illegal
-instruction exception. Two entries that match the same address give an unpredictable translation,
+instruction exception.\index{illegal instruction exception}\index{duplicate entries}\index{reference bit}\index{TLB invalid exception}\index{reset} Two entries that match the same address give an unpredictable translation,
 though they never damage the chip; software must not write a duplicate, and a \tt{TLBP} before a \tt{TLBWR} is
 the usual guard. Reset clears the V bit of every entry. The processor keeps no reference bit; an
 operating system that needs one marks entries invalid and watches for the TLB invalid exception.
 The kernel window does not use the buffer.
 \medskip
 
-\para{6.3}{Refilling the Buffer}\label{para:refill}
+\para{6.3}{Refilling the Buffer}\label{para:refill}\index{refill}\index{TLB refill}\index{refill handler}\index{page tables}\index{page table entry}\index{two-level page table}\index{page table walker}\index{TLB miss exception}\index{TLB invalid exception}\index{user miss vector}\index{vectors}\index{ENTRYHI}\index{ENTRYLO}\index{TLBWR}\index{ERET}\index{EPC}\index{XSR}\index{SCRATCH}\index{r15}\index{kernel window}\index{kernel stack pointer}\index{operating system}\index{demand-paged virtual memory}
 The processor has no page-table walker. When a user program touches a page that has no entry in the
 TLB, the processor takes a TLB miss exception, and software copies the entry in from a page table that
 the operating system keeps in memory. The format of the page table is the choice of the operating
@@ -140,7 +140,7 @@ in which every root word addresses a leaf, a shared leaf of zeros where nothing 
 refill handler the test for a missing leaf.
 \medskip
 
-\para{6.4}{Address Space Identifiers}\label{para:asid}
+\para{6.4}{Address Space Identifiers}\label{para:asid}\index{address space identifier}\index{ASID}\index{global entries}\index{G bit}\index{processes}\index{context switch}\index{ENTRYHI}\index{MTSR}\index{XSR}\index{instruction queue}\index{translation lookaside buffer}\index{TLB}
 Every TLB entry carries a 6-bit address space identifier, the ASID, in bits 5:0 of ENTRYHI when it is
 written. The current ASID is bits 5:0 of ENTRYHI, and every translated access is matched against it
 (paragraph \ref{para:tlb}). An entry with another ASID is not matched, though it stays in the buffer. An operating
@@ -154,7 +154,7 @@ in force from the next instruction. The processor never changes the ASID of ENTR
 invalid or TLB modified exception writes the VPN field alone.
 \medskip
 
-\para{6.5}{Page Protection and Faults}\label{para:faults}
+\para{6.5}{Page Protection and Faults}\label{para:faults}\index{page protection}\index{page faults}\index{translation exceptions}\index{protection exception}\index{TLB miss exception}\index{TLB invalid exception}\index{TLB modified exception}\index{write protection}\index{ERET}\index{EPC}\index{CAUSE, W bit}\index{CAUSE, F bit}\index{instruction fetch}\index{data access}\index{SWAP}\index{CAS}\index{BADVADDR}\index{ENTRYHI}\index{exception codes}\index{vectors}\index{V bit}\index{W bit}
 Four exceptions arise from translation (Table \ref{tab:translexc}). Each is raised before the instruction that caused
 it has changed anything, and EPC names that instruction, so that after the handler has dealt with the
 cause, \tt{ERET} runs the instruction again. The fault may be on an instruction fetch, when F is set in

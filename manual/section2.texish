@@ -9,14 +9,14 @@
 
 \opener{2}{Programmer's Model}\label{sec:model}
 
-\para{2.1}{Introduction}\label{para:modelintro}
+\para{2.1}{Introduction}\label{para:modelintro}\index{programmer's model}\index{general registers}\index{program counter}\index{status register}\index{privilege states}\index{user state}\index{supervisor state}\index{system registers}
 The programmer's model of the 48K consists of sixteen 32-bit general registers, a 32-bit program
 counter, and a 32-bit status register, as shown in Figure \ref{fig:model}. The general registers hold data and
 addresses alike. The processor operates in one of two privilege states, the user state and the
 supervisor state. The registers of Figure \ref{fig:model} are available in both; the system registers described
 in paragraph \ref{para:sysregs} are available in the supervisor state only.
 
-\para{2.2}{General Registers}\label{para:genregs}
+\para{2.2}{General Registers}\label{para:genregs}\index{general registers}\index{r0}\index{r1-r15}\index{r14}\index{r15}\index{return address}\index{stack pointer}\index{register move}\index{ADD}\index{JALR}\index{program counter relative addressing}\index{calling convention}
 The sixteen general registers, r0 through r15, are each 32 bits wide. Register r0 is special: it
 always reads as zero, and a value written to it is discarded. A move is therefore an \tt{ADD} with r0 as a
 source, and a store of zero needs no register loaded with zero. Where r0 is named as the base of a
@@ -71,14 +71,14 @@ r14 holds the return address of a subroutine call and r15 is the stack pointer.
 // ==========================================================================================
 
 
-\para{2.3}{Program Counter}\label{para:pc}
+\para{2.3}{Program Counter}\label{para:pc}\index{program counter}\index{PC}\index{ADDPC}\index{JALR}\index{alignment}\index{halfword boundary}\index{reset}\index{address map}
 The program counter (PC) holds the address of the instruction being executed. It is not one of the
 general registers and cannot be named as an operand, but a load, store or \tt{JALR} whose base field names
 r0 uses it as the base, and the \tt{ADDPC} instruction adds a constant to it. Instructions are 16 or 32
 bits long and are aligned on halfword boundaries, so bit 0 of the PC is always zero. After reset the
 PC holds \tt{0x80000000}, which the address map places at physical address 0.
 
-\para{2.4}{Status Register}\label{para:statusreg}
+\para{2.4}{Status Register}\label{para:statusreg}\index{status register}\index{STATUS}\index{SR0}\index{condition codes}\index{STATUS bits}\index{S bit}\index{E bit}\index{T bit}\index{IPL field}\index{interrupt mask}\index{interrupt enable}\index{trace bit}\index{status stack}\index{current level}\index{previous level}\index{old level}\index{ERET}\index{exceptions, entry}\index{translation miss}
 The status register (STATUS, Figure \ref{fig:status}) holds the condition codes, the privilege state, the trace
 and interrupt-enable bits, and the interrupt mask. The low 21 bits form three 7-bit levels, a small
 stack. The current level, bits 6:0, governs the processor now. When an exception is taken the stack
@@ -129,7 +129,7 @@ and the old level's previous contents are discarded when an exception pushes the
 }}
 \caption{Figure}{2-3}{The Status Register Stack}\label{fig:statusstack}
 
-\para{2.5}{Condition Codes}\label{para:condcodes}
+\para{2.5}{Condition Codes}\label{para:condcodes}\index{condition codes}\index{N flag}\index{Z flag}\index{V flag}\index{C flag}\index{flags}\index{negative flag}\index{zero flag}\index{overflow flag}\index{carry flag}\index{borrow}\index{branch conditions}\index{ADDC}\index{SUBC}\index{multiple-word arithmetic}\index{MOVEM}\index{shifts}\index{loads, effect on flags}
 The four condition codes occupy bits 3:0 of the current level, in the order of the condition code
 register of other processors of the period, so that the sixteen branch conditions keep their familiar
 meanings. Table \ref{tab:ccodes} gives the rule for each.
@@ -158,7 +158,7 @@ result is zero and clear it otherwise. A multi-word operation therefore begins b
 when its last word is done Z tells whether the whole multi-word result is zero. The shifts set C
 to the last bit shifted out, or clear it for a shift of zero, and always clear V.
 
-\para{2.6}{Privilege States}\label{para:privilege}
+\para{2.6}{Privilege States}\label{para:privilege}\index{privilege states}\index{privileged mode}\index{privileged instructions}\index{supervisor state}\index{user state}\index{S bit}\index{SUP}\index{ERET}\index{WAIT}\index{MFSR}\index{MTSR}\index{XSR}\index{TLBP}\index{TLBWI}\index{TLBWR}\index{SYSCALL}\index{BREAK}\index{privileged instruction exception}\index{system call exception}\index{protection exception}\index{BADVADDR}\index{address map}\index{kernel window}\index{virtual address space}\index{instruction queue}\index{reset}\index{virtualization}
 The processor is in the supervisor state when bit 6 of the current level of STATUS, S, is set, and in
 the user state when it is clear. The S bit is also presented on the signal SUP with every bus cycle.
 The operating system runs in the supervisor state; the programs it controls run in the user state.
@@ -188,7 +188,7 @@ No instruction executed in the user state can discover that it is not running in
 state under the control of a monitor: every instruction that reads or writes STATUS or any other
 system register is privileged, and traps.
 
-\para{2.7}{System Registers}\label{para:sysregs}
+\para{2.7}{System Registers}\label{para:sysregs}\index{system registers}\index{SR0-SR9}\index{MFSR}\index{MTSR}\index{XSR}\index{STATUS}\index{EPC}\index{CAUSE}\index{BADVADDR}\index{SCRATCH}\index{ENTRYHI}\index{ENTRYLO}\index{INDEX}\index{RANDOM}\index{SID}\index{illegal instruction exception}\index{exception program counter}\index{TLBWI}\index{TLBP}\index{TLBWR}\index{ERET}\index{SYSCALL}\index{BREAK}\index{trace exception}\index{interrupts}\index{ASID}\index{chip identification}\index{kernel stack pointer}
 The ten system registers, SR0 through SR9, hold the state of exception processing and memory
 management. They are available only in the supervisor state, and only through three privileged
 instructions: \tt{MFSR rd, SR} copies a system register to rd, \tt{MTSR SR, rs} copies rs to a system
@@ -225,7 +225,7 @@ exception, the address of the faulting instruction. A \tt{SYSCALL} or \tt{BREAK}
 is a single register: a second exception taken before a handler has saved it destroys it. Bit 0 of EPC
 reads as zero, so that \tt{ERET} always resumes at an even address.
 
-\italic{CAUSE} (SR2) holds the reason for the last exception, in the format of Figure \ref{fig:cause}. The code
+\italic{CAUSE}\index{CAUSE}\index{CAUSE, code field}\index{exception codes}\index{CAUSE, W bit}\index{CAUSE, F bit}\index{CAUSE, L bit}\index{interrupt level field} (SR2) holds the reason for the last exception, in the format of Figure \ref{fig:cause}. The code
 field gives the exception, as paragraph \ref{para:causes} lists; for an interrupt, code 0, the lvl field gives the
 interrupt level. W is set when the faulting access was a write, and F when the fault was on an
 instruction fetch. L is set when the \tt{SYSCALL} or \tt{BREAK} that raised the exception is 32 bits long, and
@@ -240,16 +240,16 @@ for these two.
 \vskip 10pt
 \caption{Figure}{2-4}{CAUSE Register}\label{fig:cause}
 
-\italic{BADVADDR} (SR3) receives the faulting virtual address when the exception is a TLB miss, a TLB
+\italic{BADVADDR}\index{BADVADDR}\index{faulting virtual address}\index{system call number} (SR3) receives the faulting virtual address when the exception is a TLB miss, a TLB
 invalid, a TLB modified, a misaligned access, a protection or a bus error exception. For a system call
 it receives the number of the call, zero-extended, so that a handler reads it with one \tt{MFSR}.
 
-\italic{SCRATCH} (SR4) holds the kernel stack pointer while a program runs. Hardware does not save r15
+\italic{SCRATCH}\index{SCRATCH}\index{kernel stack pointer}\index{XSR}\index{r15} (SR4) holds the kernel stack pointer while a program runs. Hardware does not save r15
 on an exception; the handler's first instruction, \tt{XSR r15, SCRATCH}, exchanges the stack pointer of
 the interrupted program with the kernel stack pointer, so that the handler has a stack without a
 spare register.
 
-\italic{ENTRYHI} (SR5) and \italic{ENTRYLO} (SR6) hold the translation lookaside buffer entry that is
+\italic{ENTRYHI}\index{ENTRYHI}\index{ENTRYLO}\index{VPN}\index{virtual page number}\index{PFN}\index{physical frame number}\index{page bits}\index{V bit}\index{W bit}\index{G bit}\index{ASID}\index{refill}\index{TLBWI}\index{TLBWR}\index{illegal instruction exception} (SR5) and \italic{ENTRYLO} (SR6) hold the translation lookaside buffer entry that is
 to be written or probed, in the formats of Figure \ref{fig:entryregs}. The ASID in bits 5:0 of ENTRYHI is the current
 address space: every translated access is matched against it. When a TLB miss, TLB invalid or TLB
 modified exception occurs, the processor writes the number of the faulting page into the VPN field of
@@ -270,7 +270,7 @@ exception. Bits 11:6 of ENTRYHI read as zero and ignore writes.
 \vskip 10pt
 \caption{Figure}{2-5}{ENTRYHI and ENTRYLO Registers}\label{fig:entryregs}
 
-\italic{INDEX} (SR7) names the buffer slot, 0 through 31, that \tt{TLBWI} writes. \tt{TLBP} sets INDEX to the slot
+\italic{INDEX}\index{INDEX}\index{RANDOM}\index{SID}\index{TLB slot}\index{TLBWI}\index{TLBWR}\index{TLBP}\index{replacement}\index{duplicate entries}\index{chip identification}\index{revision} (SR7) names the buffer slot, 0 through 31, that \tt{TLBWI} writes. \tt{TLBP} sets INDEX to the slot
 that matches ENTRYHI, with P clear; if no slot matches it sets P and leaves the slot field as it was.
 \italic{RANDOM} (SR8) is a counter that counts down by one every instruction, from 31 to 0 and
 round again; \tt{TLBWR} writes the slot that RANDOM names, so the hardware needs no replacement logic. Bits

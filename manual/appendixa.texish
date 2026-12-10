@@ -18,7 +18,7 @@ x.
 \def mapfunc n t {\mapcell{\n}{\t}}
 \def mapsysfunc n t {\mapcell{\n}{\t}}
 
-\para{A.1}{Major Opcodes}\label{para:opmajor}
+\para{A.1}{Major Opcodes}\label{para:opmajor}\index{opcode map}\index{major opcodes}\index{instruction length}
 Table \ref{tab:majormap} gives the instruction for each value of the major opcode, bits 6:2 of a 32-bit instruction.
 The values run down each column of eight and then across, so that the value in a cell is its major
 opcode. Major opcode 0 (OP) selects the register operations of Table \ref{tab:opmap}, and major opcode 27 (SYS)
@@ -30,9 +30,9 @@ through 31 are not assigned.
   \stroke{black}\nofill\linewidth{0.6}
   \mapmajors
 }}
-\caption{Table}{A-1}{Major Opcode Map}\label{tab:majormap}
+\caption{Table}{A-1}{Major Opcode Map}\label{tab:majormap}\index{opcode map}\index{major opcodes}\index{opcode, major}\index{OP}\index{LDX}\index{STX}\index{SHI}\index{SYS}\index{COP}\index{ADDI}\index{SLTI}\index{SLTIU}\index{ANDI}\index{ORI}\index{XORI}\index{CMPI}\index{LUI}\index{ADDPC}\index{LINK}\index{LB}\index{LBU}\index{LH}\index{LHU}\index{LW}\index{SB}\index{SH}\index{SW}\index{MOVEM}\index{Bcc}\index{DBNZ}\index{JAL}\index{JALR}\index{reserved opcodes}\index{major opcode 27}\index{major opcode 28}\index{illegal instruction exception}
 
-\para{A.2}{Function Fields}\label{para:opfunc}
+\para{A.2}{Function Fields}\label{para:opfunc}\index{function field}\index{R format}
 The R format carries a 13-bit function field in bits 31:19. Table \ref{tab:opmap} gives the operation selected by
 each function value of major opcode 0, and Table \ref{tab:sysmap} the operation selected by each function value of
 major opcode 27. A value that the tables show as a dash is not assigned.
@@ -42,19 +42,19 @@ major opcode 27. A value that the tables show as a dash is not assigned.
   \stroke{black}\nofill\linewidth{0.6}
   \mapfuncs
 }}
-\caption{Table}{A-2}{Function Map of Major Opcode 0 (OP)}\label{tab:opmap}
+\caption{Table}{A-2}{Function Map of Major Opcode 0 (OP)}\label{tab:opmap}\index{function field}\index{function map}\index{ADD}\index{ADDC}\index{SUB}\index{SUBC}\index{AND}\index{OR}\index{XOR}\index{SLL}\index{SRL}\index{SRA}\index{SLT}\index{SLTU}\index{CLZ}\index{MUL}\index{MULH}\index{MULHU}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{SEXTB}\index{SEXTH}\index{ZEXTB}\index{ZEXTH}
 
 \medskip
 \centerline{\picture width:\hsize height:116 {
   \stroke{black}\nofill\linewidth{0.6}
   \mapsysfuncs
 }}
-\caption{Table}{A-3}{Function Map of Major Opcode 27 (SYS)}\label{tab:sysmap}
+\caption{Table}{A-3}{Function Map of Major Opcode 27 (SYS)}\label{tab:sysmap}\index{function map}\index{SYSCALL}\index{BREAK}\index{ERET}\index{WAIT}\index{MFSR}\index{MTSR}\index{XSR}\index{TLBP}\index{TLBWI}\index{TLBWR}\index{SWAP}\index{CAS}\index{atomic operations}
 
 \def quadhead x {\at anchor:west {\calc{\x + 4} 220}{{\sansbold{6.5}OP5}}\at anchor:west {\calc{\x + 24} 220}{{\sansbold{6.5}X = 0}}\at anchor:west {\calc{\x + 112} 220}{{\sansbold{6.5}X = 1}}}
 \def mapquad n a b {\rect{\calc{12 + 214 * floor(\n / 16)} \calc{200 - 12 * (\n % 16)} 214 12}\at anchor:west {\calc{16 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{36 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\a}}}\at anchor:west {\calc{124 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\b}}}}
 
-\para{A.3}{The 16-Bit Quadrants}\label{para:opquad}
+\para{A.3}{The 16-Bit Quadrants}\label{para:opquad}\index{quadrants}\index{quadrant 0}\index{quadrant 1}\index{quadrant 2}\index{op5 field}\index{x bit}\index{forms, 16-bit}\index{opcode map}
 In a 16-bit instruction bits 6:2 hold op5, bit 15 holds x, and the remaining bits hold registers and
 immediate values. Each of Tables \ref{tab:quadzeromap}, \ref{tab:quadonemap} and \ref{tab:quadtwomap} gives, for each value of op5, the instruction
 selected when x is 0 and when x is 1. Where the same instruction appears under both values, x is a bit

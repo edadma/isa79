@@ -15,7 +15,7 @@ This section gives the time every instruction takes. Paragraph 7.1 defines the b
 unit in which the times are counted, paragraph \ref{para:loopmode} describes loop mode, and paragraph \ref{para:exectimes} gives
 the times in tables, with the rules for reading them.
 
-\para{7.1}{Bus Cycles and the Instruction Queue}\label{para:buscycles}
+\para{7.1}{Bus Cycles and the Instruction Queue}\label{para:buscycles}\index{bus cycle}\index{bus cycles}\index{timing}\index{execution times}\index{clock}\index{clock period}\index{clocks}\index{DTACK}\index{wait states}\index{fetch cycles}\index{data cycles}\index{instruction queue}\index{queue, instruction}\index{instruction fetch}\index{halfword}\index{MOVEM}\index{LINK}\index{UNLK}\index{SWAP}\index{CAS}\index{J}\index{JAL}\index{JALR}\index{ERET}\index{MTSR}\index{XSR}\index{taken branches}\index{execute time}\index{loop mode}
 The processor has a 16-bit data bus. A transfer of one halfword or one byte is a \italic{bus cycle},
 and a bus cycle takes 4 clocks when the device answers DTACK in time. At the clock rate of 8 MHz a
 clock is 125 ns and a bus cycle 500 ns. A device that does not answer in time adds whole clocks
@@ -72,14 +72,14 @@ Loads, stores, \tt{LINK}, \tt{UNLK}, \tt{MOVEM}, \tt{SWAP}, \tt{CAS}&0\cr
 Entry to an exception or interrupt&2\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{7-1}{Execute Time E}\label{tab:exectime}
+\caption{Table}{7-1}{Execute Time E}\label{tab:exectime}\index{execute time}\index{timing}\index{MUL}\index{MULH}\index{MULHU}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{LINK}\index{UNLK}\index{MOVEM}\index{SWAP}\index{CAS}
 
 An instruction with no data access has an E of 2 clocks, the length of the 68000's microcycle. It
 overlaps its own fetch, so that a straight run of instructions of this kind costs 4 clocks for each
 bus cycle and no more. The execute stage of a load, a store and the other instructions that
 access data is the data access itself, which is already counted in 4 × D, so E is 0.
 
-\para{7.2}{Loop Mode}\label{para:loopmode}
+\para{7.2}{Loop Mode}\label{para:loopmode}\index{loop mode}\index{instruction queue}\index{replayed instructions}\index{Bcc}\index{DBNZ}\index{bus cycles}\index{quadrant 0}\index{forms, 16-bit}\index{timing}
 A taken \tt{Bcc} or \tt{DBNZ} to a lower address that the queue holds restarts from the queue. The halfwords
 the queue holds from the target onward are issued again, and the first halfword past them is
 fetched. A halfword issued again from the queue is \italic{replayed}: it costs no bus cycle, so
@@ -113,12 +113,12 @@ strcmp&5&7&3.5&2\cr
 Kernel wakeup scan&7&9&4.5&2\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{7-2}{Loops With and Without Loop Mode}\label{tab:loops}
+\caption{Table}{7-2}{Loops With and Without Loop Mode}\label{tab:loops}\index{loop mode}\index{loop examples}\index{strlen}\index{strcmp}
 
 The wakeup scan's load of a word at an offset from a register is a 16-bit instruction: the
 5-bit word offset of quadrant 0 reaches bytes 0 through 124.
 
-\para{7.3}{Execution Times}\label{para:exectimes}
+\para{7.3}{Execution Times}\label{para:exectimes}\index{execution times}\index{timing}\index{taken branches}\index{loop mode}\index{assembler aliases}\index{MV}\index{CMP}\index{LI}\index{TST}\index{J}\index{JR}\index{CALL}\index{RET}\index{ADD}\index{SUB}\index{ADDI}\index{OR}\index{JAL}\index{JALR}\index{indexed addressing}\index{auto-modify addressing}
 Tables \ref{tab:timesarith} to \ref{tab:timessys} give the time of every instruction. Each row names the instructions that share a
 time. The columns are:
 
@@ -163,7 +163,7 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{JR}, \tt{JALR}}{1+0}{4}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}\label{tab:timesarith}
+\caption{Table}{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}\label{tab:timesarith}\index{timing}\index{execution times}\index{ADD}\index{ADDC}\index{SUB}\index{SUBC}\index{AND}\index{OR}\index{XOR}\index{SLL}\index{SRL}\index{SRA}\index{ADDI}\index{CMPI}\index{SLLI}\index{SRLI}\index{SRAI}\index{SEXTB}\index{SEXTH}\index{ZEXTB}\index{ZEXTH}\index{SLT}\index{SLTU}\index{CLZ}\index{SLTI}\index{SLTIU}\index{ANDI}\index{ORI}\index{XORI}\index{LUI}\index{ADDPC}\index{Bcc}\index{DBNZ}\index{J}\index{JAL}\index{JR}\index{JALR}
 
 \medskip
 \centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
@@ -182,7 +182,7 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{CAS}, stored}{\nf}{\nf}{2+4}{24}{16}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{7-4}{Load, Store and Multiple-Word Instructions}\label{tab:timesload}
+\caption{Table}{7-4}{Load, Store and Multiple-Word Instructions}\label{tab:timesload}\index{LB}\index{LBU}\index{LH}\index{LHU}\index{LW}\index{SB}\index{SH}\index{SW}\index{LINK}\index{UNLK}\index{MOVEM}\index{SWAP}\index{CAS}
 
 A \tt{MOVEM} that moves no register, an empty mask, makes no access and costs the fetches only: 8 clocks.
 A \tt{MOVEM} moves at most 16 words, so that with its own fetch it uses at most 34 bus cycles, 136 clocks
@@ -202,7 +202,7 @@ and the entry to the exception it raises, described after Table \ref{tab:timessy
 \qrow{\tt{REM}, \tt{REMU}, directly after a \tt{DIV} or \tt{DIVU} of the same sign, rs and rt}{2+0}{8}{2}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{7-5}{Multiply and Divide Instructions}\label{tab:timesmul}
+\caption{Table}{7-5}{Multiply and Divide Instructions}\label{tab:timesmul}\index{MUL}\index{MULH}\index{MULHU}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{multiply}\index{divide}
 
 \tt{MUL}, \tt{MULH}, \tt{MULHU}, \tt{DIV}, \tt{DIVU}, \tt{REM} and \tt{REMU} have no 16-bit form. A multiply produces 2 bits a
 clock with Booth recoding, and its 18 clocks exceed the 8 clocks of its fetch, so the time of the
@@ -224,7 +224,7 @@ long multiply or divide that an interrupt abandons is run again in full after th
 \trow{\tt{COP}, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{7-6}{System Control Instructions}\label{tab:timessys}
+\caption{Table}{7-6}{System Control Instructions}\label{tab:timessys}\index{MFSR}\index{TLBP}\index{TLBWI}\index{TLBWR}\index{WAIT}\index{MTSR}\index{XSR}\index{ERET}\index{SYSCALL}\index{BREAK}\index{COP}
 
 \tt{SYSCALL}, \tt{BREAK} and \tt{COP} are charged their fetches and, because each raises an exception, the entry
 described below. An instruction with an unassigned encoding is charged its fetches and the entry
@@ -255,7 +255,7 @@ TLB miss in supervisor mode, nested in a system call&33&130&522&65.25\cr
 Write of 13 bytes, its nested miss included&155&374&1,524&190.5\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{7-7}{Exception Paths}\label{tab:excpaths}
+\caption{Table}{7-7}{Exception Paths}\label{tab:excpaths}\index{exceptions, timing}\index{exception paths}\index{interrupt latency}\index{exceptions}
 
 The refill takes 14 instructions, of which 12 are 32-bit, and 4 of them move data. The faulting
 instruction's own fetch is not in the figure; it is fetched again after the \tt{ERET}. The general

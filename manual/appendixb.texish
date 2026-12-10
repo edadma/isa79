@@ -8,7 +8,7 @@
 This appendix lists the exception vectors and the exception codes for reference. Section \ref{sec:exceptions} describes
 how the processor takes an exception.
 
-\para{B.1}{Vector Addresses}\label{para:vecaddr}
+\para{B.1}{Vector Addresses}\label{para:vecaddr}\index{vector addresses}\index{vectors}\index{exception vectors}\index{reset vector}\index{user miss vector}\index{general vector}\index{kernel window}\index{TLB miss exception}\index{virtual address}\index{physical address}
 The processor fetches its next instruction from one of three vectors, which lie in the kernel window.
 The physical address is the address on the bus, and the virtual address is the address in the
 processor's address space.
@@ -25,7 +25,7 @@ processor's address space.
 }}}
 \caption{Table}{B-1}{Vector Addresses}\label{tab:vectoraddrs}
 
-\para{B.2}{Exception Codes}\label{para:veccodes}
+\para{B.2}{Exception Codes}\label{para:veccodes}\index{exception codes}\index{exceptions}\index{CAUSE}\index{BADVADDR}\index{reserved exception codes}\index{exception priority}\index{interrupt exception}\index{TLB miss exception}\index{TLB invalid exception}\index{TLB modified exception}\index{misaligned exception}\index{protection exception}\index{bus error exception}\index{illegal instruction exception}\index{privileged instruction exception}\index{system call exception}\index{breakpoint exception}\index{divide by zero exception}\index{trace exception}\index{coprocessor exception}\index{JALR}\index{SYSCALL}\index{BREAK}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{vectors}
 The code of an exception is written to CAUSE when the processor takes it. Table \ref{tab:codes} gives, for each
 code, the exception, the virtual address of the vector that the processor takes, and the cause. Codes
 14 through 31 are reserved. BADVADDR receives the faulting virtual address for codes 1 through 6, and

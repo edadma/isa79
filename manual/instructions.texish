@@ -33,7 +33,7 @@
 
 // One page: the head, then the entries hung from the label column, then a new page.
 \def instruction mn name body {
-  \instrhead{\mn}{\name}
+  \instrhead{\mn}{\name}\index{\mn}
   {\set leftskip {\labelw}\set parskip {0pt}
    \body\par}
   \vfill\eject
@@ -47,7 +47,7 @@
 
 // The assembler syntax: a table of form rows, each written \form{assembly}{note}.
 \def syntax rows {\entry{Assembler Syntax:}\vtop{\halign{#\hfil\hskip 2em&#\hfil\cr\rows}}\par}
-\def form asm note {\tt{\asm}&\note\cr}
+\def form asm note {\index{\nth{\seq{\asm}}{1}}\tt{\asm}&\note\cr}
 
 \def attributes t {\entry{Attributes:}\t\par}
 \def description t {\entry{Description:}\t\par}

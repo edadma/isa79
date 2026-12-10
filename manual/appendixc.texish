@@ -30,7 +30,7 @@ master holds the bus. Pins 20 and 21 are reserved for a coprocessor interface an
   \pr{49}{VCC}\pr{50}{A21}\pr{51}{A22}\pr{52}{A23}\pr{53}{GND}\pr{54}{D15}\pr{55}{D14}\pr{56}{D13}
   \pr{57}{D12}\pr{58}{D11}\pr{59}{D10}\pr{60}{D9}\pr{61}{D8}\pr{62}{D7}\pr{63}{D6}\pr{64}{D5}
 }}
-\caption{Figure}{C-1}{Pin Assignments}\label{fig:package}
+\caption{Figure}{C-1}{Pin Assignments}\label{fig:package}\index{pin assignments}\index{pins}\index{package, 64-pin}\index{dual in-line package}\index{compatibility, 68000}\index{active-low signals}\index{three-state outputs}\index{coprocessor interface}\index{reserved pins}\index{R/W}
 \vfill\eject
 
 Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their numbers.
@@ -74,7 +74,7 @@ Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their 
 32&A4&Out, three-state&\textendash&Address bit 4\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{C-1}{Pins 1 through 32}\label{tab:pinslow}
+\caption{Table}{C-1}{Pins 1 through 32}\label{tab:pinslow}\index{pins}\index{pin assignments}\index{D15-D0}\index{AS}\index{UDS}\index{LDS}\index{R/W}\index{DTACK}\index{BG}\index{BGACK}\index{BR}\index{VCC}\index{CLK}\index{GND}\index{HALT}\index{RESET}\index{LOCK}\index{BERR}\index{IPL2-IPL0}\index{SUP}\index{PRG}\index{WORD}\index{A23-A1}\index{power supply}\index{ground pins}\index{reserved pins}\index{SWAP}\index{CAS}
 \vfill\eject
 
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -115,5 +115,5 @@ Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their 
 64&D5&Bidirectional, three-state&\textendash&Data bit 5\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{C-2}{Pins 33 through 64}\label{tab:pinshigh}
+\caption{Table}{C-2}{Pins 33 through 64}\label{tab:pinshigh}\index{pins}\index{pin assignments}\index{A23-A1}\index{D15-D0}\index{VCC}\index{GND}\index{power supply}\index{ground pins}
 \vfill\eject

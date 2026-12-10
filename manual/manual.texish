@@ -30,6 +30,9 @@
 \def tt t {\mono{\t}}
 \def doctitle {48K 32-BIT MICROPROCESSOR PROGRAMMER'S REFERENCE MANUAL}
 \def larrow {←}
+// An index mark: files the term into the list "idx" that index.texish replays. It draws nothing, so it
+// is written against the word it marks, with no space before it, and on one line of source.
+\def index t {\addcontentsline{idx}{1}{}{\t}}
 
 // ===== Running heads and feet =============================================================
 // Each is ONE line: a newline would set a space against the edge.
@@ -270,7 +273,8 @@ Computer Co.
 \def tocpara n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
 \def tocfig n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
 \def tocbreak {\par\vfill\eject\vskip 0.3in\centerline{\sansbold{11}TABLE OF CONTENTS (Continued)}\vskip 12pt\tochead{Paragraph Number}{Page Number}}
-\def tocline lv n t pg {\if {\= {\lv}{1}}\if {\= {\n}{\tocbreakat}}\tocbreak\fi\tocsec{\n}{\t}{\if {\= {\n}{C}}\pg\else\if {\= {\n}{D}}\pg\fi\fi}\else\if {\= {\lv}{2}}\tocpara{\n}{\t}{\pg}\fi\fi}
+\def tocindex t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\t}}\hfil\hbox to:0.4in{\hfil\llap{\sansbold{9.5}\pg}}\par}
+\def tocline lv n t pg {\if {\= {\lv}{1}}\if {\= {\n}{\tocbreakat}}\tocbreak\fi\if {\= {\n}{Index}}\tocindex{\t}{\pg}\else\tocsec{\n}{\t}{\if {\= {\n}{C}}\pg\else\if {\= {\n}{D}}\pg\fi\fi}\fi\else\if {\= {\lv}{2}}\tocpara{\n}{\t}{\pg}\fi\fi}
 \def figline lv n t pg {\tocfig{\n}{\t}{\pg}}
 \def tochead a b {\hbox to:\hsize{\sansbold{8}\hbox to:1.25in{\a\hfil}Title\hfil\b}\vskip 2pt\hrule height:0.6\vskip 2pt}
 \def listtitle t {\vskip 0.3in\centerline{\sansbold{17}\t}\vskip 10pt\hrule height:0.6\vskip 14pt}
@@ -343,6 +347,7 @@ Computer Co.
 \include{appendixb.texish}
 \include{appendixc.texish}
 \include{appendixd.texish}
+\include{index.texish}
 
 // ==========================================================================================
 // Colophon — not part of the 1979 fiction

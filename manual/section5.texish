@@ -5,7 +5,7 @@
 
 \opener{5}{Exception Processing}\label{sec:exceptions}
 
-\para{5.1}{Exception Entry and Return}\label{para:entry}
+\para{5.1}{Exception Entry and Return}\label{para:entry}\index{exceptions}\index{exception entry}\index{exception return}\index{exception processing}\index{exception vectors}\index{vectors}\index{vector addresses}\index{traps}\index{faults}\index{interrupts}\index{precise exceptions}\index{restartable instructions}\index{EPC}\index{status stack}\index{STATUS}\index{CAUSE}\index{BADVADDR}\index{ENTRYHI}\index{VPN}\index{instruction queue}\index{r15}\index{SCRATCH}\index{XSR}\index{kernel stack pointer}\index{supervisor state}\index{handler}\index{SYSCALL}\index{BREAK}\index{reset}\index{TLB miss exception}
 An exception is an event that makes the processor stop the program it is running and begin a handler
 in supervisor state. Traps, faults and interrupts are all exceptions, and each has one of the codes of
 Table \ref{tab:excodes}. Every exception is precise: the instructions before the one that caused it have completed,
@@ -71,7 +71,7 @@ saved EPC destroys it, and the first exception can no longer be resumed.
 \medskip
 
 
-\para{5.2}{Exception Causes and Priority}\label{para:causes}
+\para{5.2}{Exception Causes and Priority}\label{para:causes}\index{exceptions}\index{exception codes}\index{exception causes}\index{exception priority}\index{priority of exceptions}\index{interrupt exception}\index{TLB miss exception}\index{TLB invalid exception}\index{TLB modified exception}\index{misaligned exception}\index{protection exception}\index{bus error exception}\index{illegal instruction exception}\index{privileged instruction exception}\index{system call exception}\index{breakpoint exception}\index{divide by zero exception}\index{trace exception}\index{coprocessor exception}\index{reserved exception codes}\index{BADVADDR}\index{CAUSE}\index{CAUSE, W bit}\index{CAUSE, F bit}\index{MOVEM}\index{JALR}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{SYSCALL}\index{BREAK}\index{major opcode 28}\index{instruction fetch}\index{data access}
 Table \ref{tab:excodes} lists the exceptions. Codes 14 through 31 are reserved. BADVADDR receives the faulting
 virtual address when the table says Address, and the number of the call for a system call; for every
 other exception it is not written. CAUSE also records, in the W and F bits, whether the access was a
@@ -124,7 +124,7 @@ halfword is issued, so a prefetch past the end of a page, or one discarded by a 
 In \tt{MOVEM} the first word to fault is the one reported.
 \medskip
 
-\para{5.3}{Interrupts}\label{para:interrupts}
+\para{5.3}{Interrupts}\label{para:interrupts}\index{interrupts}\index{interrupt exception}\index{interrupt levels}\index{interrupt mask}\index{interrupt enable}\index{IE bit}\index{IPL2-IPL0}\index{level 7}\index{nonmaskable interrupt}\index{edge-triggered interrupt}\index{nested interrupts}\index{CAUSE}\index{EPC}\index{STATUS}\index{MTSR}\index{XSR}\index{WAIT}\index{instruction queue}\index{interrupt handler}\index{power failure}
 Three pins, IPL0 through IPL2, carry an interrupt level from 0 (none) to 7. The processor takes an
 interrupt, exception code 0, between two instructions when the level is above the interrupt mask in
 bits 23:21 of STATUS and the interrupt enable bit, IE, of the current level is set. CAUSE records the
@@ -146,7 +146,7 @@ interrupt above the mask is pending, whether or not IE is set. If IE is set, the
 with EPC naming the instruction after \tt{WAIT}; if IE is clear, execution continues after \tt{WAIT}.
 \medskip
 
-\para{5.4}{Reset}\label{para:reset}
+\para{5.4}{Reset}\label{para:reset}\index{reset}\index{RESET}\index{HALT}\index{state after reset}\index{reset handler}\index{reset vector}\index{r15}\index{SCRATCH}\index{translation lookaside buffer}\index{TLB}\index{interrupt mask}\index{RANDOM}\index{program counter}\index{instruction queue}\index{STATUS}\index{power-up}
 The RESET pin, with HALT, puts the processor in the state of Table \ref{tab:resetstate} and starts it at physical
 address 0, which is virtual address 0x8000_0000. The reset handler must set r15 and SCRATCH, fill the
 translation lookaside buffer as needed, and lower the interrupt mask before it enables interrupts.
@@ -170,7 +170,7 @@ ENTRYHI, ENTRYLO, INDEX&Undefined\cr
 \caption{Table}{5-3}{State After Reset}\label{tab:resetstate}
 \medskip
 
-\para{5.5}{Tracing}\label{para:tracing}
+\para{5.5}{Tracing}\label{para:tracing}\index{tracing}\index{trace bit}\index{T bit}\index{trace exception}\index{single-stepping}\index{ERET}\index{EPC}\index{STATUS}\index{exception priority}
 When the T bit of the current level of STATUS is set, the processor takes a trace exception, code
 12, on completing each instruction that began with T set. EPC then names the instruction after the
 traced one. Because entry to any exception clears T in the new current level, a trace handler is not
