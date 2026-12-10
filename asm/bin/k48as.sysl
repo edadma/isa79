@@ -28,7 +28,7 @@ main(args: []string)
             output = args[i + 1]
             i += 2
         elif arg == "-h" || arg == "--help" then
-            print(usage)
+            println(usage)
             exit(0)
         elif input != "" then
             fail(s"one source file at a time: '${input}' and '${arg}'\n${usage}")
