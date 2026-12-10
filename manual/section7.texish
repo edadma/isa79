@@ -37,6 +37,28 @@ sequence. \tt{CAS} uses 2, and 2 more when it stores. An access that faults neve
 not counted. A \tt{MOVEM} that faults partway counts the words before the faulting one, which did move.
 
 \medskip
+Figure \ref{fig:cyclecount} shows the bus cycles of a 16-bit \tt{LW}: one fetch cycle, F = 1, for the halfword of the
+instruction, and two data cycles, D = 2, for the word it loads. PRG is high on the fetch cycle, and WORD is asserted on both
+data cycles. With E = 0 the instruction takes 4 × F + 4 × D = 12 clocks.
+
+\medskip
+{\set timingperiod {28}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {9}\set timingstep {0.5}
+\centerline{\timing{
+  \states[0][4]{F D D}
+  \guides{4 8}
+  \clock{CLK}{12}
+  \signal{PRG}{hhhhhhhh llllllll llllllll}
+  \signal{/WORD}{hhhhhhhh llllllll llllllll}
+  \bus[A]{A23\textendash{}A1}{=....... =....... =.......}{PC A {A+2}}
+  \signal{/AS}{hl....h. hl....h. hl....h.}
+  \signal[RW]{R/W}{h.......  h....... h.......}
+  \signal{/DTACK}{h...l... h...l... h...l...}
+  \bus[D]{D15\textendash{}D0}{z...=..z z...=..z z...=..z}{INSTR LOW HIGH}
+  \timearrow[D]{CLK 0}{CLK 12}{12 clocks}
+}}}
+\caption{Figure}{7-1}{Bus Cycles of a 16-Bit \tt{LW}: F = 1, D = 2}\label{fig:cyclecount}
+
+\medskip
 The \italic{instruction queue} holds the last 12 halfwords issued from consecutive addresses, with
 their values as fetched. Issuing the halfword at the address just past the queue appends it, and
 the oldest halfword drops out beyond 12. Issuing any other halfword that the queue does not hold

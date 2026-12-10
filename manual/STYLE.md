@@ -8,7 +8,7 @@ contents page are the director's to reconcile; report the number of pages your p
 
 ## Building
 
-Render from this directory with `texish manual.texish`. The manual needs texish 0.32.4 or later
+Render from this directory with `texish manual.texish`. The manual needs texish 0.32.5 or later
 (`brew upgrade edadma/tap/texish`).
 
 `formats.texish` is generated and git-ignored. Regenerate it from the repo root with

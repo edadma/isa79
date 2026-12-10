@@ -150,6 +150,65 @@ device tells the processor that the transfer may end. The processor starts a cyc
 DTACK, so that a slow device lengthens the cycle by whole clock periods and a fast one costs nothing
 extra. A cycle is never shorter than four clock periods.
 
+A transfer is one halfword or one byte and takes four clock periods, 500 ns at 8 MHz, when DTACK arrives in time.
+Figure \ref{fig:readwrite} shows a read cycle and a write cycle with no wait states. In a read the processor drives the
+address, SUP, PRG, WORD and R/W high in the first clock, and then asserts AS and the strobes for the halves it wants.
+It samples DTACK in the third clock; if DTACK is asserted it latches the data and, in the fourth clock, negates AS and
+the strobes, and the device stops driving the data bus. A write is the same with R/W low, except that the processor
+drives the data after AS and asserts the strobes only when the data is stable, so that a memory may write on the edge of
+a strobe. AS and the strobes negate in the fourth clock, and the data is held past them.
+
+\medskip
+\centerline{\sansbold{7.5}READ CYCLE}
+{\set timingperiod {80}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {9}\set timingstep {0.5}
+\centerline{\timing{
+  \states[0][1]{1 2 3 4}
+  \guides{1 2 3}
+  \clock{CLK}{4}
+  \bus[A]{A23\textendash{}A1}{=.......}{ADDRESS}
+  \signal{/AS}{hl....h.}
+  \signal[STB]{/UDS, /LDS}{hl....h.}
+  \signal[RW]{R/W}{h.......}
+  \signal{/DTACK}{h...l...}
+  \bus[D]{D15\textendash{}D0}{z...=..z}{{DATA IN}}
+  \timearrow[D]{CLK 0}{CLK 4}{500 ns}
+}}}
+\medskip
+\centerline{\sansbold{7.5}WRITE CYCLE}
+{\set timingperiod {80}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {9}\set timingstep {0.5}
+\centerline{\timing{
+  \states[0][1]{1 2 3 4}
+  \guides{1 2 3}
+  \clock{CLK}{4}
+  \bus[A]{A23\textendash{}A1}{=.......}{ADDRESS}
+  \signal{/AS}{hl....h.}
+  \signal[STB]{/UDS, /LDS}{h..l..h.}
+  \signal[RW]{R/W}{l.......}
+  \signal{/DTACK}{h...l...}
+  \bus[D]{D15\textendash{}D0}{z.=....z}{{DATA OUT}}
+  \timearrow[D]{CLK 0}{CLK 4}{500 ns}
+}}}
+\caption{Figure}{1-2}{Read and Write Cycles with No Wait States}\label{fig:readwrite}
+
+If DTACK is not asserted when the processor samples it, the processor adds whole clock periods until it is, as
+Figure \ref{fig:waitstate} shows for a read cycle stretched by one wait state. BERR, asserted in place of DTACK, ends the
+cycle.
+
+\medskip
+{\set timingperiod {68}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {5}\set timingstep {0.5}
+\centerline{\timing{
+  \states[0][1]{1 2 3 W 4}
+  \guides{1 2 3 4}
+  \clock{CLK}{5}
+  \bus[A]{A23\textendash{}A1}{=.........}{ADDRESS}
+  \signal{/AS}{hl......h.}
+  \signal[STB]{/UDS, /LDS}{hl......h.}
+  \signal[RW]{R/W}{h.........}
+  \signal{/DTACK}{h.....l...}
+  \bus[D]{D15\textendash{}D0}{z.....=..z}{{DATA IN}}
+}}}
+\caption{Figure}{1-3}{Read Cycle with One Wait State}\label{fig:waitstate}
+
 \para{1.4.5}{Interrupt Request}\label{para:interruptrequest}
 The three interrupt level inputs, IPL2 through IPL0, carry an encoded level from 0, no request, to 7, the highest; the
 levels are inverted on the pins. The processor samples the inputs each clock period and accepts a
@@ -165,7 +224,18 @@ A device that is to become bus master, a direct memory access controller or a se
 asserts the bus request BR. The processor answers with the bus grant BG as soon as any locked sequence
 has ended. The device waits for AS to be negated, asserts the bus grant acknowledge BGACK, and drives
 the bus. The processor floats every three-state pin until BGACK is negated. Three signals allow a
-chain of requesters to share one grant without a race.
+chain of requesters to share one grant without a race. Figure \ref{fig:arbitration} shows the sequence.
+
+\medskip
+{\set timingstep {1}\set timingperiod {44}\set timinglabelw {96}\set timingrowh {10}\set timingrowgap {9}
+\centerline{\timing{
+  \signal{/BR}{hllllxxx}
+  \signal{/BG}{hhllxxxx}
+  \signal{/AS}{ll.hzzzx}
+  \signal{/BGACK}{hhhhlllh}
+  \bus[T]{OTHER 3-STATE PINS}{=...zzzx}{DRIVEN}
+}}}
+\caption[Bus Arbitration]{Figure}{1-4}{Bus Arbitration (hatching: not specified; the time axis is not to scale)}\label{fig:arbitration}
 
 \para{1.4.7}{System Control (RESET, HALT, BERR)}\label{para:systemcontrol}
 RESET and HALT are inputs. Asserted together they reset the processor, as paragraph \ref{para:reset} describes; the
@@ -186,7 +256,27 @@ address, so a decoder can refuse the whole sequence with BERR before any transfe
 asserted on both halfword cycles of a data word access (\tt{LW}, \tt{SW}, each word of \tt{MOVEM}, \tt{SWAP} and \tt{CAS});
 instruction fetches and halfword and byte accesses leave it negated. On the first cycle WORD and the
 address together name the pair of halfwords, so a decoder can refuse a word access before it has
-written either half.
+written either half. Figure \ref{fig:lockedcas} shows the four transfers of a \tt{CAS} instruction that stores: a read
+of the low halfword, a read of the high halfword, a write of the low halfword and a write of the high halfword. Each is an
+ordinary cycle with its own AS, strobes and DTACK; WORD is asserted on all four, and LOCK is asserted with the address of the
+first and negated when the last ends. A \tt{CAS} that fails ends after the two reads.
+
+\medskip
+{\set timingperiod {20}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {5}\set timingstep {0.5}
+\centerline{\timing{
+  \states[1][4]{{READ LOW} {READ HIGH} {WRITE LOW} {WRITE HIGH}}
+  \guides{1 5 9 13 17}
+  \clock{CLK}{18}
+  \signal{/LOCK}{hh llllllll llllllll llllllll llllllll hh}
+  \signal{/WORD}{hh llllllll llllllll llllllll llllllll hh}
+  \bus[A]{A23\textendash{}A1}{xx =....... =....... =....... =....... xx}{A {A+2} A {A+2}}
+  \signal{/AS}{xx hl....h. hl....h. hl....h. hl....h. xx}
+  \signal[STB]{/UDS, /LDS}{xx hl....h. hl....h. h..l..h. h..l..h. xx}
+  \signal[RW]{R/W}{xx h....... h....... l....... l....... xx}
+  \signal{/DTACK}{xx h...l... h...l... h...l... h...l... xx}
+  \bus[D]{D15\textendash{}D0}{xx z...=..z z...=..z z.=....z z.=....z xx}{LOW HIGH LOW HIGH}
+}}}
+\caption{Figure}{1-5}{Locked Sequence of a \tt{CAS} Instruction That Stores}\label{fig:lockedcas}
 
 \para{1.4.10}{Clock, Power and Reserved Pins}\label{para:clockpower}
 CLK is a single TTL-level input at 8 megahertz, from which the processor makes its own internal
