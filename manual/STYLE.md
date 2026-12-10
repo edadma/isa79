@@ -23,7 +23,12 @@ third person, present tense, plain and exact. "The processor takes the exception
 "we", never "let's", never a joke, never a promise. A sentence states what the processor does or what
 a value is. Define a term where it first appears. Write numbers as decimal unless marked; a
 hexadecimal number is written with the prefix 0x. Register names are lower case (r0, r15); mnemonics
-are capitals (ADD, LW). Bits are numbered from 0 and a field is written high bit first, as bits 10:7.
+are capitals (ADD, LW). Every mnemonic, assembler alias and piece of assembly is set in `\tt{...}`, in
+running text and in tables alike (`\tt{ADD}`, `\tt{MV rd, rs}`, `\tt{LW r1, [r2 + 4]}`, `\tt{[rs]+}`);
+in a mixed table cell only the code goes in `\tt`, and the notes around it stay roman. Not in
+`\tt`: headings, openers, captions, contents entries, the title banner of an instruction page, the
+flag letters N Z V C, and a register name standing alone in prose (r0 is roman unless it is inside
+assembly). Judge by meaning: the instruction OR is `\tt{OR}`, the conjunction "or" is not. Bits are numbered from 0 and a field is written high bit first, as bits 10:7.
 
 Paragraphs are numbered decimally with `\para{6.2}{The Translation Lookaside Buffer}`, which sets
 "6.2 THE TRANSLATION LOOKASIDE BUFFER". Figures and tables are captioned with

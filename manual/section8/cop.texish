@@ -3,7 +3,7 @@
   \syntax{\form{COP 0xhex}{32-bit form; the constant is instruction bits 31:7}}
   \attributes{\longonly}
   \description{Every instruction of major opcode 28 raises the \italic{coprocessor} exception, code
-   13, with EPC naming the instruction, in the user state and the supervisor state alike: COP is
+   13, with EPC naming the instruction, in the user state and the supervisor state alike: \tt{COP} is
    not privileged. BADVADDR is not written. The condition codes are not
    affected. A floating-point routine may decode the instruction in software, and a coprocessor
    chip added to the system could answer the same encodings; bits 31:7 are free for that

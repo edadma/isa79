@@ -3,15 +3,15 @@
   \syntax{\form{DBNZ rd, target}{32-bit form}\form{DBNZ rd, target}{16-bit form, backward targets only}}
   \attributes{\withshort{a form}}
   \description{Subtracts 1 from the register. If the result is not zero, the program counter is
-   replaced by the address of the DBNZ instruction itself plus twice the signed offset; otherwise
-   the next instruction runs. The assembler writes the target as a distance in bytes from the DBNZ,
+   replaced by the address of the \tt{DBNZ} instruction itself plus twice the signed offset; otherwise
+   the next instruction runs. The assembler writes the target as a distance in bytes from the \tt{DBNZ},
    such as \tt{.-12}; it is always even. The reach of the 32-bit form is \textendash{}2,097,152 to
    +2,097,150 bytes. The condition codes are not affected, and the branch is not delayed.\par\smallskip
-   A register holding 0 wraps to 0xFFFFFFFF and the loop runs 2³² times. DBNZ with rd = r0 is illegal. A taken DBNZ to a
+   A register holding 0 wraps to 0xFFFFFFFF and the loop runs 2³² times. \tt{DBNZ} with rd = r0 is illegal. A taken \tt{DBNZ} to a
    lower address that is still held in the instruction queue restarts from the queue without a
    fetch; every other taken branch discards the queue.\par\smallskip
    \sameas{} The 16-bit form reaches only backward, 2 to 128 bytes, and so is the form of a short
-   loop. DBNZ with rd = r0 is illegal in it as well.}
+   loop. \tt{DBNZ} with rd = r0 is illegal in it as well.}
   \ccnone
   \formats{\fmtdbnzlong}{\shortforms{FORM}{\shortform{\fmtdbnzshort}{DBNZ rd, target}}}
   \fields{\fieldrd

@@ -3,11 +3,11 @@
   {Adds the source operands and the C bit, and stores the 32-bit result in the destination
    register. N, V and C are set according to the result; Z is cleared if the result is nonzero and
    otherwise left unchanged.\par\smallskip
-   ADDC adds numbers longer than 32 bits a word at a time, lowest word first, each word's carry
-   passed to the next in C. Begin with CMP r0, r0, which sets Z and clears C. When the last word is
+   \tt{ADDC} adds numbers longer than 32 bits a word at a time, lowest word first, each word's carry
+   passed to the next in C. Begin with \tt{CMP r0, r0}, which sets Z and clears C. When the last word is
    done, Z is set only if every word of the result is zero, so the whole result is tested at
    once.\par\smallskip
-   \sameas{} ADDC rd, rs adds rs and C to rd.}
+   \sameas{} \tt{ADDC rd, rs} adds rs and C to rd.}
   {*}{*}{*}{*}{\ccN\ccZsticky\ccV\ccC}
   {\fmtaddclong}{a form}
   {\form{ADDC rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs + C}}}

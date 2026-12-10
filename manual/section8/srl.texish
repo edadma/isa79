@@ -4,7 +4,7 @@
    second source operand, 0 to 31, filling the vacated high bits with zeros, and stores the result
    in the destination register. N and Z are set according to the result. C is the last bit shifted
    out, or 0 for a shift of 0. V is cleared.\par\smallskip
-   \sameas{} SRL rd, rs shifts rd right by rs.}
+   \sameas{} \tt{SRL rd, rs} shifts rd right by rs.}
   {*}{*}{0}{*}{\ccN\ccZ\ccVclear\ccCshift}
   {\fmtsrllong}{a form}
   {\form{SRL rd, rs}{16-bit form: \tt{rd \larrow{} rd >> rs[4:0]}}}

@@ -31,10 +31,10 @@ of fetch cycles of an instruction is written F, and F is 0 for an instruction is
 queue in loop mode.
 
 \italic{Data.} A byte or halfword access is one bus cycle and a word access two, because the bus is
-16 bits wide. The number of data cycles of an instruction is written D. MOVEM moves 2 data cycles
-for each word. LINK and UNLK use 2. SWAP uses 4, a word read and a word written in one locked
-sequence. CAS uses 2, and 2 more when it stores. An access that faults never reaches the bus and is
-not counted. A MOVEM that faults partway counts the words before the faulting one, which did move.
+16 bits wide. The number of data cycles of an instruction is written D. \tt{MOVEM} moves 2 data cycles
+for each word. \tt{LINK} and \tt{UNLK} use 2. \tt{SWAP} uses 4, a word read and a word written in one locked
+sequence. \tt{CAS} uses 2, and 2 more when it stores. An access that faults never reaches the bus and is
+not counted. A \tt{MOVEM} that faults partway counts the words before the faulting one, which did move.
 
 \medskip
 The \italic{instruction queue} holds the last 12 halfwords issued from consecutive addresses, with
@@ -44,7 +44,7 @@ starts the queue afresh with that halfword. A store into an address the queue ho
 but not the queue, so a running loop keeps executing its old instructions until the queue is
 discarded.
 
-J, JAL, JALR, ERET, MTSR, XSR, a MOVEM that loads pc, every exception and interrupt, and every
+\tt{J}, \tt{JAL}, \tt{JALR}, \tt{ERET}, \tt{MTSR}, \tt{XSR}, a \tt{MOVEM} that loads pc, every exception and interrupt, and every
 taken branch other than the loop branch of paragraph 7.2, discard the queue. The next halfword
 issued is fetched from the target or from the vector.
 
@@ -64,11 +64,11 @@ form and the 32-bit form it expands to differ in time only in F.
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}E (CLOCKS)}\cr
 \noalign{\hrule height:0.6}
 Every instruction with no data access&2\cr
-Loads, stores, LINK, UNLK, MOVEM, SWAP, CAS&0\cr
-MUL, MULH, MULHU&18\cr
-DIV, DIVU, REM, REMU&34\cr
-MULH or MULHU after a MUL of the same rs and rt&2\cr
-REM or REMU after a DIV or DIVU of the same sign, rs and rt&2\cr
+Loads, stores, \tt{LINK}, \tt{UNLK}, \tt{MOVEM}, \tt{SWAP}, \tt{CAS}&0\cr
+\tt{MUL}, \tt{MULH}, \tt{MULHU}&18\cr
+\tt{DIV}, \tt{DIVU}, \tt{REM}, \tt{REMU}&34\cr
+\tt{MULH} or \tt{MULHU} after a \tt{MUL} of the same rs and rt&2\cr
+\tt{REM} or \tt{REMU} after a \tt{DIV} or \tt{DIVU} of the same sign, rs and rt&2\cr
 Entry to an exception or interrupt&2\cr
 \noalign{\hrule height:0.6}
 }}}
@@ -80,7 +80,7 @@ bus cycle and no more. The execute stage of a load, a store and the other instru
 access data is the data access itself, which is already counted in 4 × D, so E is 0.
 
 \para{7.2}{Loop Mode}
-A taken Bcc or DBNZ to a lower address that the queue holds restarts from the queue. The halfwords
+A taken \tt{Bcc} or \tt{DBNZ} to a lower address that the queue holds restarts from the queue. The halfwords
 the queue holds from the target onward are issued again, and the first halfword past them is
 fetched. A halfword issued again from the queue is \italic{replayed}: it costs no bus cycle, so
 F is 0 for it. A loop of up to 12 halfwords, its closing branch included, therefore fetches nothing
@@ -138,8 +138,8 @@ A branch costs the same whether it is taken or not. A taken branch costs no refi
 the fetches of the instructions at its target, which are counted as the fetches of those
 instructions. A taken branch discards the queue unless it is the loop branch of paragraph 7.2.
 
-MV, CMP, LI and TST are forms of ADD, SUB, ADDI and OR and take their times. J, JR, CALL and RET
-are forms of JAL and JALR. The indexed and auto-modify loads and stores take the times of the
+\tt{MV}, \tt{CMP}, \tt{LI} and \tt{TST} are forms of \tt{ADD}, \tt{SUB}, \tt{ADDI} and \tt{OR} and take their times. \tt{J}, \tt{JR}, \tt{CALL} and \tt{RET}
+are forms of \tt{JAL} and \tt{JALR}. The indexed and auto-modify loads and stores take the times of the
 load or store of the same width, in the short form where Section \ref{sec:summary} gives one.
 
 \medskip
@@ -147,20 +147,20 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
-\trow{ADD, ADDC, SUB, SUBC}{1+0}{4}{2+0}{8}{2}
-\trow{AND, OR, XOR}{1+0}{4}{2+0}{8}{2}
-\trow{SLL, SRL, SRA}{1+0}{4}{2+0}{8}{2}
-\trow{ADDI, CMPI}{1+0}{4}{2+0}{8}{2}
-\trow{SLLI, SRLI, SRAI}{1+0}{4}{2+0}{8}{2}
-\trow{SEXTB, SEXTH, ZEXTB, ZEXTH}{1+0}{4}{2+0}{8}{2}
-\trow{SLT, SLTU, CLZ}{\nf}{\nf}{2+0}{8}{2}
-\trow{SLTI, SLTIU}{\nf}{\nf}{2+0}{8}{2}
-\trow{ANDI, ORI, XORI}{\nf}{\nf}{2+0}{8}{2}
-\trow{LUI, ADDPC}{\nf}{\nf}{2+0}{8}{2}
-\trow{Bcc, taken or not}{1+0}{4}{2+0}{8}{2}
-\trow{DBNZ, taken or not}{1+0}{4}{2+0}{8}{2}
-\trow{J, JAL}{1+0}{4}{2+0}{8}{\nf}
-\trow{JR, JALR}{1+0}{4}{2+0}{8}{\nf}
+\trow{\tt{ADD}, \tt{ADDC}, \tt{SUB}, \tt{SUBC}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{AND}, \tt{OR}, \tt{XOR}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{SLL}, \tt{SRL}, \tt{SRA}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{ADDI}, \tt{CMPI}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{SLLI}, \tt{SRLI}, \tt{SRAI}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{SEXTB}, \tt{SEXTH}, \tt{ZEXTB}, \tt{ZEXTH}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{SLT}, \tt{SLTU}, \tt{CLZ}}{\nf}{\nf}{2+0}{8}{2}
+\trow{\tt{SLTI}, \tt{SLTIU}}{\nf}{\nf}{2+0}{8}{2}
+\trow{\tt{ANDI}, \tt{ORI}, \tt{XORI}}{\nf}{\nf}{2+0}{8}{2}
+\trow{\tt{LUI}, \tt{ADDPC}}{\nf}{\nf}{2+0}{8}{2}
+\trow{\tt{Bcc}, taken or not}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{DBNZ}, taken or not}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{J}, \tt{JAL}}{1+0}{4}{2+0}{8}{\nf}
+\trow{\tt{JR}, \tt{JALR}}{1+0}{4}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
 }}}
 \caption{Table}{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}\label{tab:timesarith}
@@ -170,22 +170,22 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
-\trow{LBU, SB}{1+1}{8}{2+1}{12}{4}
-\trow{LB, LH, LHU, SH}{\nf}{\nf}{2+1}{12}{4}
-\trow{LW, SW}{1+2}{12}{2+2}{16}{8}
-\trow{LINK}{\nf}{\nf}{2+2}{16}{8}
-\trow{UNLK}{1+2}{12}{2+2}{16}{8}
-\trow{MOVEM, n words}{\nf}{\nf}{2+2n}{8 + 8n}{8n}
-\trow{MOVEM, n words, loading pc}{\nf}{\nf}{2+2n}{8 + 8n}{\nf}
-\trow{SWAP}{\nf}{\nf}{2+4}{24}{16}
-\trow{CAS, not stored}{\nf}{\nf}{2+2}{16}{8}
-\trow{CAS, stored}{\nf}{\nf}{2+4}{24}{16}
+\trow{\tt{LBU}, \tt{SB}}{1+1}{8}{2+1}{12}{4}
+\trow{\tt{LB}, \tt{LH}, \tt{LHU}, \tt{SH}}{\nf}{\nf}{2+1}{12}{4}
+\trow{\tt{LW}, \tt{SW}}{1+2}{12}{2+2}{16}{8}
+\trow{\tt{LINK}}{\nf}{\nf}{2+2}{16}{8}
+\trow{\tt{UNLK}}{1+2}{12}{2+2}{16}{8}
+\trow{\tt{MOVEM}, n words}{\nf}{\nf}{2+2n}{8 + 8n}{8n}
+\trow{\tt{MOVEM}, n words, loading pc}{\nf}{\nf}{2+2n}{8 + 8n}{\nf}
+\trow{\tt{SWAP}}{\nf}{\nf}{2+4}{24}{16}
+\trow{\tt{CAS}, not stored}{\nf}{\nf}{2+2}{16}{8}
+\trow{\tt{CAS}, stored}{\nf}{\nf}{2+4}{24}{16}
 \noalign{\hrule height:0.6}
 }}}
 \caption{Table}{7-4}{Load, Store and Multiple-Word Instructions}\label{tab:timesload}
 
-A MOVEM that moves no register, an empty mask, makes no access and costs the fetches only: 8 clocks.
-A MOVEM moves at most 16 words, so that with its own fetch it uses at most 34 bus cycles, 136 clocks
+A \tt{MOVEM} that moves no register, an empty mask, makes no access and costs the fetches only: 8 clocks.
+A \tt{MOVEM} moves at most 16 words, so that with its own fetch it uses at most 34 bus cycles, 136 clocks
 or 17 µs at 8 MHz, and it is not interrupted. A load of a word at a misaligned address, or
 an access whose translation faults, makes no data cycle: the instruction is charged its fetches
 and the entry to the exception it raises, described after Table \ref{tab:timessys}.
@@ -195,20 +195,20 @@ and the entry to the exception it raises, described after Table \ref{tab:timessy
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
-\qrow{MUL}{2+0}{26}{18}
-\qrow{MULH, MULHU}{2+0}{26}{18}
-\qrow{MULH, MULHU, directly after a MUL of the same rs and rt}{2+0}{8}{2}
-\qrow{DIV, DIVU, REM, REMU}{2+0}{34}{34}
-\qrow{REM, REMU, directly after a DIV or DIVU of the same sign, rs and rt}{2+0}{8}{2}
+\qrow{\tt{MUL}}{2+0}{26}{18}
+\qrow{\tt{MULH}, \tt{MULHU}}{2+0}{26}{18}
+\qrow{\tt{MULH}, \tt{MULHU}, directly after a \tt{MUL} of the same rs and rt}{2+0}{8}{2}
+\qrow{\tt{DIV}, \tt{DIVU}, \tt{REM}, \tt{REMU}}{2+0}{34}{34}
+\qrow{\tt{REM}, \tt{REMU}, directly after a \tt{DIV} or \tt{DIVU} of the same sign, rs and rt}{2+0}{8}{2}
 \noalign{\hrule height:0.6}
 }}}
 \caption{Table}{7-5}{Multiply and Divide Instructions}\label{tab:timesmul}
 
-MUL, MULH, MULHU, DIV, DIVU, REM and REMU have no 16-bit form. A multiply produces 2 bits a
+\tt{MUL}, \tt{MULH}, \tt{MULHU}, \tt{DIV}, \tt{DIVU}, \tt{REM} and \tt{REMU} have no 16-bit form. A multiply produces 2 bits a
 clock with Booth recoding, and its 18 clocks exceed the 8 clocks of its fetch, so the time of the
 instruction is its E. A divide produces 1 bit a clock and takes 34 clocks, about 8.5 bus cycles.
 The unit is not overlapped with the instructions that follow, so the next instruction is fetched
-after the multiply or divide ends. The paired forms apply only when the DIV has written neither of
+after the multiply or divide ends. The paired forms apply only when the \tt{DIV} has written neither of
 the registers rs and rt; the results are the same either way and only the time differs. A
 long multiply or divide that an interrupt abandons is run again in full after the handler.
 
@@ -217,18 +217,18 @@ long multiply or divide that an interrupt abandons is run again in full after th
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
-\trow{MFSR, TLBP, TLBWI, TLBWR, WAIT}{\nf}{\nf}{2+0}{8}{2}
-\trow{MTSR, XSR, ERET}{\nf}{\nf}{2+0}{8}{\nf}
-\trow{SYSCALL \#n, plus entry}{1+0}{4}{2+0}{8}{\nf}
-\trow{BREAK, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
-\trow{COP, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{\tt{MFSR}, \tt{TLBP}, \tt{TLBWI}, \tt{TLBWR}, \tt{WAIT}}{\nf}{\nf}{2+0}{8}{2}
+\trow{\tt{MTSR}, \tt{XSR}, \tt{ERET}}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{\tt{SYSCALL \#n}, plus entry}{1+0}{4}{2+0}{8}{\nf}
+\trow{\tt{BREAK}, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{\tt{COP}, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
 }}}
 \caption{Table}{7-6}{System Control Instructions}\label{tab:timessys}
 
-SYSCALL, BREAK and COP are charged their fetches and, because each raises an exception, the entry
+\tt{SYSCALL}, \tt{BREAK} and \tt{COP} are charged their fetches and, because each raises an exception, the entry
 described below. An instruction with an unassigned encoding is charged its fetches and the entry
-of the illegal instruction exception. WAIT is charged its fetches and its E like any instruction
+of the illegal instruction exception. \tt{WAIT} is charged its fetches and its E like any instruction
 with no data access; the time the processor then stands idle is the time until an interrupt above
 the mask is pending, and is not an instruction time.
 
@@ -239,7 +239,7 @@ instructions of the handler are charged as any others. An instruction that fault
 nothing and is run again after the handler returns, so its fetches are charged again.
 
 Table \ref{tab:excpaths} gives the time of the trap layer of the supervisor, from the first instruction at the
-vector through its ERET, plus the 2 clocks of entry. The times are in clocks, and in microseconds
+vector through its \tt{ERET}, plus the 2 clocks of entry. The times are in clocks, and in microseconds
 at 8 MHz, which are the clocks divided by 8.
 
 \medskip
@@ -249,7 +249,7 @@ at 8 MHz, which are the clocks divided by 8.
 \noalign{\hrule height:0.6}
 User TLB refill (vector 0x40)&14&34 (26+8)&138&17.25\cr
 System call round trip, a call that does nothing&49&162&650&81.25\cr
-System call round trip, numbered: SYSCALL \#12&48&159&638&79.75\cr
+System call round trip, numbered: \tt{SYSCALL \#12}&48&159&638&79.75\cr
 Clock interrupt, entry to exit&33&126&506&63.25\cr
 TLB miss in supervisor mode, nested in a system call&33&130&522&65.25\cr
 Write of 13 bytes, its nested miss included&155&374&1,524&190.5\cr
@@ -258,10 +258,10 @@ Write of 13 bytes, its nested miss included&155&374&1,524&190.5\cr
 \caption{Table}{7-7}{Exception Paths}\label{tab:excpaths}
 
 The refill takes 14 instructions, of which 12 are 32-bit, and 4 of them move data. The faulting
-instruction's own fetch is not in the figure; it is fetched again after the ERET. The general
+instruction's own fetch is not in the figure; it is fetched again after the \tt{ERET}. The general
 vector's fixed cost is 24 instructions and 66 data cycles: 15 instructions to get a stack, push
 r1 to r14, the interrupted r15 and EPC and dispatch on CAUSE, and 9 to pop them and return. The
-pushes and pops are 64 of the 66 data cycles. A SYSCALL's own fetch comes on top of the round trip:
+pushes and pops are 64 of the 66 data cycles. A \tt{SYSCALL}'s own fetch comes on top of the round trip:
 1 cycle for the 16-bit form and 2 for the 32-bit form.
 
 \medskip

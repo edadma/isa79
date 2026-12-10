@@ -3,9 +3,9 @@
   {Copies bits 15:0 of the source register to the low halfword of the destination register and
    fills bits 31:16 with copies of bit 15. N and Z are set according to the result. V and C are not
    affected.\par\smallskip
-   Arithmetic is 32 bits wide. SEXTH narrows a result to a signed halfword, as a cast does, or makes
+   Arithmetic is 32 bits wide. \tt{SEXTH} narrows a result to a signed halfword, as a cast does, or makes
    a halfword variable kept in a register wrap as it would in memory.\par\smallskip
-   \sameas{} SEXTH rd extends the halfword in rd in place.}
+   \sameas{} \tt{SEXTH rd} extends the halfword in rd in place.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
   {\fmtsexthlong}{a form}
   {\form{SEXTH rd}{16-bit form: \tt{rd \larrow{} sext(rd[15:0])}}}

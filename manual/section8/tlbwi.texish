@@ -9,7 +9,7 @@
    Bits 11:3 and 31:24 of ENTRYLO must be 0. If one is set, the processor takes the \italic{illegal
    instruction} exception and the buffer is not written. Software must not write an entry that
    matches the same address as another, since the translation is then unpredictable.\par\smallskip
-   In the user state TLBWI raises the \italic{privileged instruction} exception.}
+   In the user state \tt{TLBWI} raises the \italic{privileged instruction} exception.}
   \ccnone
   \formats{\fmttlbwilong}{}
   \fields{All bits other than the opcode and the function code are 0.\par}

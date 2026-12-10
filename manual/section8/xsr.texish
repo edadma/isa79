@@ -8,11 +8,11 @@
    is read-only (CAUSE, BADVADDR, RANDOM, SID), it is not changed, rd still receives its value, and the
    instruction is not an error. A register number from 10 to 15 raises the \italic{illegal instruction}
    exception.\par\smallskip
-   XSR r15, SCRATCH, the first instruction of an exception handler, exchanges the user stack pointer
+   \tt{XSR r15, SCRATCH}, the first instruction of an exception handler, exchanges the user stack pointer
    in r15 with the kernel stack pointer held in SCRATCH, so that the handler has a stack without a
    spare register.\par\smallskip
-   XSR discards the instruction queue, so that a change of mode, address space identifier or
-   interrupt mask is in force from the next instruction. In the user state XSR raises the
+   \tt{XSR} discards the instruction queue, so that a change of mode, address space identifier or
+   interrupt mask is in force from the next instruction. In the user state \tt{XSR} raises the
    \italic{privileged instruction} exception.}
   \ccodes{*}{*}{*}{*}{\cc{N}{Set from bit 3 of the previous contents of rd, if sr is STATUS. Not affected otherwise.}\cc{Z}{Set from bit 2 of the previous contents of rd, if sr is STATUS. Not affected otherwise.}\cc{V}{Set from bit 1 of the previous contents of rd, if sr is STATUS. Not affected otherwise.}\cc{C}{Set from bit 0 of the previous contents of rd, if sr is STATUS. Not affected otherwise.}}
   \formats{\fmtxsrlong}{}

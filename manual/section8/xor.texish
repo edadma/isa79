@@ -3,7 +3,7 @@
   {Performs a bitwise exclusive OR of the source operands and stores the result in the
    destination register. N and Z are set according to the result. V and C are not
    affected.\par\smallskip
-   \sameas{} XOR rd, rs exclusive-ORs rs into rd.}
+   \sameas{} \tt{XOR rd, rs} exclusive-ORs rs into rd.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
   {\fmtxorlong}{a form}
   {\form{XOR rd, rs}{16-bit form: \tt{rd \larrow{} rd ^ rs}}}

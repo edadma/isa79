@@ -4,7 +4,7 @@
    vacated low bits with zeros, and stores the result in the destination register. N and Z are set
    according to the result. C is the last bit shifted out, or 0 for a shift of 0. V is
    cleared.\par\smallskip
-   \sameas{} SLLI rd, amount shifts rd left.}
+   \sameas{} \tt{SLLI rd, amount} shifts rd left.}
   {\fmtsllilong}{a form}
   {\form{SLLI rd, amount}{16-bit form: \tt{rd \larrow{} rd << amount}}}
   {\shortform{\fmtsllishort}{SLLI rd, amount}}

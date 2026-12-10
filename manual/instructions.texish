@@ -140,8 +140,8 @@
     \ccodes{\nf}{\zf}{\vf}{\cf}{\notes}
     \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
     \fields{
-      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {\count}; in \mn{} rd, rs, also the first source\fi.}
-      \field{rs}{Specifies the first source register\if {\count}; in \mn{} rd, rs, the second\fi.}
+      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {\count}; in \tt{\mn{} rd, rs}, also the first source\fi.}
+      \field{rs}{Specifies the first source register\if {\count}; in \tt{\mn{} rd, rs}, the second\fi.}
       \field{rt}{Specifies the second source register.}}
     \examples{\exrows}}
 }
@@ -183,7 +183,7 @@
     \ccodes{\nf}{\zf}{\vf}{\cf}{\notes}
     \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
     \fields{
-      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {\count}; in \mn{} rd, also the source\fi.}
+      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {\count}; in \tt{\mn{} rd}, also the source\fi.}
       \field{rs}{Specifies the source register.}}
     \examples{\exrows}}
 }
@@ -234,10 +234,10 @@
 \def storefault {An instruction that takes an exception has changed nothing: not memory, not its base register, not the condition codes. The write does not begin once its translation has failed. EPC names the instruction and BADVADDR holds the address of the access, so the instruction restarts from the beginning after the handler.\par}
 
 // The sentences every load and every store carries; b is the size of the access in bytes.
-\def ldmodes b {The effective address is rs plus the offset in the offset form, and rs plus rt multiplied by \b{}, the size of the access, in the indexed form. In the post-increment form, [rs]+, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \textendash{}[rs], it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. In both auto-modify forms the rt field must be 0.}
+\def ldmodes b {The effective address is rs plus the offset in the offset form, and rs plus rt multiplied by \b{}, the size of the access, in the indexed form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{\textendash{}[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. In both auto-modify forms the rt field must be 0.}
 \def ldbase {A base of r0 means pc, the address of the instruction itself, in the offset and indexed forms; an auto-modify form with base r0 is illegal, because the pc cannot be written back. If rd is also the base register of an auto-modify form, rd receives the loaded value and the change to the base is lost.}
 \def ldflags mn unit {N and Z are set from the value written to rd, after extension, even when rd is r0, so \tt{\mn{} r0, [rs]} tests a \unit{} in memory without changing any register.}
-\def stmodes b {The effective address is rs plus the offset in the offset form. In the post-increment form, [rs]+, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \textendash{}[rs], it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. There is no indexed store. In both auto-modify forms the rt field must be 0.}
+\def stmodes b {The effective address is rs plus the offset in the offset form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{\textendash{}[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. There is no indexed store. In both auto-modify forms the rt field must be 0.}
 \def stbase {A base of r0 means pc, the address of the instruction itself, in the offset form; an auto-modify form with base r0 is illegal, because the pc cannot be written back. If rv is also the base register of an auto-modify form, the value stored is rv as it was before the instruction. A store changes no condition code.}
 
 \def ccNload {\cc{N}{Set if the value written to rd, after extension, is negative. Cleared otherwise.}}

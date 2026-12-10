@@ -7,11 +7,11 @@
    unchanged. Each level holds the flags N, Z, V and C, the trace bit T, the interrupt enable IE
    and the supervisor bit S, so the mode, the interrupt enable and the condition codes of the
    interrupted program are restored together. The program counter is then replaced by EPC, whose
-   bit 0 reads as 0, so execution resumes at an even address. ERET discards the instruction
+   bit 0 reads as 0, so execution resumes at an even address. \tt{ERET} discards the instruction
    queue.\par\smallskip
    If the restored state cannot reach the address in EPC, the fault is taken on the fetch at that
-   address, not on the ERET.\par\smallskip
-   In the user state ERET raises the \italic{privileged instruction} exception.}
+   address, not on the \tt{ERET}.\par\smallskip
+   In the user state \tt{ERET} raises the \italic{privileged instruction} exception.}
   \ccodes{*}{*}{*}{*}{\cc{N}{Restored from the previous level of STATUS.}\cc{Z}{Restored from the previous level of STATUS.}\cc{V}{Restored from the previous level of STATUS.}\cc{C}{Restored from the previous level of STATUS.}}
   \formats{\fmteretlong}{}
   \fields{All bits other than the opcode and the function code are 0.\par}

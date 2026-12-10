@@ -92,9 +92,9 @@ with P clear, or, if none matches, it sets P and leaves the slot field as it was
 instruction, from 31 to 0 and round again, so that the hardware needs no replacement logic.
 
 \smallskip
-Bits 31:24 and 11:3 of ENTRYLO must be written as zero, or TLBWI and TLBWR raise the illegal
+Bits 31:24 and 11:3 of ENTRYLO must be written as zero, or \tt{TLBWI} and \tt{TLBWR} raise the illegal
 instruction exception. Two entries that match the same address give an unpredictable translation,
-though they never damage the chip; software must not write a duplicate, and a TLBP before a TLBWR is
+though they never damage the chip; software must not write a duplicate, and a \tt{TLBP} before a \tt{TLBWR} is
 the usual guard. Reset clears the V bit of every entry. The processor keeps no reference bit; an
 operating system that needs one marks entries invalid and watches for the TLB invalid exception.
 The kernel window does not use the buffer.
@@ -108,7 +108,7 @@ system; the processor never reads it.
 
 A TLB miss in user mode has a vector of its own, 0x8000_0040. A TLB miss in supervisor mode, on a user address, goes to the general vector, 0x8000_0080
 (Table \ref{tab:vectors}). On the miss the processor writes the number of the faulting page into the VPN field of
-ENTRYHI and leaves the ASID, so that ENTRYHI already holds the tag that TLBWR needs. The refill handler
+ENTRYHI and leaves the ASID, so that ENTRYHI already holds the tag that \tt{TLBWR} needs. The refill handler
 therefore does the following.
 
 \smallskip
@@ -116,16 +116,16 @@ therefore does the following.
 what ENTRYLO holds, the frame's physical address with the page bits V, W and G ORed in, can be written
 to the buffer as it is.
 
-2. It moves the entry into ENTRYLO, and executes TLBWR.
+2. It moves the entry into ENTRYLO, and executes \tt{TLBWR}.
 
-3. It restores the registers it used, and executes ERET. EPC names the instruction that missed, and
+3. It restores the registers it used, and executes \tt{ERET}. EPC names the instruction that missed, and
 that instruction runs again.
 
 \smallskip
 A refill handler starts with no free register, since all sixteen belong to the interrupted program. It
 makes two with exchanges: \tt{XSR r15, SCRATCH} puts the kernel stack pointer in r15 and the program's
 r15 in SCRATCH, and \tt{XSR r1, ENTRYLO} parks the program's r1 in ENTRYLO until the table entry is
-ready. A final XSR of ENTRYLO with r1 then loads the table entry and returns the program's r1 in a
+ready. A final \tt{XSR} of ENTRYLO with r1 then loads the table entry and returns the program's r1 in a
 single instruction. Interrupts are off during the handler, so no other code can use the word in which
 it saves a third register. The page table can be arranged so that one load finds the entry: a
 two-level table, a root of 1,024 words each addressing a leaf of 1,024 words, one word per page,
@@ -149,7 +149,7 @@ writing ENTRYHI, without emptying the TLB.
 
 An entry with G set matches every ASID. Global entries serve the pages that all address spaces share.
 
-ENTRYHI is written by MTSR or XSR, both of which discard the instruction queue, so that a new ASID is
+ENTRYHI is written by \tt{MTSR} or \tt{XSR}, both of which discard the instruction queue, so that a new ASID is
 in force from the next instruction. The processor never changes the ASID of ENTRYHI: a TLB miss, TLB
 invalid or TLB modified exception writes the VPN field alone.
 \medskip
@@ -157,10 +157,10 @@ invalid or TLB modified exception writes the VPN field alone.
 \para{6.5}{Page Protection and Faults}
 Four exceptions arise from translation (Table \ref{tab:translexc}). Each is raised before the instruction that caused
 it has changed anything, and EPC names that instruction, so that after the handler has dealt with the
-cause, ERET runs the instruction again. The fault may be on an instruction fetch, when F is set in
+cause, \tt{ERET} runs the instruction again. The fault may be on an instruction fetch, when F is set in
 CAUSE, or on a data access, when F is clear; for a write, W is set. For a store, the write never
-starts once its translation has failed. SWAP and CAS are translated as writes before their read
-starts, so that a page with W clear raises the TLB modified exception even for a CAS that would not
+starts once its translation has failed. \tt{SWAP} and \tt{CAS} are translated as writes before their read
+starts, so that a page with W clear raises the TLB modified exception even for a \tt{CAS} that would not
 have stored.
 
 \medskip
@@ -182,23 +182,23 @@ is not written. No entry written to the buffer can make the access succeed, so t
 an error of the program that made it.
 
 \italic{TLB miss}, code 1, is raised when no entry matches the address. BADVADDR holds the address, and
-ENTRYHI holds its VPN beside the current ASID. The handler of paragraph 6.3 writes the entry with TLBWR
-and executes ERET; the instruction runs again and finds its page.
+ENTRYHI holds its VPN beside the current ASID. The handler of paragraph 6.3 writes the entry with \tt{TLBWR}
+and executes \tt{ERET}; the instruction runs again and finds its page.
 
 \italic{TLB invalid}, code 2, is raised when the entry that matches has V clear. BADVADDR and ENTRYHI
 hold the address and its VPN, as for a miss. The page is not present, or the operating system has
 invalidated its entry to observe a reference. If the access is a mistake, the handler treats it as an
 error of the program. Otherwise it makes the page present, updates the page table, and replaces the
 entry. Because an entry that matches the address is already in the buffer, the handler finds its slot
-with TLBP and writes the new entry there with TLBWI, so as not to write a duplicate (paragraph 6.2).
-It then executes ERET.
+with \tt{TLBP} and writes the new entry there with \tt{TLBWI}, so as not to write a duplicate (paragraph 6.2).
+It then executes \tt{ERET}.
 
 \italic{TLB modified}, code 3, is raised by a write to an entry that matches and has W clear. BADVADDR and
 ENTRYHI hold the address and its VPN, and W is set in CAUSE. The page is read-only, or it is one on which
 the operating system tracks writes or shares a copy until the first write. If the write is an error, the
 handler treats it as an error of the program. Otherwise it sets W in the page table, giving the program
-a private copy of the page first where the page was shared, replaces the entry with TLBP and TLBWI as
-for an invalid page, and executes ERET; the write then runs again.
+a private copy of the page first where the page was shared, replaces the entry with \tt{TLBP} and \tt{TLBWI} as
+for an invalid page, and executes \tt{ERET}; the write then runs again.
 
 A TLB invalid or TLB modified exception taken in supervisor state, while the kernel reaches into the
 user's memory on the user's behalf, is handled in the same way. The address that faults is the user's, so
@@ -206,5 +206,5 @@ a handler treats one that cannot be mapped as an error of the user's program rat
 kernel.
 
 Within one instruction the data-access faults are checked in the order of paragraph 5.2: misaligned,
-protection, TLB miss, TLB invalid, TLB modified. In MOVEM the first word to fault is the one reported.
+protection, TLB miss, TLB invalid, TLB modified. In \tt{MOVEM} the first word to fault is the one reported.
 \vfill\eject

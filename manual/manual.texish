@@ -224,7 +224,7 @@ in alphabetical order. The appendices give the opcode map, the exception vector 
 the pin assignments of the 64-pin package.
 
 The conventions of this manual are these. Register names are written in lower case (r0, r15);
-instruction mnemonics in capitals (ADD, LW). Numbers are decimal unless marked hexadecimal; a
+instruction mnemonics in capitals (\tt{ADD}, \tt{LW}); mnemonics and assembly are set in typewriter type. Numbers are decimal unless marked hexadecimal; a
 hexadecimal number in an assembly listing is written with the prefix 0x. Bits are numbered from 0,
 the least significant bit; a field is written with its most significant bit first, as bits 10:7.
 

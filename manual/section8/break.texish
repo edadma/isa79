@@ -4,8 +4,8 @@
   \attributes{\longonly}
   \description{Raises the \italic{breakpoint} exception, code 10. The instruction is not privileged.
    BADVADDR is not written. The condition codes are not affected.\par\smallskip
-   EPC names the BREAK itself. BREAK has no 16-bit form, so the L bit of CAUSE is always set, and a
-   handler continues after the instruction by adding 4 to EPC before executing ERET. The handler is
+   EPC names the \tt{BREAK} itself. \tt{BREAK} has no 16-bit form, so the L bit of CAUSE is always set, and a
+   handler continues after the instruction by adding 4 to EPC before executing \tt{ERET}. The handler is
    entered at the general vector, 0x80000080.}
   \ccnone
   \formats{\fmtbreaklong}{}

@@ -6,7 +6,7 @@
    the condition codes according to the result. The difference is not stored, and no register is
    changed. C is the borrow: it is set when the register is less than the constant, as unsigned
    numbers. A conditional branch normally follows.\par\smallskip
-   \sameas{} CMPI rd, imm compares rd with a small constant.}
+   \sameas{} \tt{CMPI rd, imm} compares rd with a small constant.}
   \ccodes{*}{*}{*}{*}{\ccN\ccZ\ccV\ccCborrow}
   \formats{\fmtcmpilong}{\shortforms{FORM}{\shortform{\fmtcmpishort}{CMPI rd, imm}}}
   \fields{\field{rs}{Specifies the register compared, r0\textendash{}r15. The 16-bit form names it rd.}

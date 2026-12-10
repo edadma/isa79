@@ -3,7 +3,7 @@
   \syntax{\form{UNLK rd}{32-bit form}\form{UNLK rd}{16-bit form}}
   \attributes{\withshort{a form}}
   \description{Copies the frame pointer rd into r15, discarding the frame, then loads rd from the
-   word at the top of the stack and pops it by adding 4 to r15. It undoes LINK. The condition codes
+   word at the top of the stack and pops it by adding 4 to r15. It undoes \tt{LINK}. The condition codes
    are not affected.\par\smallskip
    The registers rd = r0 and rd = r15 are illegal, in the 16-bit form as in the 32-bit form. A fault
    on the pop changes no register.\par\smallskip

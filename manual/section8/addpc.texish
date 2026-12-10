@@ -2,10 +2,10 @@
   \operation{Destination \larrow{} PC + (Immediate × 2048)}{rd \larrow{} pc + (imm << 11)}
   \syntax{\form{ADDPC rd, imm}{32-bit form}}
   \attributes{\longonly}
-  \description{Shifts the 21-bit constant left 11 bits, adds it to the address of the ADDPC
+  \description{Shifts the 21-bit constant left 11 bits, adds it to the address of the \tt{ADDPC}
    instruction itself, and stores the result in the destination register. The condition codes are
    not affected.\par\smallskip
-   A following load, store or ADDI with rd as its base supplies the low bits of a displacement,
+   A following load, store or \tt{ADDI} with rd as its base supplies the low bits of a displacement,
    so the pair reaches any address in the 4-gigabyte space from wherever the program is loaded,
    and position-independent code needs no table of addresses.}
   \ccnone

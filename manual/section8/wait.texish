@@ -4,10 +4,10 @@
   \attributes{\longonly{} Privileged.}
   \description{Stops the processor from issuing instructions until an interrupt above the mask in
    STATUS is pending. The wait ends whether or not IE is set. If IE is set, the interrupt is taken
-   with EPC naming the instruction that follows the WAIT, so that the handler's ERET resumes
-   there. If IE is clear, execution continues with the instruction that follows the WAIT and no
+   with EPC naming the instruction that follows the \tt{WAIT}, so that the handler's \tt{ERET} resumes
+   there. If IE is clear, execution continues with the instruction that follows the \tt{WAIT} and no
    exception is taken. The condition codes are not affected.\par\smallskip
-   In the user state WAIT raises the \italic{privileged instruction} exception.}
+   In the user state \tt{WAIT} raises the \italic{privileged instruction} exception.}
   \ccnone
   \formats{\fmtwaitlong}{}
   \fields{All bits other than the opcode and the function code are 0.\par}

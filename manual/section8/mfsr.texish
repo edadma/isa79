@@ -7,7 +7,7 @@
    4, ENTRYHI 5, ENTRYLO 6, INDEX 7, RANDOM 8 and SID 9. A register number from 10 to 15 raises the
    \italic{illegal instruction} exception. The system register is not changed, and the condition
    codes are not affected, even when the register read is STATUS.\par\smallskip
-   In the user state MFSR raises the \italic{privileged instruction} exception.}
+   In the user state \tt{MFSR} raises the \italic{privileged instruction} exception.}
   \ccnone
   \formats{\fmtmfsrlong}{}
   \fields{\fieldrd

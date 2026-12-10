@@ -18,11 +18,11 @@ narrows a register to it as it leaves.
 
 The sign of an integer is not recorded with it. Signed integers are two's complement; the instruction
 decides whether a value is read as signed or unsigned. The loads come in both kinds. A load of a byte
-or a halfword either replicates bit 7 or bit 15 through the upper bits of the register (LB, LH) or
-fills the upper bits with zeros (LBU, LHU). SLT, DIV, MULH, SRA and the signed branch conditions treat
-their operands as signed; SLTU, DIVU, MULHU, SRL and the unsigned branch conditions treat them as
-unsigned. ADD and SUB give the same bits either way, and set C for the unsigned view and V for the
-signed. The instructions SEXTB, SEXTH, ZEXTB and ZEXTH widen the low byte or halfword of a register in
+or a halfword either replicates bit 7 or bit 15 through the upper bits of the register (\tt{LB}, \tt{LH}) or
+fills the upper bits with zeros (\tt{LBU}, \tt{LHU}). \tt{SLT}, \tt{DIV}, \tt{MULH}, \tt{SRA} and the signed branch conditions treat
+their operands as signed; \tt{SLTU}, \tt{DIVU}, \tt{MULHU}, \tt{SRL} and the unsigned branch conditions treat them as
+unsigned. \tt{ADD} and \tt{SUB} give the same bits either way, and set C for the unsigned view and V for the
+signed. The instructions \tt{SEXTB}, \tt{SEXTH}, \tt{ZEXTB} and \tt{ZEXTH} widen the low byte or halfword of a register in
 place, for a value that arrives in a register already narrow.
 
 \medskip
@@ -69,9 +69,9 @@ significant byte.
 
 A halfword must lie at an even address and a word at an address that is a multiple of 4. A load or a
 store whose address is not aligned to its size raises the misaligned exception, code 4, with the
-address in BADVADDR; the instruction changes no register and no memory. Bytes have no alignment requirement. SWAP, CAS and MOVEM address words, and so need
-word alignment. A JALR whose target has bit 0 set raises the same exception on the JALR itself.
-Instructions are fetched by the halfword and lie at even addresses; a branch or JAL target is
+address in BADVADDR; the instruction changes no register and no memory. Bytes have no alignment requirement. \tt{SWAP}, \tt{CAS} and \tt{MOVEM} address words, and so need
+word alignment. A \tt{JALR} whose target has bit 0 set raises the same exception on the \tt{JALR} itself.
+Instructions are fetched by the halfword and lie at even addresses; a branch or \tt{JAL} target is
 always even, being a count of halfwords.
 
 A 32-bit instruction in memory is stored as two halfwords, the low halfword first, so that the
@@ -81,8 +81,8 @@ processor fetches bits 15:0 of the instruction at the lower address, as for any 
 The commonest addressing form adds a signed 17-bit displacement to a base register. It is written in
 the assembler as \tt{[rs + n]} or \tt{[rs - n]}, with n in decimal, and \tt{[rs]} for a displacement
 of zero. The effective address is the contents of rs plus the displacement, sign-extended to 32 bits,
-a range of \textendash{}65536 through 65535 bytes. The loads LB, LBU, LH, LHU and LW, the stores SB,
-SH and SW, and the jump JALR use this form; SWAP, CAS and MOVEM use it with a displacement of zero.
+a range of \textendash{}65536 through 65535 bytes. The loads \tt{LB}, \tt{LBU}, \tt{LH}, \tt{LHU} and \tt{LW}, the stores \tt{SB},
+\tt{SH} and \tt{SW}, and the jump \tt{JALR} use this form; \tt{SWAP}, \tt{CAS} and \tt{MOVEM} use it with a displacement of zero.
 A base of r0 does not read the zero register but names the address of the instruction itself, as
 paragraph 3.6 describes. The base register is not changed.
 
@@ -113,8 +113,8 @@ by the size of the access, 1, 2 or 4. In the predecrement form, \tt{-[rs]}, rs i
 the size, and the effective address is the new contents of rs. A word pushed with \tt{SW r3, -[r15]}
 and removed with \tt{LW r3, [r15]+} leaves r15 as it was.
 
-The forms exist for LB, LBU, LH, LHU and LW, and for SB, SH and SW. The short forms are LW, SW, LBU
-and SB. MOVEM has the same two modes for a list of registers, in which the base moves by 4 for each
+The forms exist for \tt{LB}, \tt{LBU}, \tt{LH}, \tt{LHU} and \tt{LW}, and for \tt{SB}, \tt{SH} and \tt{SW}. The short forms are \tt{LW}, \tt{SW}, \tt{LBU}
+and \tt{SB}. \tt{MOVEM} has the same two modes for a list of registers, in which the base moves by 4 for each
 register in the list. These rules hold for every load and store:
 
 \par\hbox to:18pt{}A base of r0 is illegal, because the program counter cannot be written back.
@@ -143,10 +143,10 @@ The loads can also add a second register to the base. The assembler writes the f
 for a byte, \tt{[rs + rt*2]} for a halfword and \tt{[rs + rt*4]} for a word. The effective address is
 the contents of rs plus the contents of rt multiplied by the size of the access, so that rt is an
 element index into a table of bytes, halfwords or words. The scale written must match the access:
-none for LB and LBU, \tt{*2} for LH and LHU, \tt{*4} for LW; any other scale is an error. Neither
+none for \tt{LB} and \tt{LBU}, \tt{*2} for \tt{LH} and \tt{LHU}, \tt{*4} for \tt{LW}; any other scale is an error. Neither
 register is changed.
 
-The indexed form is available for LB, LBU, LH, LHU and LW only; there is no indexed store, and no
+The indexed form is available for \tt{LB}, \tt{LBU}, \tt{LH}, \tt{LHU} and \tt{LW} only; there is no indexed store, and no
 16-bit indexed form. A base of r0 names the address of the instruction itself.
 
 \medskip
@@ -162,23 +162,23 @@ The indexed form is available for LB, LBU, LH, LHU and LW only; there is no inde
 \caption{Table}{3-4}{Indexed Addressing, Examples}\label{tab:indexexamples}
 
 \para{3.6}{Program Counter Relative Addressing}
-Where the base field of a load, a store, SWAP, CAS, MOVEM or JALR names r0, the processor uses the
+Where the base field of a load, a store, \tt{SWAP}, \tt{CAS}, \tt{MOVEM} or \tt{JALR} names r0, the processor uses the
 address of the instruction itself, not zero. The assembler writes the base as \tt{pc}, and refuses
-r0 there: \tt{LW r1, [pc + 8]} reads the word 8 bytes beyond the address of the LW. The address is
+r0 there: \tt{LW r1, [pc + 8]} reads the word 8 bytes beyond the address of the \tt{LW}. The address is
 that of the instruction, not of the one after it. A program that refers to its data only in this
 way runs wherever it is loaded. The offset form reaches \textendash{}65536 through 65535 bytes. As the base of
 an auto-modify form the program counter is illegal.
 
 The assembler also reads \tt{[address]}, where address is a label or an expression, and computes the
 distance itself: \tt{LW r1, [table + 8]} reads a word 8 bytes into table. \tt{ADDPC rd, imm21} forms \tt{addr + (imm21 << 11)} in rd,
-and with a following load, store or ADDI reaches any address; the assembler writes the pair as
+and with a following load, store or \tt{ADDI} reaches any address; the assembler writes the pair as
 \tt{LA rd, address}.
 
-Branches, DBNZ and JAL are relative to the address of the instruction in the same way. Each carries
+Branches, \tt{DBNZ} and \tt{JAL} are relative to the address of the instruction in the same way. Each carries
 a signed count of halfwords, 21 bits in the 32-bit forms, and the target is the address of the
 instruction plus twice the count. The assembler writes the distance in bytes from the instruction,
 \tt{.+12} or \tt{.-4}, or a label. A 16-bit conditional branch reaches \textendash{}256 through +254 bytes
-and a 16-bit J reaches 4 KB either way.
+and a 16-bit \tt{J} reaches 4 KB either way.
 
 \vfill\eject
 \para{3.7}{Instruction Length and the 16-Bit Forms}
@@ -204,9 +204,9 @@ The 16-bit forms are the commonest instructions in a shorter encoding: register-
 arithmetic, small immediates, word loads and stores near a base, stack accesses, short branches and
 jumps, and a system call. Every 16-bit instruction expands to exactly one 32-bit instruction, and
 behaves as that instruction does in every respect, flags included; the form is a spelling, not a
-different operation. Figure \ref{fig:shortexpansion} shows LW in its 16-bit form and in the 32-bit instruction it expands
-to. A form whose expansion is illegal is illegal itself: DBNZ r0, the auto-modify forms with base r0,
-and UNLK with r0 or r15. The halfwords 0x0000 and 0xFFFF are both illegal, so that a jump into erased
+different operation. Figure \ref{fig:shortexpansion} shows \tt{LW} in its 16-bit form and in the 32-bit instruction it expands
+to. A form whose expansion is illegal is illegal itself: \tt{DBNZ r0}, the auto-modify forms with base r0,
+and \tt{UNLK} with r0 or r15. The halfwords 0x0000 and 0xFFFF are both illegal, so that a jump into erased
 or cleared memory raises an exception at once.
 
 \medskip
@@ -223,7 +223,7 @@ or cleared memory raises an exception at once.
 
 The assembler emits the 16-bit encoding whenever the instruction has one, and the 32-bit encoding
 otherwise; a program is written in the 32-bit spellings, and the 16-bit forms are chosen for it.
-SYSCALL has a suffix, \tt{SYSCALL.W}, that asks for the 32-bit form. The 16-bit forms and what each
+\tt{SYSCALL} has a suffix, \tt{SYSCALL.W}, that asks for the 32-bit form. The 16-bit forms and what each
 expands to are listed in paragraph 4.6.
 \vfill\eject
 

@@ -5,18 +5,18 @@
   \description{Reads the word at the address held in rs and compares it with register rd. If the two
    are equal the word in register rt is written to memory. In either case rd receives the word that
    was read. The read and the write are held in a single locked bus sequence: the LOCK pin stays
-   asserted across it, so no other bus master can reach the word between them. CAS is not
+   asserted across it, so no other bus master can reach the word between them. \tt{CAS} is not
    interrupted. The address must be a multiple of 4. A base of r0 means pc. The register rd = r0 is
    illegal, because the comparison value would be lost.\par\smallskip
-   CAS writes only when it succeeds. The access is translated as a write before the read starts, so
-   a page with W = 0 takes the \italic{TLB modified} exception even for a CAS that would not have
+   \tt{CAS} writes only when it succeeds. The access is translated as a write before the read starts, so
+   a page with W = 0 takes the \italic{TLB modified} exception even for a \tt{CAS} that would not have
    stored. Any fault sets the W bit of CAUSE.}
-  \exceptions{The exceptions CAS can take, in the order of their priority.\par\smallskip
+  \exceptions{The exceptions \tt{CAS} can take, in the order of their priority.\par\smallskip
    \excmisalw
    \excprot\excmiss\excinval\excmod\excbus
    \excillegal{rd is r0; a nonzero bit in the unused function bits.}\par\smallskip
    An instruction that takes an exception has changed nothing: not rd, not memory, not the condition codes. EPC names the instruction and BADVADDR the address; it restarts from the beginning.\par}
-  \ccodes{\textendash{}}{*}{\textendash{}}{\textendash{}}{\ccnot{N}\cc{Z}{Set to 1 if CAS stored, 0 if it did not.}\ccnot{V}\ccnot{C}}
+  \ccodes{\textendash{}}{*}{\textendash{}}{\textendash{}}{\ccnot{N}\cc{Z}{Set to 1 if \tt{CAS} stored, 0 if it did not.}\ccnot{V}\ccnot{C}}
   \formats{\fmtcaslong}{}
   \fields{\field{rd}{Specifies the register holding the comparison value, r1\textendash{}r15; it receives the word read.}
    \field{rs}{Specifies the base register, r0\textendash{}r15; r0 names the pc.}

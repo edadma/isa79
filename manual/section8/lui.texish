@@ -5,7 +5,7 @@
   \description{Shifts the 21-bit constant left 11 bits, so that the low 11 bits of the result are
    zero, and stores the result in the destination register. The condition codes are not
    affected.\par\smallskip
-   LUI rd, c >> 11, followed by ORI rd, rd, c \& 0x7FF, loads the 32-bit constant c.}
+   \tt{LUI rd, c >> 11}, followed by \tt{ORI rd, rd, c \& 0x7FF}, loads the 32-bit constant c.}
   \ccnone
   \formats{\fmtluilong}{}
   \fields{\fieldrd\field{imm}{Specifies a 21-bit constant, 0 to 0x1FFFFF, which becomes bits 31:11

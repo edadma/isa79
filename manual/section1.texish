@@ -22,7 +22,7 @@ programs.
 
 An instruction is 16 or 32 bits long. The common operations have 16-bit forms, so that a program
 takes few halfword fetches from a memory that delivers one halfword in each bus cycle. The set is a
-load and store set: only loads, stores, MOVEM and the locked SWAP and CAS instructions reference
+load and store set: only loads, stores, \tt{MOVEM} and the locked \tt{SWAP} and \tt{CAS} instructions reference
 memory, and every other instruction works on registers. The device is made in an N-channel
 depletion-load process, runs from a single +5 volt supply, and dissipates about 1.5 watts.
 
@@ -37,11 +37,11 @@ compare and a test without added instructions
 \item Instructions of 16 and 32 bits, aligned on halfword boundaries; 63 instructions in the 32-bit
 set, and 16-bit forms of the most frequent of them
 \item Load and store architecture with byte, halfword and word data, signed and unsigned; little-endian byte order
-\item Postincrement and predecrement addressing, register-list load and store (MOVEM), frame
-setup and teardown (LINK and UNLK), and decrement-and-branch (DBNZ)
+\item Postincrement and predecrement addressing, register-list load and store (\tt{MOVEM}), frame
+setup and teardown (\tt{LINK} and \tt{UNLK}), and decrement-and-branch (\tt{DBNZ})
 \item Hardware multiply and divide, signed and unsigned, with remainders
 \item Four condition codes, N, Z, V and C, set by arithmetic and logical operations and by loads
-\item Atomic exchange (SWAP) and compare-and-swap (CAS), run as one locked bus sequence
+\item Atomic exchange (\tt{SWAP}) and compare-and-swap (\tt{CAS}), run as one locked bus sequence
 \item On-chip memory management: 32-entry translation lookaside buffer, 4-kilobyte pages, 6-bit
 address space identifiers, software refill
 \item Two privilege states with privileged instructions that trap in the user state
@@ -64,8 +64,8 @@ of it answers to that use. Four aims governed the design.
 so the number of halfwords fetched and the number of bus cycles a task takes, not the simplicity of
 the instructions, measure a choice. The 16-bit instruction forms are the base of the encoding and the
 32-bit forms are the escape from it: a program coded with 32-bit forms alone takes 52 percent more bus
-cycles on the manufacturer's benchmark kernels. Postincrement and predecrement addressing, MOVEM,
-LINK, UNLK and DBNZ each remove instructions from the loops, calls and exception paths in which
+cycles on the manufacturer's benchmark kernels. Postincrement and predecrement addressing, \tt{MOVEM},
+\tt{LINK}, \tt{UNLK} and \tt{DBNZ} each remove instructions from the loops, calls and exception paths in which
 programs spend their time. A short loop that remains in the instruction queue leaves the bus free for
 its data.
 
@@ -82,7 +82,7 @@ operating system requires of the processor, which restarts the instruction after
 the page present.
 
 \italic{The processor can be protected and virtualized.} Every instruction that reads or writes a
-system register, and ERET, WAIT and the translation buffer instructions, is privileged and traps in
+system register, and \tt{ERET}, \tt{WAIT} and the translation buffer instructions, is privileged and traps in
 the user state. No instruction run in the user state reveals what state the processor is in. A virtual
 address that the chip does not implement always faults; it is never ignored.
 
@@ -179,11 +179,11 @@ instruction fetch. Both are valid with the address. External logic can use SUP t
 out of a region of the address space, and PRG to refuse an instruction fetch from a device.
 
 \para{1.4.9}{Locked and Word Access (LOCK, WORD)}
-LOCK is asserted from the address of the first transfer of a SWAP or CAS instruction to the end of the
+LOCK is asserted from the address of the first transfer of a \tt{SWAP} or \tt{CAS} instruction to the end of the
 last; each transfer inside the sequence is an ordinary bus cycle. The processor does not grant the
 bus while LOCK is asserted, so no other master can enter the sequence. LOCK is valid with the first
 address, so a decoder can refuse the whole sequence with BERR before any transfer is made. WORD is
-asserted on both halfword cycles of a data word access (LW, SW, each word of MOVEM, SWAP and CAS);
+asserted on both halfword cycles of a data word access (\tt{LW}, \tt{SW}, each word of \tt{MOVEM}, \tt{SWAP} and \tt{CAS});
 instruction fetches and halfword and byte accesses leave it negated. On the first cycle WORD and the
 address together name the pair of halfwords, so a decoder can refuse a word access before it has
 written either half.

@@ -3,9 +3,9 @@
   {Copies bits 15:0 of the source register to the low halfword of the destination register and
    clears bits 31:16. N and Z are set according to the result; N is always cleared. V and C are not
    affected.\par\smallskip
-   Arithmetic is 32 bits wide. ZEXTH narrows a result to an unsigned halfword, as a cast does, or
+   Arithmetic is 32 bits wide. \tt{ZEXTH} narrows a result to an unsigned halfword, as a cast does, or
    makes a halfword variable kept in a register wrap as it would in memory.\par\smallskip
-   \sameas{} ZEXTH rd extends the halfword in rd in place.}
+   \sameas{} \tt{ZEXTH rd} extends the halfword in rd in place.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
   {\fmtzexthlong}{a form}
   {\form{ZEXTH rd}{16-bit form: \tt{rd \larrow{} zext(rd[15:0])}}}

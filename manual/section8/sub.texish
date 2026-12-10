@@ -4,9 +4,9 @@
    destination register. The condition codes are set according to the result. C is the borrow: it
    is set when the first source is less than the second, as unsigned numbers. If the destination
    is r0 the result is discarded and only the condition codes are changed.\par\smallskip
-   CMP rs, rt compares two registers: it is a SUB with r0 as the destination, and leaves the
+   \tt{CMP rs, rt} compares two registers: it is a \tt{SUB} with r0 as the destination, and leaves the
    condition codes for a following conditional branch.\par\smallskip
-   \sameas{} SUB rd, rs subtracts rs from rd. CMP rd, rs compares rd with rs.}
+   \sameas{} \tt{SUB rd, rs} subtracts rs from rd. \tt{CMP rd, rs} compares rd with rs.}
   {*}{*}{*}{*}{\ccN\ccZ\ccV\ccCborrow}
   {\fmtsublong}{two forms}
   {\form{SUB rd, rs}{16-bit form: \tt{rd \larrow{} rd - rs}}\form{CMP rs, rt}{assembler alias: \tt{SUB r0, rs, rt}}\form{CMP rd, rs}{16-bit form: \tt{SUB r0, rd, rs}}}

@@ -4,12 +4,12 @@
   \attributes{\longonly}
   \description{Exchanges the word at the address held in rs with register rd, as one indivisible
    operation. The read and the write are held in a single locked bus sequence: the LOCK pin stays
-   asserted across it, so no other bus master can reach the word between them. SWAP is not
+   asserted across it, so no other bus master can reach the word between them. \tt{SWAP} is not
    interrupted. The address must be a multiple of 4. A base of r0 means pc. The condition codes are
    not affected.\par\smallskip
    The access is translated as a write before the read starts, so a page with W = 0 takes the
    \italic{TLB modified} exception. Any fault sets the W bit of CAUSE.}
-  \exceptions{SWAP can take these exceptions, in the order of their priority.\par\smallskip
+  \exceptions{\tt{SWAP} can take these exceptions, in the order of their priority.\par\smallskip
    \excmisalw
    \excprot\excmiss\excinval\excmod\excbus
    \excillegal{A nonzero bit in the rt field or in the unused function bits.}\par\smallskip

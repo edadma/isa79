@@ -9,8 +9,8 @@
    the slot field is left as it was. The buffer is not changed, and the condition codes are not
    affected.\par\smallskip
    Two entries that match the same address give an unpredictable translation. Software must not
-   write a duplicate, and TLBP before TLBWR is the usual guard.\par\smallskip
-   In the user state TLBP raises the \italic{privileged instruction} exception.}
+   write a duplicate, and \tt{TLBP} before \tt{TLBWR} is the usual guard.\par\smallskip
+   In the user state \tt{TLBP} raises the \italic{privileged instruction} exception.}
   \ccnone
   \formats{\fmttlbplong}{}
   \fields{All bits other than the opcode and the function code are 0.\par}

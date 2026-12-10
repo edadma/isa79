@@ -3,10 +3,10 @@
   {Subtracts the second source operand and the C bit from the first and stores the 32-bit result
    in the destination register. N, V and C are set according to the result; Z is cleared if the
    result is nonzero and otherwise left unchanged.\par\smallskip
-   SUBC subtracts numbers longer than 32 bits a word at a time, lowest word first, each word's
-   borrow passed to the next in C. Begin with CMP r0, r0, which sets Z and clears C. When the last
+   \tt{SUBC} subtracts numbers longer than 32 bits a word at a time, lowest word first, each word's
+   borrow passed to the next in C. Begin with \tt{CMP r0, r0}, which sets Z and clears C. When the last
    word is done, Z is set only if every word of the result is zero.\par\smallskip
-   \sameas{} SUBC rd, rs subtracts rs and C from rd.}
+   \sameas{} \tt{SUBC rd, rs} subtracts rs and C from rd.}
   {*}{*}{*}{*}{\ccN\ccZsticky\ccV\ccCborrowc}
   {\fmtsubclong}{a form}
   {\form{SUBC rd, rs}{16-bit form: \tt{rd \larrow{} rd - rs - C}}}

@@ -4,8 +4,8 @@
    register. The low 32 bits are the same whether the operands are taken as signed or unsigned
    numbers. N and Z are set according to the stored result. V and C are not affected, and no
    overflow is reported.\par\smallskip
-   The high half of the product is formed by MULH or MULHU. A MULH or MULHU directly after the MUL,
-   with the same source registers and with neither register written by the MUL, takes the high
+   The high half of the product is formed by \tt{MULH} or \tt{MULHU}. A \tt{MULH} or \tt{MULHU} directly after the \tt{MUL},
+   with the same source registers and with neither register written by the \tt{MUL}, takes the high
    half in one cycle; the results are identical
    either way and only the time differs.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}

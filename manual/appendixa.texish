@@ -22,7 +22,7 @@ x.
 Table \ref{tab:majormap} gives the instruction for each value of the major opcode, bits 6:2 of a 32-bit instruction.
 The values run down each column of eight and then across, so that the value in a cell is its major
 opcode. Major opcode 0 (OP) selects the register operations of Table \ref{tab:opmap}, and major opcode 27 (SYS)
-the operations of Table \ref{tab:sysmap}. Major opcode 28 (COP) raises the coprocessor exception, and the values 29
+the operations of Table \ref{tab:sysmap}. Major opcode 28 (\tt{COP}) raises the coprocessor exception, and the values 29
 through 31 are not assigned.
 
 \medskip

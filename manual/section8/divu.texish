@@ -5,8 +5,8 @@
    affected.\par\smallskip
    If the second source is zero the processor takes the \italic{divide by zero} exception before
    the destination register is written.\par\smallskip
-   A REMU directly after the DIVU, with the same source registers and with neither register written
-   by the DIVU, takes the remainder in one cycle; the results are identical either way and only the
+   A \tt{REMU} directly after the \tt{DIVU}, with the same source registers and with neither register written
+   by the \tt{DIVU}, takes the remainder in one cycle; the results are identical either way and only the
    time differs.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
   {\fmtdivulong}{}{}{}

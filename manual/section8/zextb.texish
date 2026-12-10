@@ -3,9 +3,9 @@
   {Copies bits 7:0 of the source register to the low byte of the destination register and clears
    bits 31:8. N and Z are set according to the result; N is always cleared. V and C are not
    affected.\par\smallskip
-   Arithmetic is 32 bits wide. ZEXTB narrows a result to an unsigned byte, as a cast does, or makes
+   Arithmetic is 32 bits wide. \tt{ZEXTB} narrows a result to an unsigned byte, as a cast does, or makes
    a byte variable kept in a register wrap as it would in memory.\par\smallskip
-   \sameas{} ZEXTB rd extends the byte in rd in place.}
+   \sameas{} \tt{ZEXTB rd} extends the byte in rd in place.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
   {\fmtzextblong}{a form}
   {\form{ZEXTB rd}{16-bit form: \tt{rd \larrow{} zext(rd[7:0])}}}

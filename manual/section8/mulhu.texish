@@ -3,8 +3,8 @@
   {Multiplies the source operands as unsigned numbers and stores the high 32 bits of the 64-bit
    product in the destination register. N and Z are set according to the stored result. V and C are
    not affected.\par\smallskip
-   Together with MUL, which gives the low 32 bits, MULHU forms the full unsigned product. A MULHU
-   directly after a MUL with the same source registers, with neither register written by the MUL,
+   Together with \tt{MUL}, which gives the low 32 bits, \tt{MULHU} forms the full unsigned product. A \tt{MULHU}
+   directly after a \tt{MUL} with the same source registers, with neither register written by the \tt{MUL},
    takes the high half in one cycle; the
    result is identical either way and only the time differs.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}

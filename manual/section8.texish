@@ -10,7 +10,7 @@
 
 \para{8.1}{Introduction}
 This section describes every instruction of the 48K, one to a page, in alphabetical order of
-mnemonic. The 48K has 63 instructions. Bcc, the conditional branch, is described once for all of its
+mnemonic. The 48K has 63 instructions. \tt{Bcc}, the conditional branch, is described once for all of its
 sixteen conditions. Each instruction is described in the 32-bit encoding that defines it; where it
 also has a 16-bit form, the form is described on the same page.
 
@@ -39,7 +39,7 @@ rd&Destination register&A 4-bit field, naming r0\textendash{}r15.\cr
 rs, rt&Source registers&Reading r0 gives 0; writing r0 changes nothing.\cr
 imm&Immediate constant&Always sign-extended to 32 bits.\cr
 shamt, amount&Shift amount&0 to 31.\cr
-pc&Address of the instruction&Used for r0 as a base, and by ADDPC.\cr
+pc&Address of the instruction&Used for r0 as a base, and by \tt{ADDPC}.\cr
 \larrow{}&Is replaced by&\cr
 + \textendash{} × ÷&Add, subtract, multiply, divide&\cr
 \&  |  ^&Bitwise AND, OR, exclusive OR&\cr
@@ -71,9 +71,9 @@ U&Undefined.\cr
 
 The 16-bit forms are described under the 32-bit instruction each one expands to. A 16-bit form is
 exactly equivalent to that instruction in every respect, condition codes included. Where a form names
-two registers, as in ADD rd, rs, the first is both the destination and the first source. The
+two registers, as in \tt{ADD rd, rs}, the first is both the destination and the first source. The
 assembler chooses a 16-bit form whenever the instruction has one and the operands allow it, and the
-suffix .W, as in ADD.W, forces the 32-bit encoding. A 16-bit form whose expansion is illegal is
+suffix \tt{.W}, as in \tt{ADD.W}, forces the 32-bit encoding. A 16-bit form whose expansion is illegal is
 illegal.
 
 A field of an instruction marked 0 in a diagram must be zero. An instruction with a nonzero bit in
@@ -88,15 +88,15 @@ no pages: each is described on the page of the instruction it stands for.
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}ALIAS}&{\sansbold{7.5}STANDS FOR}&{\sansbold{7.5}SEE}\cr
 \noalign{\hrule height:0.6}
-\tt{MV rd, rs}&\tt{ADD rd, rs, r0}&ADD\cr
-\tt{LI rd, imm}&\tt{ADDI rd, r0, imm}&ADDI\cr
-\tt{CMP rs, rt}&\tt{SUB r0, rs, rt}&SUB\cr
-\tt{TST rs}&\tt{OR r0, rs, r0}&OR\cr
-\tt{NOP}&\tt{ADD r0, r0, r0}&ADD\cr
-\tt{J target}&\tt{JAL r0, target}&JAL\cr
-\tt{CALL target}&\tt{JAL r14, target}&JAL\cr
-\tt{JR rs}&\tt{JALR r0, [rs]}&JALR\cr
-\tt{RET}&\tt{JALR r0, [r14]}&JALR\cr
+\tt{MV rd, rs}&\tt{ADD rd, rs, r0}&\tt{ADD}\cr
+\tt{LI rd, imm}&\tt{ADDI rd, r0, imm}&\tt{ADDI}\cr
+\tt{CMP rs, rt}&\tt{SUB r0, rs, rt}&\tt{SUB}\cr
+\tt{TST rs}&\tt{OR r0, rs, r0}&\tt{OR}\cr
+\tt{NOP}&\tt{ADD r0, r0, r0}&\tt{ADD}\cr
+\tt{J target}&\tt{JAL r0, target}&\tt{JAL}\cr
+\tt{CALL target}&\tt{JAL r14, target}&\tt{JAL}\cr
+\tt{JR rs}&\tt{JALR r0, [rs]}&\tt{JALR}\cr
+\tt{RET}&\tt{JALR r0, [r14]}&\tt{JALR}\cr
 \noalign{\hrule height:0.6}
 }}}
 \caption{Table}{8-3}{Assembler Aliases}\label{tab:aliases}

@@ -8,9 +8,9 @@
    BADVADDR, RANDOM, SID) changes nothing and is not an error. A register number from 10 to 15
    raises the \italic{illegal instruction} exception. Bits that read as 0 in a register, such as
    bits 31:24 of STATUS, ignore the write.\par\smallskip
-   MTSR discards the instruction queue, so that a change of mode, address space identifier or
+   \tt{MTSR} discards the instruction queue, so that a change of mode, address space identifier or
    interrupt mask is in force from the next instruction.\par\smallskip
-   In the user state MTSR raises the \italic{privileged instruction} exception.}
+   In the user state \tt{MTSR} raises the \italic{privileged instruction} exception.}
   \ccodes{*}{*}{*}{*}{\cc{N}{Set from bit 3 of the value written, if sr is STATUS. Not affected otherwise.}\cc{Z}{Set from bit 2 of the value written, if sr is STATUS. Not affected otherwise.}\cc{V}{Set from bit 1 of the value written, if sr is STATUS. Not affected otherwise.}\cc{C}{Set from bit 0 of the value written, if sr is STATUS. Not affected otherwise.}}
   \formats{\fmtmtsrlong}{}
   \fields{\field{rs}{Specifies the source register, r0\textendash{}r15.}

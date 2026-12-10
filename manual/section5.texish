@@ -19,7 +19,7 @@ When the processor takes an exception, it does the following, in this order.
 \smallskip
 1. EPC is loaded with the address at which the program is to resume: the address of the faulting
 instruction, or, for an interrupt, the address of the next instruction to run, or, for a trace
-exception, the address of the instruction after the traced one. A SYSCALL or BREAK leaves EPC naming
+exception, the address of the instruction after the traced one. A \tt{SYSCALL} or \tt{BREAK} leaves EPC naming
 itself.
 
 2. The STATUS stack is pushed, as Figure \ref{fig:statusstack} shows: the processor enters the supervisor state with
@@ -54,18 +54,18 @@ translation lookaside buffer. The code at the user-mode TLB miss vector has 64 b
 vector begins; paragraph 6.3 describes the work it does. At the general vector the handler reads CAUSE
 to learn which exception occurred.
 
-The ERET instruction (see ERET in Section \ref{sec:instructions}) returns from an exception. It pops the STATUS stack, so
+The \tt{ERET} instruction (see \tt{ERET} in Section \ref{sec:instructions}) returns from an exception. It pops the STATUS stack, so
 that the current level becomes the previous level and the previous level becomes the old level, and
 it loads PC from EPC. The mode, interrupt enable, trace bit and condition codes of the interrupted
-program come back as they were, without the handler having saved them. ERET is privileged. If the
-restored mode cannot reach the address in EPC, the fetch at that address faults. After a SYSCALL or
-BREAK, the handler adds 2 to EPC, and 2 more when the L bit of CAUSE is set, before it executes ERET
-to continue after the instruction (see SYSCALL and BREAK in Section \ref{sec:instructions}).
+program come back as they were, without the handler having saved them. \tt{ERET} is privileged. If the
+restored mode cannot reach the address in EPC, the fetch at that address faults. After a \tt{SYSCALL} or
+\tt{BREAK}, the handler adds 2 to EPC, and 2 more when the L bit of CAUSE is set, before it executes \tt{ERET}
+to continue after the instruction (see \tt{SYSCALL} and \tt{BREAK} in Section \ref{sec:instructions}).
 
 The stack has three levels so that a handler may take a second exception before it has saved
 anything. A system call from a user program, for example, pushes the user level; if the handler then
-touches a user page that the buffer does not hold, the TLB miss pushes the stack again, the ERET that
-ends the nested handler pops only the top level, and the user level is still there for the ERET of the
+touches a user page that the buffer does not hold, the TLB miss pushes the stack again, the \tt{ERET} that
+ends the nested handler pops only the top level, and the user level is still there for the \tt{ERET} of the
 system call. EPC is a single register, however: a second exception taken before the handler has
 saved EPC destroys it, and the first exception can no longer be resumed.
 \medskip
@@ -86,14 +86,14 @@ write and whether it was an instruction fetch (Figure \ref{fig:cause}).
 1&TLB miss&No entry matches a translated address&Address\cr
 2&TLB invalid&The matching entry has V = 0&Address\cr
 3&TLB modified&A write to a matching entry with W = 0&Address\cr
-4&Misaligned&A misaligned data access, or a JALR to an odd address&Address\cr
+4&Misaligned&A misaligned data access, or a \tt{JALR} to an odd address&Address\cr
 5&Protection&User access to 0x8000_0000 up; any access to 0x8100_0000 up&Address\cr
 6&Bus error&The bus error pin during the access&Address\cr
 7&Illegal instruction&An unassigned encoding or a nonzero must-be-zero field&Not written\cr
 8&Privileged instruction&A privileged instruction in user mode&Not written\cr
-9&System call&SYSCALL \#n&n, zero-extended\cr
-10&Breakpoint&BREAK&Not written\cr
-11&Divide by zero&DIV, DIVU, REM or REMU with rt = 0&Not written\cr
+9&System call&\tt{SYSCALL \#n}&n, zero-extended\cr
+10&Breakpoint&\tt{BREAK}&Not written\cr
+11&Divide by zero&\tt{DIV}, \tt{DIVU}, \tt{REM} or \tt{REMU} with rt = 0&Not written\cr
 12&Trace&Completing an instruction that began with T = 1&Not written\cr
 13&Coprocessor&Major opcode 28&Not written\cr
 \noalign{\hrule height:0.6}
@@ -107,7 +107,7 @@ following wins.
 1. Reset.
 
 2. Interrupts, sampled between instructions. A multiply or divide that is under way is abandoned and
-EPC names it; it runs again in full after the handler. MOVEM, SWAP and CAS are not interrupted.
+EPC names it; it runs again in full after the handler. \tt{MOVEM}, \tt{SWAP} and \tt{CAS} are not interrupted.
 
 3. Trace, for the instruction just completed. It is taken before an interrupt that arrived during that
 instruction, so that a debugger sees every instruction.
@@ -118,10 +118,10 @@ halfword is issued, so a prefetch past the end of a page, or one discarded by a 
 
 5. Decode: illegal instruction, coprocessor, privileged instruction, system call, breakpoint.
 
-6. Execute: a misaligned JALR target, divide by zero.
+6. Execute: a misaligned \tt{JALR} target, divide by zero.
 
 7. Data access, in this order: misaligned, protection, TLB miss, TLB invalid, TLB modified, bus error.
-In MOVEM the first word to fault is the one reported.
+In \tt{MOVEM} the first word to fault is the one reported.
 \medskip
 
 \para{5.3}{Interrupts}
@@ -138,12 +138,12 @@ such as a power failure or a debugger halt, where that is acceptable.
 
 The processor does not change the interrupt mask on entry; it clears IE, so that no further interrupt
 is taken. A handler that allows nesting saves STATUS, raises the mask to its own level and enables
-interrupts again. The mask is changed with MTSR or XSR, which discard the instruction queue, so that
+interrupts again. The mask is changed with \tt{MTSR} or \tt{XSR}, which discard the instruction queue, so that
 the new mask is in force from the next instruction.
 
-The WAIT instruction (see WAIT in Section \ref{sec:instructions}) stops the processor issuing instructions until an
+The \tt{WAIT} instruction (see \tt{WAIT} in Section \ref{sec:instructions}) stops the processor issuing instructions until an
 interrupt above the mask is pending, whether or not IE is set. If IE is set, the interrupt is taken
-with EPC naming the instruction after WAIT; if IE is clear, execution continues after WAIT.
+with EPC naming the instruction after \tt{WAIT}; if IE is clear, execution continues after \tt{WAIT}.
 \medskip
 
 \para{5.4}{Reset}
@@ -174,6 +174,6 @@ ENTRYHI, ENTRYLO, INDEX&Undefined\cr
 When the T bit of the current level of STATUS is set, the processor takes a trace exception, code
 12, on completing each instruction that began with T set. EPC then names the instruction after the
 traced one. Because entry to any exception clears T in the new current level, a trace handler is not
-itself traced, and ERET restores T from the previous level when it returns to the traced program.
+itself traced, and \tt{ERET} restores T from the previous level when it returns to the traced program.
 Trace has priority over an interrupt that arrived during the traced instruction (paragraph 5.2).
 \vfill\eject

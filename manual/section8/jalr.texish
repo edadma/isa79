@@ -3,20 +3,20 @@
   \syntax{\form{JALR rd, [rs + imm]}{32-bit form; \tt{[rs]} is imm = 0}\form{JALR rd}{16-bit form: \tt{JALR r14, [rd + 0]}}\form{JR rd}{16-bit form: \tt{JALR r0, [rd + 0]}}\form{RET}{alias: \tt{JALR r0, [r14]}}}
   \attributes{\withshort{two forms}}
   \description{Adds the signed constant to the base register to form the target address, stores the
-   address of the instruction that follows the JALR in the destination register, and replaces the
+   address of the instruction that follows the \tt{JALR} in the destination register, and replaces the
    program counter by the target. The length len is 4 for the 32-bit form and 2 for the 16-bit
-   forms. If the base is r0 it is the address of the JALR itself, not 0. The jump is not delayed,
+   forms. If the base is r0 it is the address of the \tt{JALR} itself, not 0. The jump is not delayed,
    the condition codes are not affected, and the instruction queue is discarded.\par\smallskip
-   If bit 0 of the target is set, the processor takes the \italic{misaligned} exception on the JALR
-   itself: EPC names the JALR, BADVADDR holds the target, and the destination register is not
+   If bit 0 of the target is set, the processor takes the \italic{misaligned} exception on the \tt{JALR}
+   itself: EPC names the \tt{JALR}, BADVADDR holds the target, and the destination register is not
    written.\par\smallskip
-   With rd = r0 the return address is discarded and the instruction is a plain jump, written JR in
-   the assembler. In the 16-bit forms rd is the base, with a displacement of 0; JR r0 and JALR r0,
+   With rd = r0 the return address is discarded and the instruction is a plain jump, written \tt{JR} in
+   the assembler. In the 16-bit forms rd is the base, with a displacement of 0; \tt{JR r0} and \tt{JALR r0},
    which would jump to themselves, are illegal. \sameas{}}
   \ccnone
   \formats{\fmtjalrlong}{\shortforms{FORMS}{\shortform{\fmtjrshort}{JR rd}\shortform{\fmtjalrshort}{JALR rd}}}
   \fields{\field{rd}{Specifies the destination register, r0\textendash{}r15. In the 16-bit forms, rd
-   is the base register, and the destination is r0 for JR and r14 for JALR.}
+   is the base register, and the destination is r0 for \tt{JR} and r14 for \tt{JALR}.}
    \field{rs}{Specifies the base register, r0\textendash{}r15; r0 stands for the address of the
    instruction.}
    \fieldimm}

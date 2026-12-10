@@ -58,7 +58,7 @@ Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their 
 16&GND&Ground&\textendash&Ground\cr
 17&HALT&In&Low&Stop at the end of the current bus cycle; with RESET, reset\cr
 18&RESET&In&Low&With HALT, reset the chip\cr
-19&LOCK&Out, three-state&Low&A SWAP or CAS sequence is in progress\cr
+19&LOCK&Out, three-state&Low&A \tt{SWAP} or \tt{CAS} sequence is in progress\cr
 20&NC&\textendash&\textendash&Reserved for a coprocessor interface; not connected\cr
 21&NC&\textendash&\textendash&Reserved for a coprocessor interface; not connected\cr
 22&BERR&In&Low&Bus error: end the cycle and raise exception 6\cr

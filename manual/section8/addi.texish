@@ -2,9 +2,9 @@
   {Destination \larrow{} Source + Immediate}{rs + imm}
   {Adds a constant, sign-extended to 32 bits, to the source register and stores the result in the
    destination register. The condition codes are set according to the result, as for
-   ADD.\par\smallskip
-   \sameas{} ADDI rd, imm adds a small constant to rd. LI rd, imm loads a small constant into rd:
-   it is an ADDI with r0 as the source, and so sets N and Z from the value loaded and clears V
+   \tt{ADD}.\par\smallskip
+   \sameas{} \tt{ADDI rd, imm} adds a small constant to rd. \tt{LI rd, imm} loads a small constant into rd:
+   it is an \tt{ADDI} with r0 as the source, and so sets N and Z from the value loaded and clears V
    and C.}
   {*}{*}{*}{*}{\ccN\ccZ\ccV\ccC}
   {\fmtaddilong}{two forms}

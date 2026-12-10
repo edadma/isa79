@@ -7,8 +7,8 @@
    If the second source is zero the processor takes the \italic{divide by zero} exception before
    the destination register is written. The remainder of 0x80000000 divided by \textendash{}1 is 0,
    and V is not set.\par\smallskip
-   A REM directly after a DIV with the same source registers, with neither register written by the
-   DIV, takes the leftover remainder in one cycle; the result is identical either way and only the
+   A \tt{REM} directly after a \tt{DIV} with the same source registers, with neither register written by the
+   \tt{DIV}, takes the leftover remainder in one cycle; the result is identical either way and only the
    time differs.}
   {*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
   {\fmtremlong}{}{}{}

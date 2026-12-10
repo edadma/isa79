@@ -4,7 +4,7 @@
   \attributes{\longonly}
   \description{Pushes register rd on the stack, makes rd the frame pointer by copying the new
    stack pointer into it, and allocates the frame by adding the constant to r15. The frame size is
-   negative, as the stack grows downward: \tt{LINK r13, \textendash{}24}. UNLK undoes the instruction.
+   negative, as the stack grows downward: \tt{LINK r13, \textendash{}24}. \tt{UNLK} undoes the instruction.
    The condition codes are not affected.\par\smallskip
    The registers rd = r0 and rd = r15 are illegal. A fault on the push changes no register.}
   \exceptions{The push is a word store at r15 \textendash{} 4, and takes the exceptions of a store, in the order of their priority.\par\smallskip
