@@ -63,57 +63,75 @@ access, and a LOCK signal for indivisible sequences
 }
 
 \medskip
-\set bl {170}\set br {390}
+\set bl {170}\set br {446}
 \def bn x y t {\at anchor:center {\x \y}{{\sansbold{7}\t}}}
 \def dl x y t {\at anchor:center {\x \y}{{\sansreg{6}\t}}}
 \def ah a b c d {\arrow head:stealth size:5 heads:end {\a \b \c \d}}
-\centerline{\picture width:\hsize height:360 {
+\centerline{\picture width:\hsize height:474 {
   \def bx a b c d {\fill{white}\rect{\a \b \c \d}\fill{black}}
   \def bus a b c {\stroke{black}\linewidth{3.4}\line{\a \b \c \b}\stroke{white}\linewidth{1.4}\line{\a \b \c \b}\stroke{black}\linewidth{0.6}}
   \def band y h t u {\fill{#e6e6e6}\rect{114 \y \calc{br - 114} \h}\fill{black}\at anchor:west {118 \calc{\y + \h / 2 + 4}}{{\sansbold{6.5}\t}}\at anchor:west {118 \calc{\y + \h / 2 - 4}}{{\sansbold{6.5}\u}}}
   \stroke{black}\fill{black}\linewidth{0.6}
-  \at anchor:south {252 342}{{\sansblack{14}48K}}
-  \fill{white}\rect{110 0 \calc{br + 4 - 110} 338}\fill{black}
-  \band{184}{92}{FETCH}{}
-  \band{120}{60}{DECODE/}{READ}
-  \band{4}{112}{EXECUTE/}{MEMORY}
-  \bus{84}{316}{170}\arrowhead head:stealth size:6 {92 316 80 316}
-  \bus{84}{304}{170}\arrowhead head:stealth size:6 {92 304 80 304}\arrowhead head:stealth size:6 {160 304 170 304}
-  \line{80 292 170 292}
-  \at anchor:east {76 316}{{\sansreg{6.5}A23\textendash{}A1 (23)}}
-  \at anchor:east {76 304}{{\sansreg{6.5}D15\textendash{}D0 (16)}}
-  \at anchor:east {76 292}{{\sansreg{6.5}AS R/W DTACK ...}}
-  \bx{170}{286}{70}{40}
-  \bn{205}{314}{BUS INTERFACE}\dl{205}{304}{byte lanes,}\dl{205}{295}{16/32-bit assembly}
-  \bx{262}{286}{128}{40}
-  \bn{326}{314}{TLB}\dl{326}{304}{32 entries, ASID tags}\dl{326}{295}{(virtual $\rightarrow$ physical, 4 KB pages)}
-  \ah{262}{306}{240}{306}
-  \ah{275}{272}{275}{286}\at anchor:west {279 280}{{\sansreg{6}addresses}}
-  \ah{205}{286}{205}{268}
-  \bx{170}{228}{66}{40}
-  \bn{203}{256}{PREFETCH QUEUE}\dl{203}{246}{12 halfwords,}\dl{203}{237}{loop-mode replay}
-  \bx{250}{228}{50}{40}
-  \bn{275}{252}{16$\rightarrow$32-bit}\dl{275}{241}{expansion}
-  \bx{314}{228}{76}{40}
-  \bn{352}{259}{DECODE PLA}\dl{352}{250}{hardwired control,}\dl{352}{241}{$\sim$250 terms,}\dl{352}{233}{no microcode}
-  \ah{236}{248}{250}{248}\ah{300}{248}{314}{248}
-  \bx{170}{192}{80}{24}
-  \bn{210}{208}{PC, incrementer,}\bn{210}{198}{branch adder}
-  \ah{203}{216}{203}{228}
-  \ah{352}{228}{352}{168}
-  \bx{262}{128}{128}{40}
-  \bn{326}{156}{REGISTER FILE}\dl{326}{146}{15 $\times$ 32}\dl{326}{137}{2 read ports, 1 write port}
-  \ah{278}{128}{278}{102}\ah{331}{128}{331}{102}
-  \ah{366}{102}{366}{128}\at anchor:east {362 115}{{\sansreg{6}bypass}}
-  \bx{170}{62}{\calc{br - bl}}{40}
-  \line{250 62 250 102}\line{336 62 336 102}
-  \bn{210}{92}{ALU 32}\dl{210}{80}{Manchester carry,}\dl{210}{71}{SLT, CLZ}
-  \bn{293}{92}{BARREL SHIFTER}
-  \bn{363}{92}{MUL/DIV}\dl{363}{80}{Booth, 2 bits/}\dl{363}{71}{cycle}
-  \bx{170}{10}{100}{46}
-  \bn{220}{44}{FLAGS + MOVEM}\bn{220}{34}{sequencer}\dl{220}{22}{(NZCV, CAS sequencing)}
-  \bx{282}{10}{108}{46}
-  \bn{336}{44}{SYSTEM REGISTERS}\dl{336}{33}{STATUS CAUSE EPC}\dl{336}{24}{BADVADDR ENTRYHI/LO ...}
+  \at anchor:south {280 456}{{\sansblack{14}48K}}
+  \fill{white}\rect{110 0 \calc{br + 4 - 110} 452}\fill{black}
+  \band{244}{102}{FETCH}{}
+  \band{172}{68}{DECODE/}{READ}
+  \band{4}{164}{EXECUTE/}{MEMORY}
+  \bus{84}{440}{170}\arrowhead head:stealth size:6 {92 440 80 440}
+  \bus{84}{429}{170}\arrowhead head:stealth size:6 {92 429 80 429}\arrowhead head:stealth size:6 {160 429 170 429}
+  \line{80 418 170 418}\line{80 407 170 407}\line{80 396 170 396}\line{80 385 170 385}
+  \at anchor:east {76 440}{{\sansreg{6.5}A23\textendash{}A1 (23)}}
+  \at anchor:east {76 429}{{\sansreg{6.5}D15\textendash{}D0 (16)}}
+  \at anchor:east {76 418}{{\sansreg{6.5}AS UDS LDS R/W DTACK}}
+  \at anchor:east {76 407}{{\sansreg{6.5}BR BG BGACK}}
+  \at anchor:east {76 396}{{\sansreg{6.5}LOCK SUP PRG WORD}}
+  \at anchor:east {76 385}{{\sansreg{6.5}coprocessor (2)}}
+  \ah{80}{28}{170}{28}\ah{80}{17}{170}{17}
+  \at anchor:east {76 28}{{\sansreg{6.5}IPL2\textendash{}IPL0}}
+  \at anchor:east {76 17}{{\sansreg{6.5}BERR HALT RESET}}
+  \bx{170}{360}{70}{88}
+  \bn{205}{438}{BUS INTERFACE}\dl{205}{428}{byte lanes,}\dl{205}{419}{16/32-bit assembly}
+  \bx{262}{408}{128}{40}
+  \bn{326}{436}{TLB}\dl{326}{426}{32 entries, ASID tags}\dl{326}{417}{(virtual $\rightarrow$ physical, 4 KB pages)}
+  \ah{262}{428}{240}{428}
+  \ah{430}{414}{390}{414}\at anchor:center {410 420}{{\sansreg{6}address}}
+  \ah{205}{360}{205}{338}
+  \bx{170}{298}{66}{40}
+  \bn{203}{326}{PREFETCH QUEUE}\dl{203}{316}{12 halfwords,}\dl{203}{307}{loop-mode replay}
+  \bx{250}{298}{50}{40}
+  \bn{275}{322}{16$\rightarrow$32-bit}\dl{275}{311}{expansion}
+  \bx{314}{298}{76}{40}
+  \bn{352}{329}{DECODE PLA}\dl{352}{320}{hardwired control,}\dl{352}{311}{$\sim$250 terms,}\dl{352}{303}{no microcode}
+  \ah{236}{318}{250}{318}\ah{300}{318}{314}{318}
+  \bx{170}{252}{80}{36}
+  \bn{210}{278}{PC, incrementer,}\bn{210}{269}{branch adder}\dl{210}{259}{CASE table dispatch}
+  \ah{203}{288}{203}{298}
+  \ah{352}{298}{352}{220}
+  \bx{226}{180}{164}{40}
+  \bn{308}{208}{REGISTER FILE}\dl{308}{198}{15 $\times$ 32}\dl{308}{189}{2 read ports, 1 write port}
+  \line{170 375 158 375}\line{158 375 158 192}\ah{158}{192}{226}{192}
+  \at anchor:center {193 197}{{\sansreg{6}load data}}
+  \ah{226}{210}{164}{210}\line{164 210 164 367}\ah{164}{367}{170}{367}
+  \at anchor:center {195 215}{{\sansreg{6}store data}}
+  \ah{244}{180}{244}{154}\ah{296}{180}{296}{154}
+  \ah{372}{154}{372}{180}\at anchor:east {368 161}{{\sansreg{6}bypass}}
+  \bx{170}{108}{220}{46}
+  \line{250 108 250 154}\line{336 108 336 154}
+  \bn{210}{144}{ALU 32}\dl{210}{134}{Manchester carry,}\dl{210}{126}{SLT, CLZ, address add}\dl{210}{118}{bit test/set/clear}
+  \bn{293}{144}{BARREL SHIFTER}\dl{293}{132}{rotate, bit-field}\dl{293}{123}{extract/insert}
+  \bn{363}{144}{MUL/DIV}\dl{363}{132}{Booth, 2 bits/}\dl{363}{123}{cycle}
+  \bx{170}{52}{92}{38}
+  \bn{216}{80}{FLAGS + MOVEM}\bn{216}{71}{sequencer}\dl{216}{62}{(NZCV, CAS sequencing)}
+  \bx{274}{52}{116}{38}
+  \bn{332}{80}{SYSTEM REGISTERS}\dl{332}{69}{STATUS CAUSE EPC}\dl{332}{60}{BADVADDR ENTRYHI/LO ...}
+  \bx{170}{10}{220}{28}
+  \bn{280}{30}{EXCEPTION CONTROL}\dl{280}{19}{priority encode, IPL compare, vectoring}
+  \ah{200}{108}{200}{90}
+  \line{236 108 236 99}\line{236 99 430 99}\line{430 99 430 414}
+  \ah{332}{38}{332}{52}\ah{332}{52}{332}{38}
+  \ah{400}{80}{390}{80}\line{400 80 400 200}\ah{400}{200}{390}{200}
+  \dl{413}{140}{MFSR}\dl{413}{132}{MTSR}
+  \line{170 71 152 71}\line{170 35 152 35}\line{152 35 152 270}\ah{152}{270}{170}{270}
 }}
 \caption{Figure}{1-1}{Block Diagram}\label{fig:blockdiagram}
 
