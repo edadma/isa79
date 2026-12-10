@@ -4,10 +4,15 @@ module sh.sysl.isa79.isa
 // The 32-bit set: every major and function code, every register in every field, the boundary
 // immediates of every width, both directions of the round trip, and every must-be-zero bit.
 
-val ALU_OPS: []AluOp = [Add, Addc, Sub, Subc, And, Or, Xor, Sll, Srl, Sra, Slt, Sltu, Mul, Mulh, Mulhu, Div, Divu, Rem, Remu]
+val ALU_OPS: []AluOp = [Add, Addc, Sub, Subc, And, Or, Xor, Sll, Srl, Sra, Slt, Sltu, Rol, Ror, Mul, Mulh, Mulhu, Div, Divu, Rem, Remu, Bset, Bclr, Bchg]
 val UNARY_OPS: []UnaryOp = [Clz, Sextb, Sexth, Zextb, Zexth]
 val IMM_OPS: []ImmOp = [Addi, Slti, Sltiu, Andi, Ori, Xori]
-val SHIFTS: []Shift = [Slli, Srli, Srai]
+val SHIFTS: []Shift = [Slli, Srli, Srai, Roli]
+val BF_OPS: []BfOp = [Extu, Exts, Ins]
+// Field positions and widths, each at both ends and in the middle.
+val POSITIONS: []u5 = [0, 1, 7, 16, 30, 31]
+val WIDTHS: []u6 = [1, 2, 8, 17, 31, 32]
+val BOUNDS: []i17 = [0, 1, 8, 255, 65535, -1, -65536]
 val LOADS: []LoadWidth = [Lb, Lbu, Lh, Lhu, Lw]
 val STORES: []StoreWidth = [Sb, Sh, Sw]
 val MODES: []Auto = [PostInc, PreDec]
@@ -37,6 +42,8 @@ private doc_illegal(i: Inst) -> bool = i match
     Link(rd, _) -> rd == R0 || rd == R15
     Unlk(rd) -> rd == R0 || rd == R15
     Dbnz(rd, _) -> rd == R0
+    Bf(_, _, _, pos, width) -> u32(pos) + u32(width) > 32
+    Case(_, bound) -> bound < 0
     Cas(rd, _, _) -> rd == R0
     LoadAuto(_, _, _, rs) -> rs == R0
     StoreAuto(_, _, _, rs) -> rs == R0
@@ -62,7 +69,86 @@ every_register_op_round_trips()
         for d in 0..<16
             for s in 0..<16
                 check(Unary(op, reg(d), reg(s)))
+    for s in 0..<16
+        for t in 0..<16
+            check(Btst(reg(s), reg(t)))
 end every_register_op_round_trips
+
+@test
+every_bit_field_round_trips()
+    for op in BF_OPS
+        for d in 0..<16
+            for s in 0..<16
+                for pos in POSITIONS
+                    for width in WIDTHS
+                        check(Bf(op, reg(d), reg(s), pos, width))
+end every_bit_field_round_trips
+
+@test
+every_case_round_trips()
+    for s in 0..<16
+        for bound in BOUNDS
+            check(Case(reg(s), bound))
+
+@test
+bit_fields_past_bit_31_are_illegal()
+    for pos in 0..31
+        for width in 1..32
+            val ok = pos + width <= 32
+            assert_eq(legal(Bf(Extu, R1, R2, u5(pos), u6(width))), ok)
+            assert_eq(legal(Bf(Exts, R1, R2, u5(pos), u6(width))), ok)
+            assert_eq(legal(Bf(Ins, R1, R2, u5(pos), u6(width))), ok)
+
+@test
+bit_field_op_3_is_illegal()
+    assert_eq(decode_inst(encode(Bf(Extu, R1, R2, 3, 4)) | 3 << 25), None)
+    assert_eq(decode_inst(encode(Bf(Extu, R1, R2, 3, 4)) | 2 << 25), Some(Bf(Ins, R1, R2, 3, 4)))
+
+@test
+bit_field_bits_31_to_27_must_be_zero()
+    for b in 27..31
+        assert_eq(decode_inst(encode(Bf(Extu, R1, R2, 0, 1)) | u32(1) << b), None)
+        assert_eq(decode_inst(encode(Bf(Ins, R1, R2, 31, 1)) | u32(1) << b), None)
+
+@test
+bit_field_fields_sit_where_the_reference_puts_them()
+    // op 26:25, w − 1 24:20, pos 19:15, rs 14:11, rd 10:7, major 30.
+    assert_eq(encode(Bf(Extu, R3, R1, 23, 8)), 3 | 30 << 2 | 3 << 7 | 1 << 11 | 23 << 15 | 7 << 20)
+    assert_eq(encode(Bf(Ins, R1, R3, 23, 9)), 3 | 30 << 2 | 1 << 7 | 3 << 11 | 23 << 15 | 8 << 20 | 2 << 25)
+    assert_eq(encode(Bf(Exts, R0, R0, 0, 32)), 3 | 30 << 2 | 31 << 20 | 1 << 25)
+
+@test
+case_bound_is_0_to_65535()
+    assert_eq(decode_inst(encode(Case(R4, 65535))), Some(Case(R4, 65535)))
+    assert_eq(decode_inst(encode(Case(R4, 0))), Some(Case(R4, 0)))
+    assert_eq(decode_inst(encode(Case(R4, -1))), None)
+    assert_eq(decode_inst(encode(Case(R4, -65536))), None)
+
+@test
+case_rd_must_be_zero()
+    val w = encode(Case(R4, 8))
+    for d in 1..15
+        assert_eq(decode_inst(w | u32(d) << 7), None)
+
+@test
+case_fields_sit_where_the_reference_puts_them()
+    assert_eq(encode(Case(R4, 8)), 3 | 29 << 2 | 4 << 11 | 8 << 15)
+    assert_eq(encode(Case(R0, 65535)), 3 | 29 << 2 | 0xFFFF << 15)
+
+@test
+btst_rd_must_be_zero()
+    assert_eq(encode(Btst(R5, R4)), 3 | 28 << 19 | 5 << 11 | 4 << 15)
+    for d in 1..15
+        assert_eq(decode_inst(encode(Btst(R5, R4)) | u32(d) << 7), None)
+
+@test
+rotates_and_bit_operations_have_the_reference_function_codes()
+    assert_eq(encode(Op(Rol, R1, R2, R3)), 3 | 13 << 19 | 1 << 7 | 2 << 11 | 3 << 15)
+    assert_eq(encode(Op(Ror, R1, R2, R3)), 3 | 14 << 19 | 1 << 7 | 2 << 11 | 3 << 15)
+    assert_eq(encode(Op(Bset, R1, R2, R3)), 3 | 29 << 19 | 1 << 7 | 2 << 11 | 3 << 15)
+    assert_eq(encode(Op(Bclr, R1, R2, R3)), 3 | 30 << 19 | 1 << 7 | 2 << 11 | 3 << 15)
+    assert_eq(encode(Op(Bchg, R1, R2, R3)), 3 | 31 << 19 | 1 << 7 | 2 << 11 | 3 << 15)
+    assert_eq(encode(Shi(Roli, R1, R2, 5)), 3 | 8 << 2 | 1 << 7 | 2 << 11 | 5 << 15 | 3 << 20)
 
 @test
 every_immediate_op_round_trips()
@@ -151,18 +237,19 @@ every_word_that_decodes_encodes_back()
                     if d is Some(_) then
                         legal_words[major] += 1
                         assert_eq(encode(d.unwrap()), w)
-    // Every major but the reserved 29–31 has legal words.
+    // Every major but the reserved 31 has legal words.
     for major in 0..<32
-        assert_eq(legal_words[major] > 0, major <= 28)
-    // Counted by hand from the reference, out of 32 × 4 × 4096 = 524,288 words a major. OP: 19
-    // three-register functions × 4096 + 5 two-register × 256, bits 31:24 zero only.
-    assert_eq(legal_words[0], 19 * 4096 + 5 * 256)
+        assert_eq(legal_words[major] > 0, major <= 30)
+    // Counted by hand from the reference, out of 32 × 4 × 4096 = 524,288 words a major. OP: 24
+    // three-register functions × 4096 + 5 two-register × 256 + BTST (rd = 0) 256, bits 31:24 zero
+    // only.
+    assert_eq(legal_words[0], 24 * 4096 + 5 * 256 + 256)
     for major in 1..6
         assert_eq(legal_words[major], 524288)
     // CMPI: rd = 0.
     assert_eq(legal_words[7], 524288 / 16)
-    // SHI: bits 31:22 zero, kind ≠ 3 — 6 of the 32 × 4 values of bits 31:19.
-    assert_eq(legal_words[8], 6 * 4096)
+    // SHI: bits 31:22 zero — 8 of the 32 × 4 values of bits 31:19, all four kinds.
+    assert_eq(legal_words[8], 8 * 4096)
     // LINK: rs = 0, rd neither r0 nor r15.
     assert_eq(legal_words[11], 524288 / 256 * 14)
     // LDX: mode 0 × 5 widths × 4096, and modes 1–2 × 5 widths × (rt = 0, rs ≠ 0: 16 × 15).
@@ -175,6 +262,11 @@ every_word_that_decodes_encodes_back()
     // SWAP 256; CAS 15 × 256; UNLK 14.
     assert_eq(legal_words[27], 4096 + 6 + 3 * 160 + 256 + 15 * 256 + 14)
     assert_eq(legal_words[28], 524288)
+    // CASE: rd = 0 and bit 31 clear — bit 31 is clear for 2 of the 4 highs.
+    assert_eq(legal_words[29], 2 * 32 * 256)
+    // BF: bits 31:27 zero leaves the two highs 0 and 1 (bit 24 is w − 1's top bit), op 0; every
+    // (pos, width) pair with pos + width ≤ 32 is 528 of them, over rd and rs's 256.
+    assert_eq(legal_words[30], 528 * 256)
 end every_word_that_decodes_encodes_back
 
 // Each legal instruction with each bit of its must-be-zero fields set in turn is illegal.
@@ -194,6 +286,12 @@ every_must_be_zero_bit_is_checked()
         must_be_zero(Op(op, R1, R2, R3), func_hi)
     for op in UNARY_OPS
         must_be_zero(Unary(op, R1, R2), func_hi | rt)
+    must_be_zero(Btst(R2, R3), func_hi | rd)
+    // A bit field's bits 31:27; its op field is checked on its own.
+    for op in BF_OPS
+        must_be_zero(Bf(op, R1, R2, 0, 1), 0xF800_0000)
+    // CASE: rd, and bit 31 of the bound.
+    must_be_zero(Case(R4, 8), rd | 0x8000_0000)
     must_be_zero(Cmpi(R2, 5), rd)
     for k in SHIFTS
         must_be_zero(Shi(k, R1, R2, 31), 0xFFC0_0000)
@@ -227,7 +325,7 @@ private r_word_of(major: int, func: int, d: int, s: int, t: int) -> u32 =
 
 @test
 unassigned_op_functions_are_illegal()
-    for f in [13, 14, 15, 19, 28, 29, 30, 31]
+    for f in [15, 19]
         assert_eq(decode_inst(r_word_of(0, f, 1, 2, 3)), None)
         assert_eq(decode_inst(r_word_of(0, f, 0, 0, 0)), None)
 
@@ -238,10 +336,9 @@ unassigned_sys_functions_are_illegal()
 
 @test
 reserved_majors_are_illegal()
-    for major in 29..31
-        for regs in 0..<4096
-            assert_eq(decode_inst(3 | u32(major) << 2 | u32(regs) << 7), None)
-            assert_eq(decode_inst((0xFFFF_FF83 | u32(major) << 2) ^ u32(regs) << 7), None)
+    for regs in 0..<4096
+        assert_eq(decode_inst(3 | 31 << 2 | u32(regs) << 7), None)
+        assert_eq(decode_inst((0xFFFF_FF83 | 31 << 2) ^ u32(regs) << 7), None)
 
 @test
 ffff_prefixed_words_are_illegal()
@@ -264,8 +361,8 @@ stx_has_widths_0_2_4_and_modes_1_2_only()
             assert_eq(decode_inst(r_word_of(21, mode << 3 | width, 1, 2, 0)) is Some(_), ok)
 
 @test
-shi_kind_3_is_illegal()
-    assert_eq(decode_inst(encode(Shi(Srai, R1, R2, 4)) | 1 << 20), None)
+shi_kind_3_is_roli()
+    assert_eq(decode_inst(encode(Shi(Srai, R1, R2, 4)) | 1 << 20), Some(Shi(Roli, R1, R2, 4)))
 
 @test
 unassigned_system_registers_are_illegal()

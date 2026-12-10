@@ -2,7 +2,7 @@ module sh.sysl.isa79.asm
 
 import sysl.buf.{Buf, buf}
 import sysl.text.{to_lower, to_upper}
-import isa.sh.sysl.isa79.isa.{AluOp, Auto, Cond, ImmOp, Inst, LoadWidth, Reg, Shift, StoreWidth, SysReg, UnaryOp, cond,
+import isa.sh.sysl.isa79.isa.{AluOp, Auto, BfOp, Cond, ImmOp, Inst, LoadWidth, Reg, Shift, StoreWidth, SysReg, UnaryOp, cond,
     cond_name, format, sys_reg, sys_reg_name}
 import obj.sh.sysl.isa79.obj.RelocKind
 import sh.sysl.parsing.{Diagnostic, Span, Spanned, error}
@@ -67,7 +67,11 @@ private syntax(mn: string) -> string
     if unary_named(mn) is Some(_) then return s"'${mn} rd, rs' or '${mn} rd'"
     if mn == "ADDI" then return "'ADDI rd, rs, imm' or 'ADDI rd, imm'"
     if imm_named(mn) is Some(_) then return s"'${mn} rd, rs, imm'"
+    if mn == "ROLI" then return "'ROLI rd, rs, amount'"
     if shift_named(mn) is Some(_) then return s"'${mn} rd, rs, amount' or '${mn} rd, amount'"
+    if bf_named(mn) is Some(_) then return s"'${mn} rd, rs, pos, width'"
+    if mn == "BTST" then return "'BTST rs, rt'"
+    if mn == "CASE" then return "'CASE rs, bound'"
     if load_named(mn) is Some(_) then return s"'${mn} rd, mem'"
     if store_named(mn) is Some(_) then return s"'${mn} rv, mem'"
     if cond_named(mn) is Some(_) then return s"'${mn} target'"
@@ -99,9 +103,9 @@ end syntax
 
 private val ALU: []AluOp = [AluOp.Add, AluOp.Addc, AluOp.Sub, AluOp.Subc, AluOp.And, AluOp.Or, AluOp.Xor, AluOp.Sll,
     AluOp.Srl, AluOp.Sra, AluOp.Slt, AluOp.Sltu, AluOp.Mul, AluOp.Mulh, AluOp.Mulhu, AluOp.Div, AluOp.Divu, AluOp.Rem,
-    AluOp.Remu]
+    AluOp.Remu, AluOp.Rol, AluOp.Ror, AluOp.Bset, AluOp.Bclr, AluOp.Bchg]
 private val ALU_NAMES: []string = ["ADD", "ADDC", "SUB", "SUBC", "AND", "OR", "XOR", "SLL", "SRL", "SRA", "SLT", "SLTU",
-    "MUL", "MULH", "MULHU", "DIV", "DIVU", "REM", "REMU"]
+    "MUL", "MULH", "MULHU", "DIV", "DIVU", "REM", "REMU", "ROL", "ROR", "BSET", "BCLR", "BCHG"]
 
 private alu_named(mn: string) -> Option[AluOp]
     for i in 0..<ALU_NAMES.len
@@ -112,7 +116,13 @@ private alu_named(mn: string) -> Option[AluOp]
 // The register operations with a two-operand 16-bit form, `op rd, rs` for `op rd, rd, rs`.
 private two_operand(mn: string) -> bool =
     mn == "ADD" || mn == "SUB" || mn == "AND" || mn == "OR" || mn == "XOR" || mn == "ADDC" || mn == "SUBC" ||
-        mn == "SLL" || mn == "SRL" || mn == "SRA"
+        mn == "SLL" || mn == "SRL" || mn == "SRA" || mn == "BSET" || mn == "BCLR" || mn == "BCHG"
+
+private bf_named(mn: string) -> Option[BfOp] =
+    if mn == "EXTU" then Some(BfOp.Extu)
+    elif mn == "EXTS" then Some(BfOp.Exts)
+    elif mn == "INS" then Some(BfOp.Ins)
+    else None
 
 private unary_named(mn: string) -> Option[UnaryOp] =
     if mn == "CLZ" then Some(UnaryOp.Clz)
@@ -135,6 +145,7 @@ private shift_named(mn: string) -> Option[Shift] =
     if mn == "SLLI" then Some(Shift.Slli)
     elif mn == "SRLI" then Some(Shift.Srli)
     elif mn == "SRAI" then Some(Shift.Srai)
+    elif mn == "ROLI" then Some(Shift.Roli)
     else None
 
 private load_named(mn: string) -> Option[LoadWidth] =
@@ -176,7 +187,7 @@ known(mn: string) -> bool =
         mn == "CMPI" || mn == "LUI" || mn == "ADDPC" || mn == "LINK" || mn == "UNLK" || mn == "MOVEM" || mn == "DBNZ" ||
         mn == "JAL" || mn == "JALR" || mn == "MFSR" || mn == "MTSR" || mn == "XSR" || mn == "SWAP" || mn == "CAS" ||
         mn == "COP" || mn == "MV" || mn == "CMP" || mn == "TST" || mn == "J" || mn == "CALL" || mn == "JR" ||
-        mn == "LI" || mn == "LA" || mn == "SYSCALL"
+        mn == "LI" || mn == "LA" || mn == "SYSCALL" || mn == "BTST" || mn == "CASE" || bf_named(mn) is Some(_)
 
 // The instructions and aliases with no operands.
 private nullary(mn: string) -> Option[Inst] =
@@ -547,12 +558,38 @@ build(a: *Asm, mn: string, ops: Buf[Spanned[Operand]], head: Span) -> Result[Buf
 
             return Ok(one(Inst.Shi(kind, rd, rs, u5.wrap(o.constant(2, 0, 31, "a shift amount")?))))
 
-        if n == 2 then
+        // ROLI has no two-operand form: it has no 16-bit form to be an alias of.
+        if n == 2 && kind != Shift.Roli then
             val rd = o.reg(0)?
 
             return Ok(one(Inst.Shi(kind, rd, rd, u5.wrap(o.constant(1, 0, 31, "a shift amount")?))))
 
         return Err(o.shape())
+
+    if bf_named(mn) is Some(op) then
+        if n != 4 then return Err(o.shape())
+
+        val rd = o.reg(0)?
+        val rs = o.reg(1)?
+        val pos = o.constant(2, 0, 31, "a bit field's position")?
+        val width = o.constant(3, 1, 32, "a bit field's width")?
+
+        if pos + width > 32 then
+            return Err(error(o.span(3), s"a bit field of width ${width} at position ${pos} ends at bit ${pos + width - 1}; a field must lie within bits 0 to 31 (position + width is at most 32)"))
+
+        return Ok(one(Inst.Bf(op, rd, rs, u5.wrap(pos), u6.wrap(width))))
+
+    if mn == "BTST" then
+        if n != 2 then return Err(o.shape())
+
+        return Ok(one(Inst.Btst(o.reg(0)?, o.reg(1)?)))
+
+    if mn == "CASE" then
+        if n != 2 then return Err(o.shape())
+
+        val rs = o.reg(0)?
+
+        return Ok(one(Inst.Case(rs, i17.wrap(o.constant(1, 0, 65535, "a CASE bound")?))))
 
     if load_named(mn) is Some(w) then return load(o, w)
 
@@ -716,6 +753,8 @@ illegal_reason(i: Inst) -> string
         Link(_, _) -> "LINK's frame pointer cannot be r0 or r15"
         Unlk(_) -> "UNLK's frame pointer cannot be r0 or r15"
         Cas(_, _, _) -> "CAS needs a destination other than r0"
+        Bf(_, _, _, _, _) -> "a bit field must lie within bits 0 to 31"
+        Case(_, _) -> "a CASE bound is 0 to 65535"
         LoadAuto(_, _, _, _) -> "an auto-modify load cannot write back pc"
         StoreAuto(_, _, _, _) -> "an auto-modify store cannot write back pc"
         Movem(load, wb, rs, mask) ->

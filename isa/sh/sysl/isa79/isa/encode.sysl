@@ -36,6 +36,10 @@ encode(i: Inst) -> u32 = i match
     AluImm(op, rd, rs, imm) -> i_word(op.num(), rd, rs, imm)
     Cmpi(rs, imm) -> i_word(7, R0, rs, imm)
     Shi(kind, rd, rs, shamt) -> 3 | 8 << 2 | rd.num() << 7 | rs.num() << 11 | u32(shamt) << 15 | kind.num() << 20
+    Btst(rs, rt) -> r_word(0, R0, rs, rt, 28)
+    Bf(op, rd, rs, pos, width) ->
+        3 | 30 << 2 | rd.num() << 7 | rs.num() << 11 | u32(pos) << 15 | ((u32(width) + 31) & 31) << 20 | op.num() << 25
+    Case(rs, bound) -> i_word(29, R0, rs, bound)
     Lui(rd, imm) -> b_word(9, rd.num(), u32(imm))
     Addpc(rd, imm) -> b_word(10, rd.num(), u32.wrap(imm))
     Link(rd, imm) -> i_word(11, rd, R0, imm)
@@ -90,6 +94,7 @@ encode(f: Form) -> u16 = f match
     SwAuto(mode, rd, rs) -> half(1, 25, rd.num(), rs.num(), pre(mode))
     LbuAuto(mode, rd, rs) -> half(1, 26, rd.num(), rs.num(), pre(mode))
     SbAuto(mode, rd, rs) -> half(1, 27, rd.num(), rs.num(), pre(mode))
+    BitReg(op, rd, rs) -> half(1, 28 + (op.num() >> 1), rd.num(), rs.num(), op.num() & 1)
     BccShort(c, off) ->
         val b = u32.wrap(off) & 0xFF
         half(2, b >> 5, c.num(), b & 15, b >> 4 & 1)

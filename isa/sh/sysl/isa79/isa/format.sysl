@@ -42,6 +42,8 @@ private alu_name(op: AluOp) -> string = op match
     Sra -> "SRA"
     Slt -> "SLT"
     Sltu -> "SLTU"
+    Rol -> "ROL"
+    Ror -> "ROR"
     Mul -> "MUL"
     Mulh -> "MULH"
     Mulhu -> "MULHU"
@@ -49,7 +51,21 @@ private alu_name(op: AluOp) -> string = op match
     Divu -> "DIVU"
     Rem -> "REM"
     Remu -> "REMU"
+    Bset -> "BSET"
+    Bclr -> "BCLR"
+    Bchg -> "BCHG"
 end alu_name
+
+private bf_name(op: BfOp) -> string = op match
+    Extu -> "EXTU"
+    Exts -> "EXTS"
+    Ins -> "INS"
+
+private bit_name(op: BitOp) -> string = op match
+    Btst -> "BTST"
+    Bset -> "BSET"
+    Bclr -> "BCLR"
+    Bchg -> "BCHG"
 
 private unary_name(op: UnaryOp) -> string = op match
     Clz -> "CLZ"
@@ -70,6 +86,7 @@ private shift_name(k: Shift) -> string = k match
     Slli -> "SLLI"
     Srli -> "SRLI"
     Srai -> "SRAI"
+    Roli -> "ROLI"
 
 private load_name(w: LoadWidth) -> string = w match
     Lb -> "LB"
@@ -149,6 +166,9 @@ format(i: Inst) -> string = i match
     AluImm(op, rd, rs, imm) -> s"${imm_name(op)} ${r(rd)}, ${r(rs)}, $imm"
     Cmpi(rs, imm) -> s"CMPI ${r(rs)}, $imm"
     Shi(kind, rd, rs, shamt) -> s"${shift_name(kind)} ${r(rd)}, ${r(rs)}, $shamt"
+    Btst(rs, rt) -> s"BTST ${r(rs)}, ${r(rt)}"
+    Bf(op, rd, rs, pos, width) -> s"${bf_name(op)} ${r(rd)}, ${r(rs)}, $pos, $width"
+    Case(rs, bound) -> s"CASE ${r(rs)}, $bound"
     Lui(rd, imm) -> s"LUI ${r(rd)}, " + f"0x${u32(imm)}%X"
     Addpc(rd, imm) -> s"ADDPC ${r(rd)}, $imm"
     Link(rd, imm) -> s"LINK ${r(rd)}, $imm"
@@ -213,6 +233,7 @@ private one_name(op: OneOp) -> string = op match
 format(f: Form) -> string = f match
     RegReg(op, rd, rs) -> s"${pair_name(op)} ${r(rd)}, ${r(rs)}"
     OneReg(op, rd) -> s"${one_name(op)} ${r(rd)}"
+    BitReg(op, rd, rs) -> s"${bit_name(op)} ${r(rd)}, ${r(rs)}"
     AddiShort(rd, imm) -> s"ADDI ${r(rd)}, $imm"
     Li(rd, imm) -> s"LI ${r(rd)}, $imm"
     ShiftImm(kind, rd, shamt) -> s"${shift_name(kind)} ${r(rd)}, $shamt"
