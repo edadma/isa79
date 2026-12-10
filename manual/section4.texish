@@ -29,7 +29,7 @@ immediate in a 32-bit instruction is sign-extended to 32 bits; there are no zero
 immediates.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}MAJOR}&{\sansbold{7}MNEMONIC}&{\sansbold{7}FORMAT}&{\sansbold{7}MAJOR}&{\sansbold{7}MNEMONIC}&{\sansbold{7}FORMAT}\cr
 \noalign{\hrule height:0.6}
@@ -318,7 +318,7 @@ numbered as the 68000 numbers them and are listed in Table \ref{tab:conditions};
 bits 10:7.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}C}&{\sansbold{7}MNEMONIC}&{\sansbold{7}TAKEN WHEN}&{\sansbold{7}C}&{\sansbold{7}MNEMONIC}&{\sansbold{7}TAKEN WHEN}\cr
 \noalign{\hrule height:0.6}
@@ -394,7 +394,7 @@ selects the one-register group of Table \ref{tab:quadonegroup} when x = 0 and is
 30 and 31 are reserved. In the bit-operation forms, operation codes 28 and 29, d holds the word and s the bit number.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}OP5}&{\sansbold{7}X = 0}&{\sansbold{7}X = 1}&{\sansbold{7}EXPANDS TO (X = 0 / X = 1)}\cr
 \noalign{\hrule height:0.6}
@@ -409,7 +409,7 @@ selects the one-register group of Table \ref{tab:quadonegroup} when x = 0 and is
 \caption{Table}{4-10}{Quadrant 1 Two-Register Forms}\label{tab:quadonereg}
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}OP5}&{\sansbold{7}FORM}&{\sansbold{7}IMMEDIATE}&{\sansbold{7}EXPANDS TO}\cr
 \noalign{\hrule height:0.6}
@@ -433,7 +433,7 @@ selects the one-register group of Table \ref{tab:quadonegroup} when x = 0 and is
 \caption{Table}{4-11}{Quadrant 1 Immediate, Stack, Loop and Auto-Modify Forms}\label{tab:quadonerest}
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}S}&{\sansbold{7}FORM}&{\sansbold{7}EXPANDS TO}\cr
 \noalign{\hrule height:0.6}
@@ -453,7 +453,7 @@ In the one-register group the register is in d and the sub-operation in s. \tt{J
 would jump to themselves, are illegal. In quadrant 2, Table \ref{tab:quadtwo}, every halfword is legal.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}OP5}&{\sansbold{7}FORM}&{\sansbold{7}FIELDS}&{\sansbold{7}EXPANDS TO}\cr
 \noalign{\hrule height:0.6}

@@ -135,7 +135,7 @@ register of other processors of the period, so that the sixteen branch condition
 meanings. Table \ref{tab:ccodes} gives the rule for each.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}BIT}&{\sansbold{7.5}FLAG}&{\sansbold{7.5}SET BY AN ADD, SUBTRACT, COMPARE OR SHIFT}\cr
 \noalign{\hrule height:0.6}
@@ -198,7 +198,7 @@ an error. A register number from 10 through 15 is illegal and raises the illegal
 code 7.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}SR}&{\sansbold{7.5}NAME}&{\sansbold{7.5}ACCESS}&{\sansbold{7.5}HOLDS}\cr
 \noalign{\hrule height:0.6}

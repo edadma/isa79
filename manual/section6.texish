@@ -64,7 +64,7 @@ if the access is a write and it has W clear, the TLB modified exception is raise
 the TLB miss exception is raised (paragraph \ref{para:faults}).
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}PART}&{\sansbold{7.5}BITS}&{\sansbold{7.5}MEANING}\cr
 \noalign{\hrule height:0.6}
@@ -163,7 +163,7 @@ starts, so that a page with W clear raises the TLB modified exception even for a
 have stored.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}EXCEPTION}&{\sansbold{7.5}CODE}&{\sansbold{7.5}VECTOR}&{\sansbold{7.5}BADVADDR}&{\sansbold{7.5}ENTRYHI VPN}\cr
 \noalign{\hrule height:0.6}

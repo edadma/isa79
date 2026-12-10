@@ -234,7 +234,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \qnote{A field marked 0 must be zero, or the instruction raises the illegal instruction exception. Every immediate is sign-extended to 32 bits. Bits 1:0 select the length: 11 is a 32-bit instruction; 00, 01 and 10 are the 16-bit quadrants 0, 1 and 2.}
 }\panelgap\vtop{\hsize 196pt
 \qtitle{MAJOR OPCODES (BITS 6:2, DECIMAL)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 0&\tt{OP}&8&\tt{SHI}&16&\tt{LW}&24&\tt{DBNZ}\cr
 1&\tt{ADDI}&9&\tt{LUI}&17&\tt{LDX}&25&\tt{JAL}\cr
@@ -247,7 +247,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \noalign{\hrule height:0.5}
 }
 \qtitle{FUNCTION FIELD OF OP (BITS 23:19, DECIMAL)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 0&\tt{ADD}&1&\tt{ADDC}&2&\tt{SUB}&3&\tt{SUBC}\cr
 4&\tt{AND}&5&\tt{OR}&6&\tt{XOR}&7&\tt{SLL}\cr
@@ -260,7 +260,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \noalign{\hrule height:0.5}
 }
 \qtitle{FUNCTION FIELD OF SYS (BITS 23:19, DECIMAL)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 0&\tt{SYSCALL}&1&\tt{BREAK}&2&\tt{ERET}&3&\tt{WAIT}\cr
 4&\tt{MFSR}&5&\tt{MTSR}&6&\tt{XSR}&7&\tt{TLBP}\cr
@@ -288,7 +288,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \qdia{LAYOUT OF EVERY 16-BIT FORM (QUADRANT 0, LW, SHOWN)}{\fmtlwoffshort}
 \qnote{d is bits 10:7, s is bits 14:11, op5 is bits 6:2 and x is bit 15. A 6-bit immediate is \{op5[0], x, s\}. Every 16-bit form expands to exactly one 32-bit instruction and behaves as it does, flags included. The halfwords 0x0000 and 0xFFFF are illegal.}
 \qtitle{QUADRANT 0 (00)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 {\qh{OP5}}&{\qh{X}}&{\qh{FORM (UIMM5 IS OP5 × 4, 0 TO 124)}}\cr
 \noalign{\hrule height:0.5}
@@ -297,7 +297,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \noalign{\hrule height:0.5}
 }
 \qtitle{QUADRANT 1 (01)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 {\qh{OP5}}&{\qh{X = 0 (OPERANDS RD, RS)}}&{\qh{X = 1 (OPERANDS RD, RS)}}\cr
 \noalign{\hrule height:0.5}
@@ -310,7 +310,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \noalign{\hrule height:0.5}
 }
 \qnote{Each of op5 0 through 5 expands to the 32-bit instruction of the same name as \tt{op rd, rd, rs}, except \tt{MV} (\tt{ADD rd, rs, r0}) and \tt{CMP} (\tt{SUB r0, rd, rs}). Op5 = 6 selects the one-register group.}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 {\qh{OP5}}&{\qh{FORM}}&{\qh{EXPANDS TO}}\cr
 \noalign{\hrule height:0.5}
@@ -331,7 +331,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 }
 \qnote{Op5 values 7, 17, 30 and 31 are reserved. Op5 = 6 with x = 1 is illegal. The one-register group takes its register from d and its operation from s: 0 \tt{JR rd}; 1 \tt{JALR rd} (link in r14); 2 \tt{UNLK rd}; 3 \tt{SEXTB rd}; 4 \tt{SEXTH rd}; 5 \tt{ZEXTB rd}; 6 \tt{ZEXTH rd}; 7 through 15 reserved. \tt{JR r0}, \tt{JALR r0}, \tt{DBNZ r0}, the auto-modify forms with base r0 and \tt{UNLK} with r0 or r15 are illegal.}
 \qtitle{QUADRANT 2 (10)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 {\qh{OP5}}&{\qh{FORM}}&{\qh{IMMEDIATE}}\cr
 \noalign{\hrule height:0.5}
@@ -356,7 +356,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \qdia{BITS 31:0}{\bitformat{32}{\bitfield{31}{24}{0}\bitfield{23}{21}{IPL}\bitfield{20}{14}{old level}\bitfield{13}{7}{previous level}\bitfixed{6}{S}\bitfixed{5}{E}\bitfixed{4}{T}\bitfixed{3}{N}\bitfixed{2}{Z}\bitfixed{1}{V}\bitfixed{0}{C}}}
 \qnote{S supervisor state; E interrupts enabled; T trace; IPL interrupt mask, 0 to 7 (level 7 is accepted whatever the mask). The current level is bits 6:0, the previous level 13:7 and the old level 20:14. Taking an exception pushes the three levels, sets S, clears E and T and keeps N, Z, V and C; \tt{ERET} pops them.}
 \qtitle{CONDITION CODES (BITS 3:0 OF THE CURRENT LEVEL)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 3&N Negative&Bit 31 of the result\cr
 2&Z Zero&Result is zero\cr
@@ -366,7 +366,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 }
 \qnote{Arithmetic, logical operations and loads set N and Z; adds, subtracts, compares and shifts set C and V as well. Stores, branches and \tt{MOVEM} leave the flags alone.}
 \qtitle{BRANCH CONDITIONS (BITS 10:7 OF Bcc)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 0&\tt{BRA}&Always&8&\tt{BVC}&V = 0\cr
 1&\tt{BRN}&Never&9&\tt{BVS}&V = 1\cr
@@ -380,7 +380,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 }
 }\panelgap\vtop{\hsize 200pt
 \qtitle{SYSTEM REGISTERS (SUPERVISOR STATE; MFSR, MTSR, XSR)}
-\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\halign{\qc\hfil#\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
 \noalign{\hrule height:0.5}
 {\qh{SR}}&{\qh{NAME}}&{\qh{ACCESS}}&{\qh{HOLDS}}\cr
 \noalign{\hrule height:0.5}

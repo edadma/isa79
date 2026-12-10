@@ -111,6 +111,8 @@ Figures, as Section 2 builds them (read `section2.texish` for working examples):
 - `\bitformat{width}{cells}` draws a bit diagram from `\bitfield{hi}{lo}{name}` and `\bitfixed{bit}{value}`,
   high bit first. `\set cw {n}` sets the cell width; redefine `\fieldlabel` to restyle names.
 - A ruled table is `\halign{\ruled...\cr ...}` as in Table 2-1; `\ruled` is the cell template.
+- Integer columns (codes, pin and bit numbers, clock counts, ranges, `8+4n`) are flush right
+  (`\ruled\hfil#\hskip 6pt`); symbols, flags and single letters are centred (`\ruled\hfil#\hfil\hskip 6pt`).
 - `\example{asm}{hex}{expansion}` is one row of an examples table.
 
 Instruction pages (`instructions.texish`, Section 8). A page is one call: `\regop` (a register

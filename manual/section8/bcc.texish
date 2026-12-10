@@ -14,7 +14,7 @@
    discards the queue.\par\smallskip
    \sameas{}}
   \ccnone
-  \entry{Conditions:}\vtop{\font noto 8 regular\halign{#\hfil\hskip 4pt&#\hfil\hskip 4pt&#\hfil\hskip 1.5em&#\hfil\hskip 4pt&#\hfil\hskip 4pt&#\hfil\cr
+  \entry{Conditions:}\vtop{\font noto 8 regular\halign{\hfil#\hskip 4pt&#\hfil\hskip 4pt&#\hfil\hskip 1.5em&\hfil#\hskip 4pt&#\hfil\hskip 4pt&#\hfil\cr
    {\sansbold{7}C}&{\sansbold{7}MNEMONIC}&{\sansbold{7}TAKEN WHEN}&{\sansbold{7}C}&{\sansbold{7}MNEMONIC}&{\sansbold{7}TAKEN WHEN}\cr
    0&\tt{BRA}&Always&8&\tt{BVC}&V = 0\cr
    1&\tt{BRN}&Never&9&\tt{BVS}&V = 1\cr

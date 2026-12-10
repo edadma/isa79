@@ -34,7 +34,7 @@ the number of the call for code 9; for every other code it is not written. An in
 Paragraph 5.2 gives the priority of the exceptions.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}CODE}&{\sansbold{7.5}NAME}&{\sansbold{7.5}VECTOR}&{\sansbold{7.5}RAISED BY}\cr
 \noalign{\hrule height:0.6}

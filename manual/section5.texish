@@ -81,7 +81,7 @@ illegal instruction exception, is a nonzero must-be-zero field, a bit field that
 negative \tt{CASE} bound.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}CODE}&{\sansbold{7.5}NAME}&{\sansbold{7.5}RAISED BY}&{\sansbold{7.5}BADVADDR}\cr
 \noalign{\hrule height:0.6}

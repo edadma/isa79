@@ -26,7 +26,7 @@ signed. The instructions \tt{SEXTB}, \tt{SEXTH}, \tt{ZEXTB} and \tt{ZEXTH} widen
 place, for a value that arrives in a register already narrow.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}TYPE}&{\sansbold{7.5}BITS}&{\sansbold{7.5}ADDRESS MULTIPLE OF}&{\sansbold{7.5}LOAD, SIGNED / UNSIGNED}&{\sansbold{7.5}STORE}\cr
 \noalign{\hrule height:0.6}

@@ -80,7 +80,7 @@ and Table \ref{tab:exectime} gives E. A 16-bit instruction expands to exactly on
 form and the 32-bit form it expands to differ in time only in F.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}E (CLOCKS)}\cr
 \noalign{\hrule height:0.6}
@@ -126,7 +126,7 @@ pass takes when loop mode is not used, and the fifth the number it takes in loop
 column is the time of a pass in loop mode, in bus cycles (clocks divided by 4).
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}LOOP (PER PASS)}&{\sansbold{7}HALFWORDS}&{\sansbold{7}BUS CYCLES}&{\sansbold{7}TIME}&{\sansbold{7}BUS CYCLES}\cr
 {}&{}&{\sansbold{7}NO LOOP MODE}&{\sansbold{7}LOOP MODE}&{\sansbold{7}LOOP MODE}\cr
@@ -169,7 +169,7 @@ are forms of \tt{JAL} and \tt{JALR}. The indexed and auto-modify loads and store
 load or store of the same width, in the short form where Section \ref{sec:summary} gives one.
 
 \medskip
-\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
@@ -197,7 +197,7 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \caption{Table}{7-3}{Arithmetic, Logical, Shift, Bit, Branch and Jump Instructions}\label{tab:timesarith}\index{timing}\index{CASE}\index{rotate}\index{bit operations}\index{bit field}\index{execution times}\index{ADD}\index{ADDC}\index{SUB}\index{SUBC}\index{AND}\index{OR}\index{XOR}\index{SLL}\index{SRL}\index{SRA}\index{ADDI}\index{CMPI}\index{SLLI}\index{SRLI}\index{SRAI}\index{SEXTB}\index{SEXTH}\index{ZEXTB}\index{ZEXTH}\index{SLT}\index{SLTU}\index{CLZ}\index{SLTI}\index{SLTIU}\index{ANDI}\index{ORI}\index{XORI}\index{LUI}\index{ADDPC}\index{Bcc}\index{DBNZ}\index{J}\index{JAL}\index{JR}\index{JALR}\index{BCHG}\index{BCLR}\index{BSET}\index{BTST}\index{EXTS}\index{EXTU}\index{INS}\index{ROL}\index{ROLI}\index{ROR}\index{loop mode}
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
@@ -222,7 +222,7 @@ an access whose translation faults, makes no data cycle: the instruction is char
 and the entry to the exception it raises, described after Table \ref{tab:timessys}.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
@@ -244,7 +244,7 @@ the registers rs and rt; the results are the same either way and only the time d
 long multiply or divide that an interrupt abandons is run again in full after the handler.
 
 \medskip
-\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
@@ -274,7 +274,7 @@ vector through its \tt{ERET}, plus the 2 clocks of entry. The times are in clock
 at 8 MHz, which are the clocks divided by 8.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}PATH}&{\sansbold{7}INSTRUCTIONS}&{\sansbold{7}BUS CYCLES (F+D)}&{\sansbold{7}CLOCKS}&{\sansbold{7}µS}\cr
 \noalign{\hrule height:0.6}

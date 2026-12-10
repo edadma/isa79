@@ -36,7 +36,7 @@ master holds the bus. Pins 20 and 21 are reserved for a coprocessor interface an
 Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their numbers.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}PIN}&{\sansbold{7.5}NAME}&{\sansbold{7.5}DIRECTION}&{\sansbold{7.5}ACTIVE}&{\sansbold{7.5}FUNCTION}\cr
 \noalign{\hrule height:0.6}
@@ -77,7 +77,7 @@ Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their 
 \caption{Table}{C-1}{Pins 1 through 32}\label{tab:pinslow}\index{pins}\index{pin assignments}\index{D15-D0}\index{AS}\index{UDS}\index{LDS}\index{R/W}\index{DTACK}\index{BG}\index{BGACK}\index{BR}\index{VCC}\index{CLK}\index{GND}\index{HALT}\index{RESET}\index{LOCK}\index{BERR}\index{IPL2-IPL0}\index{SUP}\index{PRG}\index{WORD}\index{A23-A1}\index{power supply}\index{ground pins}\index{reserved pins}\index{SWAP}\index{CAS}
 \vfill\eject
 
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}PIN}&{\sansbold{7.5}NAME}&{\sansbold{7.5}DIRECTION}&{\sansbold{7.5}ACTIVE}&{\sansbold{7.5}FUNCTION}\cr
 \noalign{\hrule height:0.6}
