@@ -46,8 +46,8 @@ Tables C-1 and C-2 give the pins in order of their numbers.
 4&D1&Bidirectional, three-state&\textendash&Data bit 1\cr
 5&D0&Bidirectional, three-state&\textendash&Data bit 0\cr
 6&AS&Out, three-state&Low&Address strobe: the address and status pins are valid\cr
-7&UDS&Out, three-state&Low&Upper data strobe: D15\textendash D8, the byte at the odd address\cr
-8&LDS&Out, three-state&Low&Lower data strobe: D7\textendash D0, the byte at the even address\cr
+7&UDS&Out, three-state&Low&Upper data strobe: D15\textendash{}D8, the byte at the odd address\cr
+8&LDS&Out, three-state&Low&Lower data strobe: D7\textendash{}D0, the byte at the even address\cr
 9&R/W&Out, three-state&High = read&Direction of the transfer\cr
 10&DTACK&In&Low&Data transfer acknowledge: the cycle may end\cr
 11&BG&Out&Low&Bus grant: the chip will release the bus when AS negates\cr
