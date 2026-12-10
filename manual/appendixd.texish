@@ -1,0 +1,439 @@
+// Appendix D — Quick Reference Card. Included by manual.texish.
+//
+// The card is three landscape sides. The sheet of the manual is one size throughout, so each side is
+// a box 9 inches wide set turned a quarter turn on a page of its own: the reader turns the manual to
+// read it. Every fact on it is taken from Sections 2 to 8 and Appendices A and B.
+
+\section{D}{Quick Reference Card}
+\def footline {\footrule{\thepage}}
+
+\appendixopener{D}{Quick Reference Card}\label{app:card}
+
+This appendix is a reference card for the programmer at the bench. It repeats, in the smallest type
+that can be read, what the sections of this manual establish: every instruction with its operands,
+its format, its opcode bits and the flags it affects; the instruction formats; the registers; the
+addressing forms; the branch conditions; and the exception vectors. It decides nothing. Where the
+card and a section differ, the section governs.
+
+\para{D.1}{Arrangement of the Card}\label{para:cardarr}
+The card is printed on the three pages that follow, each turned a quarter turn, so that the manual
+is read with its top edge to the right. Side 1 (Figure \ref{fig:cardone}) lists the instructions in the order of Section \ref{sec:summary}. Side 2
+(Figure \ref{fig:cardtwo}) gives the 32-bit instruction formats, the opcode maps and the 16-bit forms. Side 3
+(Figure \ref{fig:cardthree}) gives the registers, the system registers, the addressing forms and the exceptions.
+
+\para{D.2}{Notation}\label{para:cardnote}
+Mnemonics, operands and encodings are set in typewriter type. Opcode and function fields are written in binary,
+high bit first: the opcode column is bits 6:2 of the first halfword of a 32-bit instruction, and
+the function column is bits 23:19. A dash in a column means that the field does not exist for the
+instruction. In the flag columns, a dot means that the instruction sets the flag from its result, a 0
+that it clears the flag, and a dash that it leaves the flag unchanged. The sign † marks the flag Z
+of \tt{ADDC} and \tt{SUBC}, which clears Z if the result is nonzero and leaves it unchanged otherwise. The sign R
+marks the flags that \tt{ERET} restores from the status register stack, and the sign ‡ the flags that
+\tt{MTSR} and \tt{XSR} change only when the system register written is STATUS.
+\vfill\eject
+
+// ===== Type and rules of the card ===========================================================
+
+\def qfont {\font noto 5.8 regular\set baselineskip {6.9}}
+\def qh t {{\sansbold{4.6}\t}}
+\def qc {\vrule\strut\hskip 2pt}
+\def qbits n {\calc{floor(\n / 16) % 2}\calc{floor(\n / 8) % 2}\calc{floor(\n / 4) % 2}\calc{floor(\n / 2) % 2}\calc{\n % 2}}
+\def qaff {\textbullet{}}
+\def qclr {0}
+\def qkeep {\textendash{}}
+\def qall {\qaff&\qaff&\qaff&\qaff}
+\def qnz {\qaff&\qaff&\qkeep&\qkeep}
+\def qnone {\qkeep&\qkeep&\qkeep&\qkeep}
+\def qaddc {\qaff&†&\qaff&\qaff}
+\def qshift {\qaff&\qaff&\qclr&\qaff}
+\def qdiv {\qaff&\qaff&\qaff&\qkeep}
+\def qcas {\qkeep&\qaff&\qkeep&\qkeep}
+\def qrest {R&R&R&R}
+\def qstat {‡&‡&‡&‡}
+\def qr m f mj fn op fl {\tt{\m}&\f&\tt{\qbits{\mj}}&\tt{\qbits{\fn}}&\op&\fl\cr}
+\def qi m f mj op fl {\tt{\m}&\f&\tt{\qbits{\mj}}&\textendash{}&\op&\fl\cr}
+\def qx m f mj fx op fl {\tt{\m}&\f&\tt{\qbits{\mj}}&\tt{\fx}&\op&\fl\cr}
+\def qtitle t {\par\vskip 3pt\noindent{\sansbold{6}\t}\par\vskip 1pt\hrule height:0.5\vskip 1pt}
+\def qsub t {\par\vskip 2pt\noindent{\sansbold{5}\t}\par\vskip 0.5pt}
+\def qf f t {\par\noindent{\sansbold{5}\f}\hskip 3pt\t\par}
+\def qnote t {\par\vskip 1.5pt\noindent{\font noto 5.2 regular\set baselineskip {6.2}\t}\par}
+
+// One side of the card: a box 9 inches wide and 6.9 inches high, turned a quarter turn. The head
+// names the card and the side; the body is a row of panels set side by side, ruled apart.
+\def cardside n t body {\hbox to:\hsize{\hss\rotatebox{90}{\vbox to:497pt{\hsize 648pt\qfont\hrule height:1.4\vskip 2pt\hbox to:648pt{\sansblack{9}48K QUICK REFERENCE CARD\hfil\sansbold{7}SIDE \n\ OF 3\kern 8pt\t}\vskip 2pt\hrule height:0.6\vskip 3pt\body\vfil\hrule height:0.6\vskip 1.5pt\hbox to:648pt{\sansreg{4.6}THE BITTY COMPUTER CO.\hfil 48K 32-BIT MICROPROCESSOR PROGRAMMER'S REFERENCE MANUAL\hfil APPENDIX D}}}\hss}}
+\def panelgap {\hskip 4pt\vrule\hskip 4pt}
+
+// ===== Side 1: the instruction set ==========================================================
+
+\cardside{1}{INSTRUCTION SET}{\hbox{\vtop{\hsize 300pt
+\qtitle{ARITHMETIC, LOGICAL, MULTIPLY, DIVIDE AND SHIFT}
+\halign{\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+\qh{MNEMONIC}&\qh{FMT}&\qh{OPCODE}&\qh{FUNC}&\qh{OPERATION}&\qh{N}&\qh{Z}&\qh{V}&\qh{C}\cr
+\noalign{\hrule height:0.5}
+\qr{ADD rd, rs, rt}{R}{0}{0}{rd \larrow{} rs + rt}{\qall}
+\qr{ADDC rd, rs, rt}{R}{0}{1}{rd \larrow{} rs + rt + C}{\qaddc}
+\qr{SUB rd, rs, rt}{R}{0}{2}{rd \larrow{} rs − rt}{\qall}
+\qr{SUBC rd, rs, rt}{R}{0}{3}{rd \larrow{} rs − rt − C}{\qaddc}
+\qr{AND rd, rs, rt}{R}{0}{4}{rd \larrow{} rs \& rt}{\qnz}
+\qr{OR rd, rs, rt}{R}{0}{5}{rd \larrow{} rs | rt}{\qnz}
+\qr{XOR rd, rs, rt}{R}{0}{6}{rd \larrow{} rs ^ rt}{\qnz}
+\qr{SLL rd, rs, rt}{R}{0}{7}{rd \larrow{} rs << rt[4:0]}{\qshift}
+\qr{SRL rd, rs, rt}{R}{0}{8}{rd \larrow{} rs >> rt[4:0], zeros in}{\qshift}
+\qr{SRA rd, rs, rt}{R}{0}{9}{rd \larrow{} rs >> rt[4:0], sign in}{\qshift}
+\qr{SLT rd, rs, rt}{R}{0}{10}{rd \larrow{} 1 if rs < rt, signed; else 0}{\qnz}
+\qr{SLTU rd, rs, rt}{R}{0}{11}{rd \larrow{} 1 if rs < rt, unsigned; else 0}{\qnz}
+\qr{CLZ rd, rs}{R}{0}{12}{rd \larrow{} leading zeros of rs (32 if 0)}{\qnz}
+\qr{MUL rd, rs, rt}{R}{0}{16}{rd \larrow{} low 32 bits of rs × rt}{\qnz}
+\qr{MULH rd, rs, rt}{R}{0}{17}{rd \larrow{} high 32 bits, signed}{\qnz}
+\qr{MULHU rd, rs, rt}{R}{0}{18}{rd \larrow{} high 32 bits, unsigned}{\qnz}
+\qr{DIV rd, rs, rt}{R}{0}{20}{rd \larrow{} rs ÷ rt, signed, toward zero}{\qdiv}
+\qr{DIVU rd, rs, rt}{R}{0}{21}{rd \larrow{} rs ÷ rt, unsigned}{\qnz}
+\qr{REM rd, rs, rt}{R}{0}{22}{rd \larrow{} rs − (rs ÷ rt) × rt, signed}{\qnz}
+\qr{REMU rd, rs, rt}{R}{0}{23}{rd \larrow{} rs mod rt, unsigned}{\qnz}
+\qr{SEXTB rd, rs}{R}{0}{24}{rd \larrow{} rs[7:0], sign-extended}{\qnz}
+\qr{SEXTH rd, rs}{R}{0}{25}{rd \larrow{} rs[15:0], sign-extended}{\qnz}
+\qr{ZEXTB rd, rs}{R}{0}{26}{rd \larrow{} rs[7:0], zero-extended}{\qnz}
+\qr{ZEXTH rd, rs}{R}{0}{27}{rd \larrow{} rs[15:0], zero-extended}{\qnz}
+\noalign{\hrule height:0.5}
+}
+\qtitle{IMMEDIATE OPERATIONS}
+\halign{\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+\qh{MNEMONIC}&\qh{FMT}&\qh{OPCODE}&\qh{BITS 21:20}&\qh{OPERATION}&\qh{N}&\qh{Z}&\qh{V}&\qh{C}\cr
+\noalign{\hrule height:0.5}
+\qi{ADDI rd, rs, simm17}{I}{1}{rd \larrow{} rs + simm17}{\qall}
+\qi{SLTI rd, rs, simm17}{I}{2}{rd \larrow{} 1 if rs < simm17, signed; else 0}{\qnz}
+\qi{SLTIU rd, rs, simm17}{I}{3}{rd \larrow{} 1 if rs < simm17, unsigned; else 0}{\qnz}
+\qi{ANDI rd, rs, simm17}{I}{4}{rd \larrow{} rs \& simm17}{\qnz}
+\qi{ORI rd, rs, simm17}{I}{5}{rd \larrow{} rs | simm17}{\qnz}
+\qi{XORI rd, rs, simm17}{I}{6}{rd \larrow{} rs ^ simm17}{\qnz}
+\qi{CMPI rs, simm17}{I}{7}{flags of rs − simm17}{\qall}
+\qx{SLLI rd, rs, amount}{I}{8}{00}{rd \larrow{} rs << amount}{\qshift}
+\qx{SRLI rd, rs, amount}{I}{8}{01}{rd \larrow{} rs >> amount, zeros in}{\qshift}
+\qx{SRAI rd, rs, amount}{I}{8}{10}{rd \larrow{} rs >> amount, sign in}{\qshift}
+\qi{LUI rd, imm21}{U}{9}{rd \larrow{} imm21 << 11}{\qnone}
+\qi{ADDPC rd, imm21}{U}{10}{rd \larrow{} addr + (imm21 << 11)}{\qnone}
+\noalign{\hrule height:0.5}
+}
+\qtitle{ASSEMBLER ALIASES}
+\halign{\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+\tt{MV rd, rs}&\tt{ADD rd, rs, r0}\cr
+\tt{CMP rs, rt}&\tt{SUB r0, rs, rt}\cr
+\tt{TST rs}&\tt{OR r0, rs, r0}\cr
+\tt{J target}&\tt{JAL r0, target}\cr
+\tt{CALL target}&\tt{JAL r14, target}\cr
+\tt{JR rs}&\tt{JALR r0, [rs]}\cr
+\tt{RET}&\tt{JALR r0, [r14]}\cr
+\tt{LA rd, address}&\tt{ADDPC rd, imm21} and a later \tt{ADDI}\cr
+\noalign{\hrule height:0.5}
+}
+\qnote{The shifts use the low 5 bits of rt, set C to the last bit shifted out (C is cleared for a shift of zero) and always clear V. \tt{DIV}, \tt{DIVU}, \tt{REM} and \tt{REMU} with rt = 0 raise divide by zero before rd is written. \tt{DIV} of 0x80000000 by \textendash{}1 gives 0x80000000 and sets V. Every immediate is sign-extended; \tt{SLLI}, \tt{SRLI} and \tt{SRAI} take an amount of 0 through 31 in bits 19:15.}
+}\panelgap\vtop{\hsize 322pt
+\qtitle{LOADS AND STORES}
+\halign{\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+\qh{MNEMONIC}&\qh{FMT}&\qh{OPCODE}&\qh{FUNC}&\qh{OPERATION}&\qh{N}&\qh{Z}&\qh{V}&\qh{C}\cr
+\noalign{\hrule height:0.5}
+\qi{LB rd, [rs + simm17]}{I}{12}{rd \larrow{} sign-extended byte}{\qnz}
+\qi{LBU rd, [rs + simm17]}{I}{13}{rd \larrow{} zero-extended byte}{\qnz}
+\qi{LH rd, [rs + simm17]}{I}{14}{rd \larrow{} sign-extended halfword}{\qnz}
+\qi{LHU rd, [rs + simm17]}{I}{15}{rd \larrow{} zero-extended halfword}{\qnz}
+\qi{LW rd, [rs + simm17]}{I}{16}{rd \larrow{} word}{\qnz}
+\qi{SB rv, [rs + simm17]}{S}{18}{byte \larrow{} rv[7:0]}{\qnone}
+\qi{SH rv, [rs + simm17]}{S}{19}{halfword \larrow{} rv[15:0]}{\qnone}
+\qi{SW rv, [rs + simm17]}{S}{20}{word \larrow{} rv}{\qnone}
+\qr{LB rd, [rs + rt]}{R}{17}{0}{address rs + rt}{\qnz}
+\qr{LBU rd, [rs + rt]}{R}{17}{1}{address rs + rt}{\qnz}
+\qr{LH rd, [rs + rt*2]}{R}{17}{2}{address rs + rt × 2}{\qnz}
+\qr{LHU rd, [rs + rt*2]}{R}{17}{3}{address rs + rt × 2}{\qnz}
+\qr{LW rd, [rs + rt*4]}{R}{17}{4}{address rs + rt × 4}{\qnz}
+\qx{LB rd, [rs]+ | -[rs]}{R}{17}{01000 | 10000}{post-increment | pre-decrement by 1}{\qnz}
+\qx{LBU rd, [rs]+ | -[rs]}{R}{17}{01001 | 10001}{post-increment | pre-decrement by 1}{\qnz}
+\qx{LH rd, [rs]+ | -[rs]}{R}{17}{01010 | 10010}{post-increment | pre-decrement by 2}{\qnz}
+\qx{LHU rd, [rs]+ | -[rs]}{R}{17}{01011 | 10011}{post-increment | pre-decrement by 2}{\qnz}
+\qx{LW rd, [rs]+ | -[rs]}{R}{17}{01100 | 10100}{post-increment | pre-decrement by 4}{\qnz}
+\qx{SB rv, [rs]+ | -[rs]}{R}{21}{01000 | 10000}{post-increment | pre-decrement by 1}{\qnone}
+\qx{SH rv, [rs]+ | -[rs]}{R}{21}{01010 | 10010}{post-increment | pre-decrement by 2}{\qnone}
+\qx{SW rv, [rs]+ | -[rs]}{R}{21}{01100 | 10100}{post-increment | pre-decrement by 4}{\qnone}
+\noalign{\hrule height:0.5}
+}
+\qtitle{REGISTER LISTS, FRAMES AND ATOMIC OPERATIONS}
+\halign{\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+\qh{MNEMONIC}&\qh{FMT}&\qh{OPCODE}&\qh{FUNC OR BITS}&\qh{OPERATION}&\qh{N}&\qh{Z}&\qh{V}&\qh{C}\cr
+\noalign{\hrule height:0.5}
+\qx{MOVEM \{list\}, [rs]}{M}{22}{L=1 W=0}{registers \larrow{} memory from rs, ascending}{\qnone}
+\qx{MOVEM \{list\}, [rs]+}{M}{22}{L=1 W=1}{as above; rs \larrow{} rs + 4n}{\qnone}
+\qx{MOVEM [rs], \{list\}}{M}{22}{L=0 W=0}{memory from rs, ascending \larrow{} registers}{\qnone}
+\qx{MOVEM -[rs], \{list\}}{M}{22}{L=0 W=1}{memory below rs, descending; rs \larrow{} rs − 4n}{\qnone}
+\qi{LINK rd, simm17}{I}{11}{push rd; rd \larrow{} r15; r15 \larrow{} r15 + simm17}{\qnone}
+\qr{UNLK rd}{R}{27}{18}{r15 \larrow{} rd; rd \larrow{} [r15]; r15 \larrow{} r15 + 4}{\qnone}
+\qr{SWAP rd, [rs]}{R}{27}{16}{atomically exchange rd and [rs]}{\qnone}
+\qr{CAS rd, rt, [rs]}{R}{27}{17}{atomically: if [rs] = rd then [rs] \larrow{} rt; rd \larrow{} old [rs]}{\qcas}
+\noalign{\hrule height:0.5}
+}
+\qtitle{PROGRAM CONTROL}
+\halign{\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+\qh{MNEMONIC}&\qh{FMT}&\qh{OPCODE}&\qh{FUNC}&\qh{OPERATION}&\qh{N}&\qh{Z}&\qh{V}&\qh{C}\cr
+\noalign{\hrule height:0.5}
+\qi{Bcc target}{B}{23}{if cond (bits 10:7): PC \larrow{} addr + 2 × off21}{\qnone}
+\qi{DBNZ rd, target}{B}{24}{rd \larrow{} rd − 1; if rd ≠ 0: PC \larrow{} addr + 2 × off21}{\qnone}
+\qi{JAL rd, target}{J}{25}{rd \larrow{} addr + len; PC \larrow{} addr + 2 × off21}{\qnone}
+\qi{JALR rd, [rs + simm17]}{I}{26}{rd \larrow{} addr + len; PC \larrow{} rs + simm17}{\qnone}
+\noalign{\hrule height:0.5}
+}
+\qtitle{SYSTEM CONTROL (OPCODE 11011 = SYS, FORMAT R)}
+\halign{\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+\qh{MNEMONIC}&\qh{FUNC}&\qh{OPERATION}&\qh{PRIV}&\qh{N}&\qh{Z}&\qh{V}&\qh{C}\cr
+\noalign{\hrule height:0.5}
+\tt{SYSCALL \#n}&\tt{00000}&BADVADDR \larrow{} n (bits 18:7); raise system call&No&\qnone\cr
+\tt{BREAK}&\tt{00001}&Raise breakpoint&No&\qnone\cr
+\tt{ERET}&\tt{00010}&Pop the STATUS stack; PC \larrow{} EPC&Yes&\qrest\cr
+\tt{WAIT}&\tt{00011}&Stop issuing until an interrupt is pending&Yes&\qnone\cr
+\tt{MFSR rd, sr}&\tt{00100}&rd \larrow{} system register (sr in bits 18:15)&Yes&\qnone\cr
+\tt{MTSR sr, rs}&\tt{00101}&system register \larrow{} rs&Yes&\qstat\cr
+\tt{XSR rd, sr}&\tt{00110}&exchange rd and the system register&Yes&\qstat\cr
+\tt{TLBP}&\tt{00111}&Search the TLB for ENTRYHI; set INDEX&Yes&\qnone\cr
+\tt{TLBWI}&\tt{01000}&TLB[INDEX] \larrow{} ENTRYHI, ENTRYLO&Yes&\qnone\cr
+\tt{TLBWR}&\tt{01001}&TLB[RANDOM] \larrow{} ENTRYHI, ENTRYLO&Yes&\qnone\cr
+\noalign{\hrule height:0.5}
+}
+\qnote{\tt{COP}, opcode \tt{11100}, raises the coprocessor exception. Loads set N and Z from the value written to rd, even when rd is r0; stores change no flags. A base of r0 means the address of the instruction itself, except in the auto-modify forms and \tt{MOVEM} with write-back, where it is illegal. A halfword access needs an even address, a word access an address that is a multiple of 4. \tt{MOVEM} moves at most 17 words; the program counter, mask bit 0, may be listed in a load only. \tt{LINK} and \tt{UNLK} are illegal with rd = r0 or r15, and \tt{DBNZ} with rd = r0.}
+}}\caption{Figure}{D-1}{Card Side 1: Instruction Set}\label{fig:cardone}}
+\vfill\eject
+
+// ===== Side 2: encodings ====================================================================
+
+// Bit diagrams at the size of the card: the cells of Section 4's figures, drawn narrower, with
+// smaller labels. The macros of manual.texish are restated here with the sizes changed.
+\def qsmall {\set cw {6.1}\def fieldlabel n {{\sansreg{4.4}\n}}\def bitnum k {\at anchor:south {\calc{(bitw - 1 - \k) * cw + cw / 2} 19}{{\sansreg{4}\k}}}\def bitfixed b v {\rect{\calc{(bitw - 1 - \b) * cw} 0 \cw 16}\at anchor:center {\calc{(bitw - 1 - \b) * cw + cw / 2} 8}{{\sansbold{5.2}\v}}\bitnum{\b}}\def bitfield hi lo name {\rect{\calc{(bitw - 1 - \hi) * cw} 0 \calc{(\hi - \lo + 1) * cw} 16}\if {\< {\calc{\hi - \lo}} {2}}\at anchor:north {\calc{(bitw - 1 - \hi + (\hi - \lo + 1) / 2) * cw} -2}{{\sansreg{4.4}\name}}\else\at anchor:center {\calc{(bitw - \hi - 1 + (\hi - \lo + 1) / 2) * cw} 8}{\fieldlabel{\name}}\fi\for\bk{\range{\lo}{\hi}}{\bitnum{\bk}}}}
+\def qdia t d {\par\vskip 1.5pt\noindent{\sansbold{4.6}\t}\par\vskip 0.5pt{\qsmall\noindent\d}\par}
+
+\cardside{2}{FORMATS, OPCODE MAPS, 16-BIT FORMS}{\hbox{\vtop{\hsize 198pt
+\qtitle{32-BIT INSTRUCTION FORMATS (BITS 1:0 = 11)}
+\qdia{R FORMAT: OP (opcode 0), LDX, STX, SYS}{\fmtaddlong}
+\qdia{I FORMAT: ADDI, SLTI, SLTIU, ANDI, ORI, XORI, CMPI, SHI, LINK, loads, JALR}{\fmtaddilong}
+\qdia{S FORMAT: SB, SH, SW}{\fmtswlong}
+\qdia{M FORMAT: MOVEM}{\fmtmovemlong}
+\qdia{B FORMAT: Bcc, DBNZ}{\fmtbcclong}
+\qdia{U FORMAT: LUI, ADDPC}{\fmtluilong}
+\qdia{J FORMAT: JAL}{\fmtjallong}
+\qdia{SYS FORMAT (MFSR shown): opcode 27}{\fmtmfsrlong}
+\qnote{A field marked 0 must be zero, or the instruction raises the illegal instruction exception. Every immediate is sign-extended to 32 bits. Bits 1:0 select the length: 11 is a 32-bit instruction; 00, 01 and 10 are the 16-bit quadrants 0, 1 and 2.}
+}\panelgap\vtop{\hsize 196pt
+\qtitle{MAJOR OPCODES (BITS 6:2, DECIMAL)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+0&\tt{OP}&8&\tt{SHI}&16&\tt{LW}&24&\tt{DBNZ}\cr
+1&\tt{ADDI}&9&\tt{LUI}&17&\tt{LDX}&25&\tt{JAL}\cr
+2&\tt{SLTI}&10&\tt{ADDPC}&18&\tt{SB}&26&\tt{JALR}\cr
+3&\tt{SLTIU}&11&\tt{LINK}&19&\tt{SH}&27&\tt{SYS}\cr
+4&\tt{ANDI}&12&\tt{LB}&20&\tt{SW}&28&\tt{COP}\cr
+5&\tt{ORI}&13&\tt{LBU}&21&\tt{STX}&29\textendash{}31&\textendash{}\cr
+6&\tt{XORI}&14&\tt{LH}&22&\tt{MOVEM}&&\cr
+7&\tt{CMPI}&15&\tt{LHU}&23&\tt{Bcc}&&\cr
+\noalign{\hrule height:0.5}
+}
+\qtitle{FUNCTION FIELD OF OP (BITS 23:19, DECIMAL)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+0&\tt{ADD}&1&\tt{ADDC}&2&\tt{SUB}&3&\tt{SUBC}\cr
+4&\tt{AND}&5&\tt{OR}&6&\tt{XOR}&7&\tt{SLL}\cr
+8&\tt{SRL}&9&\tt{SRA}&10&\tt{SLT}&11&\tt{SLTU}\cr
+12&\tt{CLZ}&16&\tt{MUL}&17&\tt{MULH}&18&\tt{MULHU}\cr
+20&\tt{DIV}&21&\tt{DIVU}&22&\tt{REM}&23&\tt{REMU}\cr
+24&\tt{SEXTB}&25&\tt{SEXTH}&26&\tt{ZEXTB}&27&\tt{ZEXTH}\cr
+\noalign{\hrule height:0.5}
+}
+\qtitle{FUNCTION FIELD OF SYS (BITS 23:19, DECIMAL)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+0&\tt{SYSCALL}&1&\tt{BREAK}&2&\tt{ERET}&3&\tt{WAIT}\cr
+4&\tt{MFSR}&5&\tt{MTSR}&6&\tt{XSR}&7&\tt{TLBP}\cr
+8&\tt{TLBWI}&9&\tt{TLBWR}&16&\tt{SWAP}&17&\tt{CAS}\cr
+18&\tt{UNLK}&&&&&&\cr
+\noalign{\hrule height:0.5}
+}
+\qnote{Function values not shown are unassigned and raise the illegal instruction exception, as do major opcodes 29 through 31.}
+\qtitle{FIELDS OF EACH FORMAT}
+\qf{R}{31:24 zero in OP and SYS; 23:19 function; 18:15 rt; 14:11 rs; 10:7 rd.}
+\qf{I}{31:15 simm17; 14:11 rs; 10:7 rd.}
+\qf{S}{31:15 simm17; 14:11 rs; 10:7 rv.}
+\qf{M}{31 L (1 load, 0 store); 30:15 register mask, bit 0 is pc; 14:11 rs; 10:8 zero; 7 W (write-back).}
+\qf{B}{31:11 off21, in halfwords; 10:7 cond (\tt{Bcc}) or rd (\tt{DBNZ}).}
+\qf{U, J}{31:11 imm21 (U, shifted left 11) or off21 (J); 10:7 rd.}
+\qf{SHI}{31:22 zero; 21:20 kind (0 \tt{SLLI}, 1 \tt{SRLI}, 2 \tt{SRAI}); 19:15 amount.}
+\qf{LDX, STX}{23:22 mode (00 indexed, loads only; 01 post-increment; 10 pre-decrement); 21:19 width (000 \tt{LB}, 001 \tt{LBU}, 010 \tt{LH}, 011 \tt{LHU}, 100 \tt{LW}); 18:15 rt.}
+\qf{SYS}{23:19 function; 18:15 sr for \tt{MFSR}, \tt{MTSR} and \tt{XSR}.}
+\qf{SYSCALL}{18:7 trap number n, 0 through 4095: rd holds bits 3:0, rs bits 7:4, rt bits 11:8.}
+\qf{COP}{31:7 free for a coprocessor.}
+}\panelgap\vtop{\hsize 214pt
+\qtitle{16-BIT FORMS (BITS 1:0 = 00, 01, 10)}
+\qdia{LAYOUT OF EVERY 16-BIT FORM (QUADRANT 0, LW, SHOWN)}{\fmtlwoffshort}
+\qnote{d is bits 10:7, s is bits 14:11, op5 is bits 6:2 and x is bit 15. A 6-bit immediate is \{op5[0], x, s\}. Every 16-bit form expands to exactly one 32-bit instruction and behaves as it does, flags included. The halfwords 0x0000 and 0xFFFF are illegal.}
+\qtitle{QUADRANT 0 (00)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+{\qh{OP5}}&{\qh{X}}&{\qh{FORM (UIMM5 IS OP5 × 4, 0 TO 124)}}\cr
+\noalign{\hrule height:0.5}
+0\textendash{}31&0&\tt{LW rd, [rs + uimm5*4]}\cr
+0\textendash{}31&1&\tt{SW rd, [rs + uimm5*4]}\cr
+\noalign{\hrule height:0.5}
+}
+\qtitle{QUADRANT 1 (01)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+{\qh{OP5}}&{\qh{X = 0 (OPERANDS RD, RS)}}&{\qh{X = 1 (OPERANDS RD, RS)}}\cr
+\noalign{\hrule height:0.5}
+0&\tt{MV}&\tt{ADD}\cr
+1&\tt{SUB}&\tt{CMP}\cr
+2&\tt{AND}&\tt{OR}\cr
+3&\tt{XOR}&\tt{ADDC}\cr
+4&\tt{SUBC}&\tt{SLL}\cr
+5&\tt{SRL}&\tt{SRA}\cr
+\noalign{\hrule height:0.5}
+}
+\qnote{Each of op5 0 through 5 expands to the 32-bit instruction of the same name as \tt{op rd, rd, rs}, except \tt{MV} (\tt{ADD rd, rs, r0}) and \tt{CMP} (\tt{SUB r0, rd, rs}). Op5 = 6 selects the one-register group.}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+{\qh{OP5}}&{\qh{FORM}}&{\qh{EXPANDS TO}}\cr
+\noalign{\hrule height:0.5}
+8\textendash{}9&\tt{ADDI rd, simm6}&\tt{ADDI rd, rd, simm6}\cr
+10\textendash{}11&\tt{LI rd, simm6}&\tt{ADDI rd, r0, simm6}\cr
+12\textendash{}13&\tt{CMPI rd, simm6}&\tt{CMPI rd, simm6}\cr
+14, 15, 16&\tt{SLLI | SRLI | SRAI rd, uimm5}&\tt{SHI rd, rd, kind, uimm5}\cr
+18\textendash{}19&\tt{LW rd, [r15 + uimm6*4]}&0 to 252 bytes\cr
+20\textendash{}21&\tt{SW rd, [r15 + uimm6*4]}&0 to 252 bytes\cr
+22\textendash{}23&\tt{DBNZ rd, back}&\tt{DBNZ rd, −(uimm6 + 1)}\cr
+24&\tt{LW rd, [rs]+ | -[rs]}&\tt{LDX LW}, mode 1 | 2\cr
+25&\tt{SW rd, [rs]+ | -[rs]}&\tt{STX SW}, mode 1 | 2\cr
+26&\tt{LBU rd, [rs]+ | -[rs]}&\tt{LDX LBU}, mode 1 | 2\cr
+27&\tt{SB rd, [rs]+ | -[rs]}&\tt{STX SB}, mode 1 | 2\cr
+\noalign{\hrule height:0.5}
+}
+\qnote{Op5 values 7, 17 and 28 through 31 are reserved. Op5 = 6 with x = 1 is illegal. The one-register group takes its register from d and its operation from s: 0 \tt{JR rd}; 1 \tt{JALR rd} (link in r14); 2 \tt{UNLK rd}; 3 \tt{SEXTB rd}; 4 \tt{SEXTH rd}; 5 \tt{ZEXTB rd}; 6 \tt{ZEXTH rd}; 7 through 15 reserved. \tt{JR r0}, \tt{JALR r0}, \tt{DBNZ r0}, the auto-modify forms with base r0 and \tt{UNLK} with r0 or r15 are illegal.}
+\qtitle{QUADRANT 2 (10)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+{\qh{OP5}}&{\qh{FORM}}&{\qh{IMMEDIATE}}\cr
+\noalign{\hrule height:0.5}
+0\textendash{}7&\tt{Bcc simm8}&\{op5[2:0], x, s\}; d = cond\cr
+8\textendash{}15&\tt{J simm12}&\{op5[2:0], d, x, s\}\cr
+16\textendash{}19&\tt{LBU rd, [rs + uimm3]}&\{op5[1:0], x\}\cr
+20\textendash{}23&\tt{SB rd, [rs + uimm3]}&\{op5[1:0], x\}\cr
+24\textendash{}31&\tt{SYSCALL \#n}&n = \{op5[2:0], x, s, d\}\cr
+\noalign{\hrule height:0.5}
+}
+}}\caption{Figure}{D-2}{Card Side 2: Formats, Opcode Maps and 16-Bit Forms}\label{fig:cardtwo}}
+\vfill\eject
+
+// ===== Side 3: registers, addressing and exceptions =========================================
+
+\cardside{3}{REGISTERS, ADDRESSING, EXCEPTIONS}{\hbox{\vtop{\hsize 196pt
+\qtitle{REGISTERS}
+\qf{r0}{Reads as zero; a write is discarded. As the base of a load, store, \tt{SWAP}, \tt{CAS}, \tt{MOVEM} or \tt{JALR} it names the address of the instruction itself (the assembler writes \tt{pc}).}
+\qf{r1\textendash{}r15}{General registers, 32 bits. By convention r14 holds the return address and r15 the stack pointer.}
+\qf{PC}{Address of the instruction being executed; bit 0 is zero; 0x80000000 after reset.}
+\qtitle{STATUS REGISTER (SR0)}
+\qdia{BITS 31:0}{\bitformat{32}{\bitfield{31}{24}{0}\bitfield{23}{21}{IPL}\bitfield{20}{14}{old level}\bitfield{13}{7}{previous level}\bitfixed{6}{S}\bitfixed{5}{E}\bitfixed{4}{T}\bitfixed{3}{N}\bitfixed{2}{Z}\bitfixed{1}{V}\bitfixed{0}{C}}}
+\qnote{S supervisor state; E interrupts enabled; T trace; IPL interrupt mask, 0 to 7 (level 7 is accepted whatever the mask). The current level is bits 6:0, the previous level 13:7 and the old level 20:14. Taking an exception pushes the three levels, sets S, clears E and T and keeps N, Z, V and C; \tt{ERET} pops them.}
+\qtitle{CONDITION CODES (BITS 3:0 OF THE CURRENT LEVEL)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+3&N Negative&Bit 31 of the result\cr
+2&Z Zero&Result is zero\cr
+1&V Overflow&Signed result too large\cr
+0&C Carry&Carry out; borrow (subtract)\cr
+\noalign{\hrule height:0.5}
+}
+\qnote{Arithmetic, logical operations and loads set N and Z; adds, subtracts, compares and shifts set C and V as well. Stores, branches and \tt{MOVEM} leave the flags alone.}
+\qtitle{BRANCH CONDITIONS (BITS 10:7 OF Bcc)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+0&\tt{BRA}&Always&8&\tt{BVC}&V = 0\cr
+1&\tt{BRN}&Never&9&\tt{BVS}&V = 1\cr
+2&\tt{BHI}&C = 0 and Z = 0&10&\tt{BPL}&N = 0\cr
+3&\tt{BLS}&C = 1 or Z = 1&11&\tt{BMI}&N = 1\cr
+4&\tt{BHS}&C = 0&12&\tt{BGE}&N = V\cr
+5&\tt{BLO}&C = 1&13&\tt{BLT}&N ≠ V\cr
+6&\tt{BNE}&Z = 0&14&\tt{BGT}&Z = 0 and N = V\cr
+7&\tt{BEQ}&Z = 1&15&\tt{BLE}&Z = 1 or N ≠ V\cr
+\noalign{\hrule height:0.5}
+}
+}\panelgap\vtop{\hsize 200pt
+\qtitle{SYSTEM REGISTERS (SUPERVISOR STATE; MFSR, MTSR, XSR)}
+\halign{\qc\hfil#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+{\qh{SR}}&{\qh{NAME}}&{\qh{ACCESS}}&{\qh{HOLDS}}\cr
+\noalign{\hrule height:0.5}
+0&STATUS&R/W&Flags, modes, mask\cr
+1&EPC&R/W&Address to resume\cr
+2&CAUSE&R&Why the exception\cr
+3&BADVADDR&R&Fault address; call number\cr
+4&SCRATCH&R/W&Kernel stack pointer\cr
+5&ENTRYHI&R/W&Page number and ASID\cr
+6&ENTRYLO&R/W&Frame number, page bits\cr
+7&INDEX&R/W&\tt{TLBWI} slot; \tt{TLBP} result\cr
+8&RANDOM&R&\tt{TLBWR} slot\cr
+9&SID&R&Chip identification\cr
+\noalign{\hrule height:0.5}
+}
+\qnote{A write to a read-only register changes nothing and is not an error. A register number from 10 through 15 raises the illegal instruction exception. The handler's first instruction is usually \tt{XSR r15, SCRATCH}.}
+\qdia{CAUSE (SR2)}{\bitformat{32}{\bitfield{31}{11}{0}\bitfield{10}{10}{L}\bitfield{9}{9}{F}\bitfield{8}{8}{W}\bitfield{7}{5}{lvl}\bitfield{4}{0}{code}}}
+\qnote{W the faulting access was a write; F the fault was on an instruction fetch; L the \tt{SYSCALL} or \tt{BREAK} is 32 bits long (resume at EPC + 2 + 2L); lvl is the level of an interrupt.}
+\qdia{ENTRYHI (SR5)}{\bitformat{32}{\bitfield{31}{12}{VPN}\bitfield{11}{6}{0}\bitfield{5}{0}{ASID}}}
+\qdia{ENTRYLO (SR6)}{\bitformat{32}{\bitfield{31}{24}{0}\bitfield{23}{12}{PFN}\bitfield{11}{3}{0}\bitfield{2}{2}{V}\bitfield{1}{1}{W}\bitfield{0}{0}{G}}}
+\qdia{INDEX (SR7)}{\bitformat{32}{\bitfield{31}{31}{P}\bitfield{30}{5}{0}\bitfield{4}{0}{slot}}}
+\qdia{RANDOM (SR8)}{\bitformat{32}{\bitfield{31}{5}{0}\bitfield{4}{0}{slot}}}
+\qdia{SID (SR9)}{\bitformat{32}{\bitfield{31}{16}{0}\bitfield{15}{8}{0x48}\bitfield{7}{0}{revision}}}
+}\panelgap\vtop{\hsize 232pt
+\qtitle{ADDRESSING FORMS}
+\halign{\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+{\qh{FORM}}&{\qh{EFFECTIVE ADDRESS}}&{\qh{USED BY}}\cr
+\noalign{\hrule height:0.5}
+\tt{[rs + simm17]}&rs + simm17&Loads, stores, \tt{JALR}\cr
+\tt{[rs]}&rs&\tt{SWAP}, \tt{CAS}, \tt{MOVEM}\cr
+\tt{[rs]+}&rs; then rs + size&Loads, stores, \tt{MOVEM}\cr
+\tt{-[rs]}&rs − size; then rs&Loads, stores, \tt{MOVEM}\cr
+\tt{[rs + rt]}&rs + rt&\tt{LB}, \tt{LBU}\cr
+\tt{[rs + rt*2]}&rs + rt × 2&\tt{LH}, \tt{LHU}\cr
+\tt{[rs + rt*4]}&rs + rt × 4&\tt{LW}\cr
+\tt{[pc + n]}&addr + n (base r0)&Base r0 forms\cr
+\tt{[address]}&distance computed&Assembler\cr
+\tt{.+n}, \tt{.-n}&addr + 2 × off&\tt{Bcc}, \tt{DBNZ}, \tt{JAL}\cr
+\noalign{\hrule height:0.5}
+}
+\qnote{A halfword access needs an even address and a word access a multiple of 4, or the misaligned exception is raised. There is no indexed store. The 16-bit forms reach: \tt{LW}, \tt{SW} 0 to 124 from a base and 0 to 252 from r15; \tt{LBU}, \tt{SB} 0 to 7; \tt{Bcc} \textendash{}256 to +254 bytes; \tt{J} \textendash{}4 KB to +4 KB. A base of r0 is illegal with auto-modify.}
+\qtitle{EXCEPTION VECTORS}
+\halign{\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt&\qc#\hfil\hskip 2pt\vrule\cr
+\noalign{\hrule height:0.5}
+{\qh{PHYSICAL}}&{\qh{VIRTUAL}}&{\qh{TAKEN FOR}}\cr
+\noalign{\hrule height:0.5}
+0x00_0000&0x8000_0000&Reset\cr
+0x00_0040&0x8000_0040&A TLB miss (code 1) in user mode\cr
+0x00_0080&0x8000_0080&Every other exception\cr
+\noalign{\hrule height:0.5}
+}
+\qtitle{EXCEPTION CODES (CAUSE BITS 4:0)}
+\qf{0 Interrupt}{A level above the mask with E set, or a rise to level 7.}
+\qf{1 TLB miss}{No entry matches a translated address.}
+\qf{2 TLB invalid}{The matching entry has V = 0.}
+\qf{3 TLB modified}{A write to a matching entry with W = 0.}
+\qf{4 Misaligned}{A misaligned data access, or a \tt{JALR} to an odd address.}
+\qf{5 Protection}{User access to 0x8000_0000 up; any access to 0x8100_0000 up.}
+\qf{6 Bus error}{The bus error pin during the access.}
+\qf{7 Illegal instruction}{An unassigned encoding or a nonzero must-be-zero field.}
+\qf{8 Privileged instruction}{A privileged instruction in user mode.}
+\qf{9 System call}{\tt{SYSCALL \#n}.}
+\qf{10 Breakpoint}{\tt{BREAK}.}
+\qf{11 Divide by zero}{\tt{DIV}, \tt{DIVU}, \tt{REM} or \tt{REMU} with rt = 0.}
+\qf{12 Trace}{Completing an instruction that began with T = 1.}
+\qf{13 Coprocessor}{Major opcode 28.}
+\qnote{On entry: EPC is loaded; the STATUS stack is pushed; CAUSE is written (and BADVADDR for codes 1 through 6 and 9); the queue is discarded and the vector is fetched. Priority, first wins: reset, interrupt, trace, fetch faults, decode (illegal, coprocessor, privileged, system call, breakpoint), execute (misaligned \tt{JALR}, divide by zero), data access. Reset starts at 0x8000_0000 with S = 1, E = 0, T = 0, mask 7.}
+}}\caption[Card Side 3: Registers, Addressing, Exceptions]{Figure}{D-3}{Card Side 3: Registers, Addressing and Exceptions}\label{fig:cardthree}}
+\vfill\eject
