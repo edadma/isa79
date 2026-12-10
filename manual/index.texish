@@ -1,22 +1,29 @@
-// Index — the back-of-book index. Included by manual.texish after Appendix D. The marks are \index{term}
-// calls written through Sections 1 to 8 and Appendices A to D, and in the macros that set the instruction
-// pages and the summary tables; texish gathers them into the list "idx", sorted, with the folios of the
-// pages they fell on, and \indexlist replays the list through indexformat below. The index is unnumbered
-// back matter: its folios are Index-1, Index-2, ..., its running head is INDEX, and it has no edge tab,
-// because the twelve slots of the edge are the twelve numbered parts.
+// Index — the back-of-book index. Included by manual.texish after Appendix E. The marks are \index{term}
+// calls in makeindex syntax written through Sections 1 to 8 and Appendices A to E, and in the macros that
+// set the instruction pages and the summary tables; texish gathers them and \printindex sets the list in
+// two flowing columns. The index is unnumbered back matter: its folios are Index-1, Index-2, ..., its
+// running head is INDEX, and it has no edge tab, because the slots of the edge are the numbered parts.
+//
+// An instruction mnemonic prints in mono wherever it is indexed, so the marks stay plain \index{ADD}
+// and \indexformat chooses the face: a term that is a mnemonic, listed in \mnemonics, is set in \tt.
 
 \section{Index}{Index}
 \def footline {\footrule{\thepage}}
 
-\hrule height:2\vskip 16pt
-\centerline{\sansbold{17}INDEX}\addcontentsline{toc}{1}{Index}{Index}
-\vskip 12pt\hrule height:0.6\vskip 14pt
+\def mnemonics {ADD ADDC ADDI ADDPC AND ANDI Bcc BEQ BGE BGT BHI BHS BLE BLO BLS BLT BMI BNE BPL BRA BRN BVC BVS BREAK CALL CAS CLZ CMP CMPI COP DBNZ DIV DIVU ERET J JAL JALR JR LA LB LBU LH LHU LI LINK LUI LW MFSR MOVEM MTSR MUL MULH MULHU MV OR ORI REM REMU RET SB SEXTB SEXTH SH SLL SLLI SLT SLTI SLTIU SLTU SRA SRAI SRL SRLI SUB SUBC SW SWAP SYSCALL TLBP TLBWI TLBWR TST UNLK WAIT XOR XORI XSR ZEXTB ZEXTH}
 
-// One entry: a letter heading when the first letter changes, then the term and its folios, the turnover
-// lines hung one em.
-\set lastletter {}
-\def indexformat lvl num ttl pg {\set cur {\upcase{\nth{\ttl}{1}}}\if {\= {\cur}{\lastletter}}\else\global\set lastletter {\cur}\par\vskip 6pt\noindent{\sansbold{10}\cur}\par\nobreak\vskip 2pt\fi\par\noindent\hangindent 1em \hangafter 1 \ttl, \pg}
+// The heading: the rules and the title the manual's other heads use, and the contents entry.
+\def indexheading {\hrule height:2\vskip 16pt\centerline{\sansbold{17}INDEX}\addcontentsline{toc}{1}{Index}{Index}\vskip 12pt\hrule height:0.6\vskip 6pt}
 
+// A letter heading is sans bold like the manual's heads, kept with its first entry.
+\def indexgroup g {\par\set leftskip {0}\vskip 7pt plus 3pt\noindent{\sansbold{10}\g}\par\nobreak\vskip 1pt}
+
+// One entry: the term in the text face (mono for a mnemonic), then its pages; a subentry steps in.
+\def indexterm t {\if {\indexof{\seq{\mnemonics}}{\t}}\tt{\t}\else\t\fi}
+\def indexformat lvl num ttl pg {\par\set leftskip {\calc{(\lvl - 1) * indexindent}}\hangindent{\indexhang}\noindent\indexterm{\ttl}\if {\= {\pg} {}}\else, \pg\fi}
+
+\set indexcolumns {2}
+\set indexindent {9}
+\set indexhang {12}
 {\font noto 8 regular\set baselineskip {10}\set parskip {0pt}\set parindent {0}
-\columns gap:18pt {2}{\indexlist{idx}{indexformat}\par}}
-\vfill\eject
+\printindex}
