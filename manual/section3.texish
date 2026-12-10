@@ -117,11 +117,12 @@ The forms exist for \tt{LB}, \tt{LBU}, \tt{LH}, \tt{LHU} and \tt{LW}, and for \t
 and \tt{SB}. \tt{MOVEM} has the same two modes for a list of registers, in which the base moves by 4 for each
 register in the list. These rules hold for every load and store:
 
-\par\hbox to:18pt{}A base of r0 is illegal, because the program counter cannot be written back.
-\par\hbox to:18pt{}The base register is updated only when the access completes. A fault, including a page fault, changes nothing, and the instruction restarts cleanly.
-\par\hbox to:18pt{}A load into its own base, as in \tt{LW r5, [r5]+}, leaves the loaded value in r5; the increment is lost.
-\par\hbox to:18pt{}A store of its own base, as in \tt{SW r5, -[r5]}, stores the value r5 held before the instruction.
-\par\hbox to:18pt{}Loads set N and Z from the value written to the register; stores change no flags.
+\def lsrule {\par\noindent\hangindent 18pt \hangafter 1 \hbox to:18pt{\textendash\hfil}\ignorespaces}
+\lsrule A base of r0 is illegal, because the program counter cannot be written back.
+\lsrule The base register is updated only when the access completes. A fault, including a page fault, changes nothing, and the instruction restarts cleanly.
+\lsrule A load into its own base, as in \tt{LW r5, [r5]+}, leaves the loaded value in r5; the increment is lost.
+\lsrule A store of its own base, as in \tt{SW r5, -[r5]}, stores the value r5 held before the instruction.
+\lsrule Loads set N and Z from the value written to the register; stores change no flags.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr

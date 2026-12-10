@@ -8,9 +8,8 @@ contents page are the director's to reconcile; report the number of pages your p
 
 ## Building
 
-Render from this directory with `texish manual.texish`. The manual needs texish 0.32.4 or later: 0.32.3
-cannot set `&` and `#` in an included file. Until 0.32.4 is released, use a texish built from its
-`dev` branch.
+Render from this directory with `texish manual.texish`. The manual needs texish 0.32.4 or later
+(`brew upgrade edadma/tap/texish`).
 
 `formats.texish` is generated and git-ignored. Regenerate it from the repo root with
 `sysl run -p mangen --bin k48mangen . -- manual/formats.texish`, under marshal. Look at your pages
