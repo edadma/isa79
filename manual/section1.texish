@@ -172,16 +172,16 @@ them are listed in Appendix \ref{app:pins}. An active-low signal is asserted at 
 high for a read. Every output marked three-state floats while another device holds the bus.
 
 \medskip
-\set cx {170}\set cr {283}
+\set cx {160}\set cr {273}
 \def ahR x y {\line{\calc{\x - 4} \calc{\y + 2.5} \x \y}\line{\calc{\x - 4} \calc{\y - 2.5} \x \y}}
 \def ahL x y {\line{\calc{\x + 4} \calc{\y + 2.5} \x \y}\line{\calc{\x + 4} \calc{\y - 2.5} \x \y}}
-\def lgroup y name sigs {\at anchor:east {105 \calc{\y + 13}}{{\sansbold{7.5}\name}}\at anchor:east {105 \calc{\y + 5}}{{\sansreg{6.5}\sigs}}}
-\def rgroup y name sigs {\at anchor:west {350 \calc{\y + 13}}{{\sansbold{7.5}\name}}\at anchor:west {350 \calc{\y + 5}}{{\sansreg{6.5}\sigs}}}
-\def lout y {\line{110 \y \cx \y}\ahL{110}{\y}}
-\def lin y {\line{110 \y \cx \y}\ahR{\cx}{\y}}
-\def lbi y {\line{110 \y \cx \y}\ahL{110}{\y}\ahR{\cx}{\y}}
-\def rout y {\line{\cr \y 343 \y}\ahR{343}{\y}}
-\def rin y {\line{\cr \y 343 \y}\ahL{\cr}{\y}}
+\def lgroup y name sigs {\at anchor:east {110 \calc{\y + 13}}{{\sansbold{7.5}\name}}\at anchor:east {110 \calc{\y + 5}}{{\sansreg{6.5}\sigs}}}
+\def rgroup y name sigs {\at anchor:west {325 \calc{\y + 13}}{{\sansbold{7.5}\name}}\at anchor:west {325 \calc{\y + 5}}{{\sansreg{6.5}\sigs}}}
+\def lout y {\line{115 \y \cx \y}\ahL{115}{\y}}
+\def lin y {\line{115 \y \cx \y}\ahR{\cx}{\y}}
+\def lbi y {\line{115 \y \cx \y}\ahL{115}{\y}\ahR{\cx}{\y}}
+\def rout y {\line{\cr \y 318 \y}\ahR{318}{\y}}
+\def rin y {\line{\cr \y 318 \y}\ahL{\cr}{\y}}
 \centerline{\picture width:\hsize height:272 {
   \stroke{black}\nofill\linewidth{0.6}
   \rect{\cx 4 \calc{cr - cx} 264}
@@ -193,13 +193,13 @@ high for a read. Every output marked three-state floats while another device hol
   \lgroup{156}{DATA BUS}{D15\textendash{}D0 (16)}\lbi{156}
   \lgroup{114}{PROCESSOR STATUS}{SUP, PRG (2)}\lout{114}
   \lgroup{72}{LOCKED AND WORD ACCESS}{LOCK, WORD (2)}\lout{72}
-  \lgroup{30}{RESERVED}{TWO PINS, NOT CONNECTED}\dash{3 2}\line{110 30 \cx 30}\linetype{solid}
+  \lgroup{30}{RESERVED}{TWO PINS, NOT CONNECTED}\dash{3 2}\line{115 30 \cx 30}\linetype{solid}
   \rgroup{240}{ASYNCHRONOUS BUS CONTROL}{AS, R/W (OUT)  DTACK (IN)}\rout{244}\rin{236}
   \rgroup{198}{BUS ARBITRATION}{BG (OUT)  BR, BGACK (IN)}\rout{202}\rin{194}
   \rgroup{156}{INTERRUPT REQUEST}{IPL2\textendash{}IPL0 (3)}\rin{156}
   \rgroup{114}{SYSTEM CONTROL}{RESET, HALT, BERR (3)}\rin{114}
   \rgroup{72}{CLOCK}{CLK}\rin{72}
-  \rgroup{30}{POWER}{VCC (2), GND (2)}\line{\cr 30 343 30}
+  \rgroup{30}{POWER}{VCC (2), GND (2)}\line{\cr 30 318 30}
 }}
 \caption{Figure}{1-2}{Input and Output Signals}\label{fig:signals}
 

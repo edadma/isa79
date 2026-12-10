@@ -29,8 +29,9 @@ processor's address space.
 The code of an exception is written to CAUSE when the processor takes it. Table \ref{tab:codes} gives, for each
 code, the exception, the virtual address of the vector that the processor takes, and the cause. Codes
 14 through 31 are reserved. BADVADDR receives the faulting virtual address for codes 1 through 6, and
-the number of the call for code 9; for every other code it is not written. Paragraph 5.2 gives the
-priority of the exceptions.
+the number of the call for code 9; for every other code it is not written. An invalid field, for code
+7, is a nonzero must-be-zero field, a bit field that runs past bit 31, or a negative \tt{CASE} bound.
+Paragraph 5.2 gives the priority of the exceptions.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -44,7 +45,7 @@ priority of the exceptions.
 4&Misaligned&0x8000_0080&A misaligned data access, or a \tt{JALR} to an odd address\cr
 5&Protection&0x8000_0080&User access to 0x8000_0000 up; any access to 0x8100_0000 up\cr
 6&Bus error&0x8000_0080&The bus error pin during the access\cr
-7&Illegal instruction&0x8000_0080&An unassigned encoding, a nonzero must-be-zero field, a bit field past bit 31 or a negative \tt{CASE} bound\cr
+7&Illegal instruction&0x8000_0080&An unassigned encoding or an invalid field\cr
 8&Privileged instruction&0x8000_0080&A privileged instruction in user mode\cr
 9&System call&0x8000_0080&\tt{SYSCALL \#n}\cr
 10&Breakpoint&0x8000_0080&\tt{BREAK}\cr

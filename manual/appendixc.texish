@@ -46,17 +46,17 @@ Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their 
 4&D1&Bidirectional, three-state&\textendash&Data bit 1\cr
 5&D0&Bidirectional, three-state&\textendash&Data bit 0\cr
 6&AS&Out, three-state&Low&Address strobe: the address and status pins are valid\cr
-7&UDS&Out, three-state&Low&Upper data strobe: D15\textendash{}D8, the byte at the odd address\cr
-8&LDS&Out, three-state&Low&Lower data strobe: D7\textendash{}D0, the byte at the even address\cr
+7&UDS&Out, three-state&Low&Upper data strobe: D15\textendash{}D8, the odd byte\cr
+8&LDS&Out, three-state&Low&Lower data strobe: D7\textendash{}D0, the even byte\cr
 9&R/W&Out, three-state&High = read&Direction of the transfer\cr
 10&DTACK&In&Low&Data transfer acknowledge: the cycle may end\cr
-11&BG&Out&Low&Bus grant: the chip will release the bus when AS negates\cr
+11&BG&Out&Low&Bus grant: the chip releases the bus when AS negates\cr
 12&BGACK&In&Low&Bus grant acknowledge: another master holds the bus\cr
 13&BR&In&Low&Bus request from another master\cr
 14&VCC&Power&\textendash&+5 V\cr
 15&CLK&In&\textendash&Clock, 8 MHz, TTL level\cr
 16&GND&Ground&\textendash&Ground\cr
-17&HALT&In&Low&Stop at the end of the current bus cycle; with RESET, reset\cr
+17&HALT&In&Low&Stop after the current bus cycle; with RESET, reset\cr
 18&RESET&In&Low&With HALT, reset the chip\cr
 19&LOCK&Out, three-state&Low&A \tt{SWAP} or \tt{CAS} sequence is in progress\cr
 20&NC&\textendash&\textendash&Reserved for a coprocessor interface; not connected\cr

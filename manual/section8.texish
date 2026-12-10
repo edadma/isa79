@@ -78,7 +78,7 @@ pc&Address of the instruction&Used for r0 as a base, and by \tt{ADDPC}.\cr
 + \textendash{} × ÷&Add, subtract, multiply, divide&\cr
 \&  |  ^&Bitwise AND, OR, exclusive OR&\cr
 << >>&Shift left, shift right&\cr
-rotated left, rotated right&Rotate&Each bit shifted out at one end re-enters at the other.\cr
+rotated left, rotated right&Rotate&A bit leaving one end enters at the other.\cr
 NOT&Complement&Of a single bit.\cr
 mod&Remainder of unsigned division&\cr
 x[h:l]&Bits h to l of x&Bits are numbered from 0, the low bit.\cr

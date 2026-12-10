@@ -299,7 +299,8 @@ bit 0 set raises the misaligned exception on the \tt{JALR}, and rd is not writte
 \mrow{DBNZ rd, target}{rd \larrow{} rd − 1; if rd ≠ 0: PC \larrow{} addr + 2 × off21}{\nf}
 \mrow{JAL rd, target}{rd \larrow{} addr + len; PC \larrow{} addr + 2 × off21}{\nf}
 \mrow{JALR rd, [rs + simm17]}{target \larrow{} rs + simm17; rd \larrow{} addr + len; PC \larrow{} target}{\nf}
-\mrow{CASE rs, bound}{if rs ≤ bound, unsigned: PC \larrow{} addr + 2 × sext(half[addr + 4 + 2 × rs]); else PC \larrow{} addr + 4 + 2 × (bound + 1)}{\nf}
+\mrow{CASE rs, bound}{if rs ≤ bound, unsigned: PC \larrow{} addr + 2 × sext(half[addr + 4 + 2 × rs])}{\nf}
+\mrow{}{else: PC \larrow{} addr + 4 + 2 × (bound + 1)}{}
 \mrow{J target}{\tt{JAL r0, target}}{\nf}
 \mrow{CALL target}{\tt{JAL r14, target}}{\nf}
 \mrow{JR rs}{\tt{JALR r0, [rs]}}{\nf}

@@ -74,9 +74,11 @@ saved EPC destroys it, and the first exception can no longer be resumed.
 
 \para{5.2}{Exception Causes and Priority}\label{para:causes}\index{exceptions}\index{exception codes}\index{exceptions!causes}\index{exceptions!priority}\index{priority of exceptions}\index{interrupts!exception}\index{TLB!miss exception}\index{TLB!invalid exception}\index{TLB!modified exception}\index{misaligned exception}\index{protection exception}\index{bus error exception}\index{illegal instruction exception}\index{privileged instruction exception}\index{system call exception}\index{breakpoint exception}\index{divide by zero exception}\index{trace exception}\index{coprocessor exception}\index{reserved exception codes}\index{BADVADDR}\index{CAUSE}\index{CAUSE!W bit}\index{CAUSE!F bit}\index{MOVEM}\index{JALR}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{SYSCALL}\index{BREAK}\index{major opcode 28}\index{instruction fetch}\index{data access}
 Table \ref{tab:excodes} lists the exceptions. Codes 14 through 31 are reserved. BADVADDR receives the faulting
-virtual address when the table says Address, and the number of the call for a system call; for every
+virtual address when the table says Address, and the number of the call, zero-extended, for a system call; for every
 other exception it is not written. CAUSE also records, in the W and F bits, whether the access was a
-write and whether it was an instruction fetch (Figure \ref{fig:cause}).
+write and whether it was an instruction fetch (Figure \ref{fig:cause}). An invalid field, for the
+illegal instruction exception, is a nonzero must-be-zero field, a bit field that runs past bit 31, or a
+negative \tt{CASE} bound.
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -90,9 +92,9 @@ write and whether it was an instruction fetch (Figure \ref{fig:cause}).
 4&Misaligned&A misaligned data access, or a \tt{JALR} to an odd address&Address\cr
 5&Protection&User access to 0x8000_0000 up; any access to 0x8100_0000 up&Address\cr
 6&Bus error&The bus error pin during the access&Address\cr
-7&Illegal instruction&An unassigned encoding, a nonzero must-be-zero field, a bit field past bit 31 or a negative \tt{CASE} bound&Not written\cr
+7&Illegal instruction&An unassigned encoding or an invalid field&Not written\cr
 8&Privileged instruction&A privileged instruction in user mode&Not written\cr
-9&System call&\tt{SYSCALL \#n}&n, zero-extended\cr
+9&System call&\tt{SYSCALL \#n}&n\cr
 10&Breakpoint&\tt{BREAK}&Not written\cr
 11&Divide by zero&\tt{DIV}, \tt{DIVU}, \tt{REM} or \tt{REMU} with rt = 0&Not written\cr
 12&Trace&Completing an instruction that began with T = 1&Not written\cr
