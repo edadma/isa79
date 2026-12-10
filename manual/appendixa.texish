@@ -13,7 +13,7 @@ and the map. The value 11 marks a 32-bit instruction, which Table \ref{tab:major
 which Tables \ref{tab:quadzeromap}, \ref{tab:quadonemap} and \ref{tab:quadtwomap} read by the operation field, bits 6:2, called op5, and by bit 15, called
 x.
 
-\def mapcell n t {\rect{\calc{12 + 107 * floor(\n / 8)} \calc{100 - 14 * (\n % 8)} 107 14}\at anchor:west {\calc{16 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{34 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansreg{7}\mono{\t}}}}
+\def mapcell n t {\rect{\calc{12 + 107 * floor(\n / 8)} \calc{100 - 14 * (\n % 8)} 107 14}\at anchor:east {\calc{28 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{34 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansreg{7}\mono{\t}}}}
 \def mapmajor n t {\mapcell{\n}{\t}}
 \def mapfunc n t {\mapcell{\n}{\t}}
 \def mapsysfunc n t {\mapcell{\n}{\t}}
@@ -54,8 +54,8 @@ rotates and bit operations. In major opcode 30 the operation in bits 26:25 is 0 
 }}
 \caption{Table}{A-3}{Function Map of Major Opcode 27 (SYS)}\label{tab:sysmap}\index{function map}\index{SYSCALL}\index{BREAK}\index{ERET}\index{WAIT}\index{MFSR}\index{MTSR}\index{XSR}\index{TLBP}\index{TLBWI}\index{TLBWR}\index{SWAP}\index{CAS}\index{atomic operations}
 
-\def quadhead x {\at anchor:west {\calc{\x + 4} 220}{{\sansbold{6.5}OP5}}\at anchor:west {\calc{\x + 24} 220}{{\sansbold{6.5}X = 0}}\at anchor:west {\calc{\x + 112} 220}{{\sansbold{6.5}X = 1}}}
-\def mapquad n a b {\rect{\calc{12 + 214 * floor(\n / 16)} \calc{200 - 12 * (\n % 16)} 214 12}\at anchor:west {\calc{16 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{36 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\a}}}\at anchor:west {\calc{124 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\b}}}}
+\def quadhead x {\at anchor:west {\calc{\x + 4} 200}{{\sansbold{6.5}OP5}}\at anchor:west {\calc{\x + 24} 200}{{\sansbold{6.5}X = 0}}\at anchor:west {\calc{\x + 112} 200}{{\sansbold{6.5}X = 1}}}
+\def mapquad n a b {\rect{\calc{12 + 214 * floor(\n / 16)} \calc{180 - 12 * (\n % 16)} 214 12}\at anchor:east {\calc{30 + 214 * floor(\n / 16)} \calc{186 - 12 * (\n % 16)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{36 + 214 * floor(\n / 16)} \calc{186 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\a}}}\at anchor:west {\calc{124 + 214 * floor(\n / 16)} \calc{186 - 12 * (\n % 16)}}{{\sansreg{7}\mono{\b}}}}
 
 \para{A.3}{The 16-Bit Quadrants}\label{para:opquad}\index{quadrants|bold}\index{quadrant 0}\index{quadrant 1}\index{quadrant 2}\index{op5 field}\index{x bit}\index{forms!16-bit}\index{opcode map}
 In a 16-bit instruction bits 6:2 hold op5, bit 15 holds x, and the remaining bits hold registers and
@@ -65,8 +65,8 @@ of its immediate value. Op5 values 0 through 15 are in the left half of each tab
 in the right half. In quadrant 1 the values 28 and 29 are the bit operations; the values 7, 17, 30 and 31 are not assigned.
 
 \medskip
-Quadrant 0, bits 1:0 = 00. Bit 15 selects the load or the store, and op5 is the scaled offset.\par\smallskip
-\centerline{\picture width:\hsize height:226 {
+Quadrant 0, bits 1:0 = 00. Bit 15 selects the load or the store, and op5 is the scaled offset.\par\nobreak\smallskip
+\centerline{\picture width:\hsize height:206 {
   \stroke{black}\nofill\linewidth{0.6}
   \quadhead{12}\quadhead{226}
   \mapquadzero
@@ -74,16 +74,16 @@ Quadrant 0, bits 1:0 = 00. Bit 15 selects the load or the store, and op5 is the 
 \caption{Table}{A-4}{Quadrant 0 Map}\label{tab:quadzeromap}
 \vfill\eject
 
-Quadrant 1, bits 1:0 = 01. The one-register group is the instruction with op5 = 6 and x = 0; the sub-operation is in bits 14:11.\par\smallskip
-\centerline{\picture width:\hsize height:226 {
+Quadrant 1, bits 1:0 = 01. The one-register group is the instruction with op5 = 6 and x = 0; the sub-operation is in bits 14:11.\par\nobreak\smallskip
+\centerline{\picture width:\hsize height:206 {
   \stroke{black}\nofill\linewidth{0.6}
   \quadhead{12}\quadhead{226}
   \mapquadone
 }}
 \caption{Table}{A-5}{Quadrant 1 Map}\label{tab:quadonemap}
 
-Quadrant 2, bits 1:0 = 10. The conditional branches, the jumps and the system call have no x = 1 form; x is part of the immediate value.\par\smallskip
-\centerline{\picture width:\hsize height:226 {
+Quadrant 2, bits 1:0 = 10. The conditional branches, the jumps and the system call have no x = 1 form; x is part of the immediate value.\par\nobreak\smallskip
+\centerline{\picture width:\hsize height:206 {
   \stroke{black}\nofill\linewidth{0.6}
   \quadhead{12}\quadhead{226}
   \mapquadtwo

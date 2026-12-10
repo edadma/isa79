@@ -99,7 +99,7 @@
 // A caption, "Figure 6-1. Address Map": the kind (Figure or Table), the number and the title. The
 // number is the one a following \label binds, and the caption files itself into "lof" (a figure) or
 // "lot" (a table) under the optional short title, or the title when none is given.
-\def caption [short:] kind n t {\set currentlabel {\n}\set currentlabeltype {\kind}\set currentlabelname {\t}\par\smallskip\centerline{\sansbold{8.5}\kind{} \n. \t\addcontentsline{\if {\= {\kind} {Figure}}lof\else lot\fi}{1}{\n}{\if {\short}\short\else\t\fi}}\medskip}
+\def caption [short:] kind n t {\set currentlabel {\n}\set currentlabeltype {\kind}\set currentlabelname {\t}\par\nobreak\smallskip\centerline{\sansbold{8.5}\kind{} \n. \t\addcontentsline{\if {\= {\kind} {Figure}}lof\else lot\fi}{1}{\n}{\if {\short}\short\else\t\fi}}\medskip}
 
 // ===== Instruction formats ================================================================
 // formats.texish defines each format as \bitformat{width}{cells}; the cells are \bitfield{hi}{lo}
