@@ -5,6 +5,115 @@
 
 \appendixopener{C}{Pin Assignments}
 
-// To be written.
+The processor is housed in a 64-pin dual in-line package. Figure C-1 shows the package. Pin 1 is at the
+top left, and the numbering runs counter-clockwise: down the left side to pin 32, and up the right side
+to pin 64. The notch marks the top of the package.
+
+The pinout follows that of the 68000 wherever a signal is shared, pin for pin. An active-low signal is
+asserted at the low level. R/W is high for a read. Every pin marked three-state floats while another
+master holds the bus. Pins 20 and 21 are reserved for a coprocessor interface and are not connected.
+
+\def pl n t {\at anchor:east {154 \calc{404 - 12 * (\n - 1)}}{{\sansbold{7}\t}}\line{158 \calc{404 - 12 * (\n - 1)} 170 \calc{404 - 12 * (\n - 1)}}\at anchor:west {174 \calc{404 - 12 * (\n - 1)}}{{\sansreg{6}\n}}}
+\def pr n t {\at anchor:west {306 \calc{404 - 12 * (64 - \n)}}{{\sansbold{7}\t}}\line{290 \calc{404 - 12 * (64 - \n)} 302 \calc{404 - 12 * (64 - \n)}}\at anchor:east {286 \calc{404 - 12 * (64 - \n)}}{{\sansreg{6}\n}}}
+
+\medskip
+\centerline{\picture width:\hsize height:416 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \line{170 0 170 410}\line{290 0 290 410}\line{170 0 290 0}
+  \line{170 410 220 410}\line{240 410 290 410}\line{220 410 225 402}\line{240 410 235 402}\line{225 402 235 402}
+  \pl{1}{D4}\pl{2}{D3}\pl{3}{D2}\pl{4}{D1}\pl{5}{D0}\pl{6}{AS}\pl{7}{UDS}\pl{8}{LDS}
+  \pl{9}{R/W}\pl{10}{DTACK}\pl{11}{BG}\pl{12}{BGACK}\pl{13}{BR}\pl{14}{VCC}\pl{15}{CLK}\pl{16}{GND}
+  \pl{17}{HALT}\pl{18}{RESET}\pl{19}{LOCK}\pl{20}{NC}\pl{21}{NC}\pl{22}{BERR}\pl{23}{IPL2}\pl{24}{IPL1}
+  \pl{25}{IPL0}\pl{26}{SUP}\pl{27}{PRG}\pl{28}{WORD}\pl{29}{A1}\pl{30}{A2}\pl{31}{A3}\pl{32}{A4}
+  \pr{33}{A5}\pr{34}{A6}\pr{35}{A7}\pr{36}{A8}\pr{37}{A9}\pr{38}{A10}\pr{39}{A11}\pr{40}{A12}
+  \pr{41}{A13}\pr{42}{A14}\pr{43}{A15}\pr{44}{A16}\pr{45}{A17}\pr{46}{A18}\pr{47}{A19}\pr{48}{A20}
+  \pr{49}{VCC}\pr{50}{A21}\pr{51}{A22}\pr{52}{A23}\pr{53}{GND}\pr{54}{D15}\pr{55}{D14}\pr{56}{D13}
+  \pr{57}{D12}\pr{58}{D11}\pr{59}{D10}\pr{60}{D9}\pr{61}{D8}\pr{62}{D7}\pr{63}{D6}\pr{64}{D5}
+}}
+\caption{Figure C-1. Pin Assignments}
 \vfill\eject
 
+Tables C-1 and C-2 give the pins in order of their numbers.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}PIN}&{\sansbold{7.5}NAME}&{\sansbold{7.5}DIRECTION}&{\sansbold{7.5}ACTIVE}&{\sansbold{7.5}FUNCTION}\cr
+\noalign{\hrule height:0.6}
+1&D4&Bidirectional, three-state&\textendash&Data bit 4\cr
+2&D3&Bidirectional, three-state&\textendash&Data bit 3\cr
+3&D2&Bidirectional, three-state&\textendash&Data bit 2\cr
+4&D1&Bidirectional, three-state&\textendash&Data bit 1\cr
+5&D0&Bidirectional, three-state&\textendash&Data bit 0\cr
+6&AS&Out, three-state&Low&Address strobe: the address and status pins are valid\cr
+7&UDS&Out, three-state&Low&Upper data strobe: D15\textendash D8, the byte at the odd address\cr
+8&LDS&Out, three-state&Low&Lower data strobe: D7\textendash D0, the byte at the even address\cr
+9&R/W&Out, three-state&High = read&Direction of the transfer\cr
+10&DTACK&In&Low&Data transfer acknowledge: the cycle may end\cr
+11&BG&Out&Low&Bus grant: the chip will release the bus when AS negates\cr
+12&BGACK&In&Low&Bus grant acknowledge: another master holds the bus\cr
+13&BR&In&Low&Bus request from another master\cr
+14&VCC&Power&\textendash&+5 V\cr
+15&CLK&In&\textendash&Clock, 8 MHz, TTL level\cr
+16&GND&Ground&\textendash&Ground\cr
+17&HALT&In&Low&Stop at the end of the current bus cycle; with RESET, reset\cr
+18&RESET&In&Low&With HALT, reset the chip\cr
+19&LOCK&Out, three-state&Low&A SWAP or CAS sequence is in progress\cr
+20&NC&\textendash&\textendash&Reserved for a coprocessor interface; not connected\cr
+21&NC&\textendash&\textendash&Reserved for a coprocessor interface; not connected\cr
+22&BERR&In&Low&Bus error: end the cycle and raise exception 6\cr
+23&IPL2&In&Low&Interrupt level, bit 2\cr
+24&IPL1&In&Low&Interrupt level, bit 1\cr
+25&IPL0&In&Low&Interrupt level, bit 0\cr
+26&SUP&Out, three-state&High&The access is made in supervisor mode\cr
+27&PRG&Out, three-state&High&The access is an instruction fetch\cr
+28&WORD&Out, three-state&Low&This halfword is half of a word access\cr
+29&A1&Out, three-state&\textendash&Address bit 1\cr
+30&A2&Out, three-state&\textendash&Address bit 2\cr
+31&A3&Out, three-state&\textendash&Address bit 3\cr
+32&A4&Out, three-state&\textendash&Address bit 4\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table C-1. Pins 1 through 32}
+\vfill\eject
+
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}PIN}&{\sansbold{7.5}NAME}&{\sansbold{7.5}DIRECTION}&{\sansbold{7.5}ACTIVE}&{\sansbold{7.5}FUNCTION}\cr
+\noalign{\hrule height:0.6}
+33&A5&Out, three-state&\textendash&Address bit 5\cr
+34&A6&Out, three-state&\textendash&Address bit 6\cr
+35&A7&Out, three-state&\textendash&Address bit 7\cr
+36&A8&Out, three-state&\textendash&Address bit 8\cr
+37&A9&Out, three-state&\textendash&Address bit 9\cr
+38&A10&Out, three-state&\textendash&Address bit 10\cr
+39&A11&Out, three-state&\textendash&Address bit 11\cr
+40&A12&Out, three-state&\textendash&Address bit 12\cr
+41&A13&Out, three-state&\textendash&Address bit 13\cr
+42&A14&Out, three-state&\textendash&Address bit 14\cr
+43&A15&Out, three-state&\textendash&Address bit 15\cr
+44&A16&Out, three-state&\textendash&Address bit 16\cr
+45&A17&Out, three-state&\textendash&Address bit 17\cr
+46&A18&Out, three-state&\textendash&Address bit 18\cr
+47&A19&Out, three-state&\textendash&Address bit 19\cr
+48&A20&Out, three-state&\textendash&Address bit 20\cr
+49&VCC&Power&\textendash&+5 V\cr
+50&A21&Out, three-state&\textendash&Address bit 21\cr
+51&A22&Out, three-state&\textendash&Address bit 22\cr
+52&A23&Out, three-state&\textendash&Address bit 23\cr
+53&GND&Ground&\textendash&Ground\cr
+54&D15&Bidirectional, three-state&\textendash&Data bit 15\cr
+55&D14&Bidirectional, three-state&\textendash&Data bit 14\cr
+56&D13&Bidirectional, three-state&\textendash&Data bit 13\cr
+57&D12&Bidirectional, three-state&\textendash&Data bit 12\cr
+58&D11&Bidirectional, three-state&\textendash&Data bit 11\cr
+59&D10&Bidirectional, three-state&\textendash&Data bit 10\cr
+60&D9&Bidirectional, three-state&\textendash&Data bit 9\cr
+61&D8&Bidirectional, three-state&\textendash&Data bit 8\cr
+62&D7&Bidirectional, three-state&\textendash&Data bit 7\cr
+63&D6&Bidirectional, three-state&\textendash&Data bit 6\cr
+64&D5&Bidirectional, three-state&\textendash&Data bit 5\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table C-2. Pins 33 through 64}
+\vfill\eject

@@ -5,6 +5,85 @@
 
 \appendixopener{A}{Opcode Map}
 
-// To be written.
+This appendix maps every encoding of the processor to its instruction. The maps are read off the
+instruction decoder, so a slot that no instruction occupies is shown as a dash and raises an illegal
+instruction exception (Section 5). Bits 1:0 of the first halfword of an instruction select the length
+and the map. The value 11 marks a 32-bit instruction, which Table A-1 reads by its major opcode, bits
+6:2. The values 00, 01 and 10 mark the three 16-bit quadrants, quadrant 0, quadrant 1 and quadrant 2,
+which Tables A-4, A-5 and A-6 read by the operation field, bits 6:2, called op5, and by bit 15, called
+x.
+
+\def mapcell n t {\rect{\calc{12 + 107 * floor(\n / 8)} \calc{100 - 14 * (\n % 8)} 107 14}\at anchor:west {\calc{16 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{34 + 107 * floor(\n / 8)} \calc{107 - 14 * (\n % 8)}}{{\sansbold{7}\t}}}
+\def mapmajor n t {\mapcell{\n}{\t}}
+\def mapfunc n t {\mapcell{\n}{\t}}
+\def mapsysfunc n t {\mapcell{\n}{\t}}
+
+\para{A.1}{Major Opcodes}
+Table A-1 gives the instruction for each value of the major opcode, bits 6:2 of a 32-bit instruction.
+The values run down each column of eight and then across, so that the value in a cell is its major
+opcode. Major opcode 0 (OP) selects the register operations of Table A-2, and major opcode 27 (SYS)
+the operations of Table A-3. Major opcode 28 (COP) raises the coprocessor exception, and the values 29
+through 31 are not assigned.
+
+\medskip
+\centerline{\picture width:\hsize height:116 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \mapmajors
+}}
+\caption{Table A-1. Major Opcode Map}
+
+\para{A.2}{Function Fields}
+The R format carries a 13-bit function field in bits 31:19. Table A-2 gives the operation selected by
+each function value of major opcode 0, and Table A-3 the operation selected by each function value of
+major opcode 27. A value that the tables show as a dash is not assigned.
+
+\medskip
+\centerline{\picture width:\hsize height:116 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \mapfuncs
+}}
+\caption{Table A-2. Function Map of Major Opcode 0 (OP)}
+
+\medskip
+\centerline{\picture width:\hsize height:116 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \mapsysfuncs
+}}
+\caption{Table A-3. Function Map of Major Opcode 27 (SYS)}
+
+\def quadhead x {\at anchor:west {\calc{\x + 4} 220}{{\sansbold{6.5}OP5}}\at anchor:west {\calc{\x + 24} 220}{{\sansbold{6.5}X = 0}}\at anchor:west {\calc{\x + 112} 220}{{\sansbold{6.5}X = 1}}}
+\def mapquad n a b {\rect{\calc{12 + 214 * floor(\n / 16)} \calc{200 - 12 * (\n % 16)} 214 12}\at anchor:west {\calc{16 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansreg{5.5}\n}}\at anchor:west {\calc{36 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansbold{7}\a}}\at anchor:west {\calc{124 + 214 * floor(\n / 16)} \calc{206 - 12 * (\n % 16)}}{{\sansbold{7}\b}}}
+
+\para{A.3}{The 16-Bit Quadrants}
+In a 16-bit instruction bits 6:2 hold op5, bit 15 holds x, and the remaining bits hold registers and
+immediate values. Each of Tables A-4, A-5 and A-6 gives, for each value of op5, the instruction
+selected when x is 0 and when x is 1. Where the same instruction appears under both values, x is a bit
+of its immediate value. Op5 values 0 through 15 are in the left half of each table and 16 through 31
+in the right half.
+
+\medskip
+Quadrant 0, bits 1:0 = 00. Bit 15 selects the load or the store, and op5 is the scaled offset.\par\smallskip
+\centerline{\picture width:\hsize height:226 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \quadhead{12}\quadhead{226}
+  \mapquadzero
+}}
+\caption{Table A-4. Quadrant 0 Map}
 \vfill\eject
 
+Quadrant 1, bits 1:0 = 01. The one-register group is the instruction with op5 = 6 and x = 0; the sub-operation is in bits 14:11.\par\smallskip
+\centerline{\picture width:\hsize height:226 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \quadhead{12}\quadhead{226}
+  \mapquadone
+}}
+\caption{Table A-5. Quadrant 1 Map}
+
+Quadrant 2, bits 1:0 = 10. The conditional branches, the jumps and the system call have no x = 1 form; x is part of the immediate value.\par\smallskip
+\centerline{\picture width:\hsize height:226 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \quadhead{12}\quadhead{226}
+  \mapquadtwo
+}}
+\caption{Table A-6. Quadrant 2 Map}
+\vfill\eject

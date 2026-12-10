@@ -5,6 +5,56 @@
 
 \appendixopener{B}{Exception Vectors}
 
-// To be written.
-\vfill\eject
+This appendix lists the exception vectors and the exception codes for reference. Section 5 describes
+how the processor takes an exception.
 
+\para{B.1}{Vector Addresses}
+The processor fetches its next instruction from one of three vectors, which lie in the kernel window.
+The physical address is the address on the bus, and the virtual address is the address in the
+processor's address space.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}PHYSICAL}&{\sansbold{7.5}VIRTUAL}&{\sansbold{7.5}TAKEN FOR}\cr
+\noalign{\hrule height:0.6}
+0x00_0000&0x8000_0000&Reset\cr
+0x00_0040&0x8000_0040&A TLB miss (code 1) in user mode\cr
+0x00_0080&0x8000_0080&Every other exception, including a TLB miss in supervisor mode\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table B-1. Vector Addresses}
+
+\para{B.2}{Exception Codes}
+The code of an exception is written to CAUSE when the processor takes it. Table B-2 gives, for each
+code, the exception, the virtual address of the vector that the processor takes, and the cause. Codes
+14 through 31 are reserved. BADVADDR receives the faulting virtual address for codes 1 through 6, and
+the number of the call for code 9; for every other code it is not written. Paragraph 5.2 gives the
+priority of the exceptions.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}CODE}&{\sansbold{7.5}NAME}&{\sansbold{7.5}VECTOR}&{\sansbold{7.5}RAISED BY}\cr
+\noalign{\hrule height:0.6}
+0&Interrupt&0x8000_0080&A level above the mask with IE set, or a rise to level 7\cr
+1&TLB miss&0x8000_0040&No entry matches a translated address\cr
+2&TLB invalid&0x8000_0080&The matching entry has V = 0\cr
+3&TLB modified&0x8000_0080&A write to a matching entry with W = 0\cr
+4&Misaligned&0x8000_0080&A misaligned data access, or a JALR to an odd address\cr
+5&Protection&0x8000_0080&User access to 0x8000_0000 up; any access to 0x8100_0000 up\cr
+6&Bus error&0x8000_0080&The bus error pin during the access\cr
+7&Illegal instruction&0x8000_0080&An unassigned encoding or a nonzero must-be-zero field\cr
+8&Privileged instruction&0x8000_0080&A privileged instruction in user mode\cr
+9&System call&0x8000_0080&SYSCALL \#n\cr
+10&Breakpoint&0x8000_0080&BREAK\cr
+11&Divide by zero&0x8000_0080&DIV, DIVU, REM or REMU with rt = 0\cr
+12&Trace&0x8000_0080&Completing an instruction that began with T = 1\cr
+13&Coprocessor&0x8000_0080&Major opcode 28\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table B-2. Exception Codes}
+
+A TLB miss in supervisor mode takes the vector 0x8000_0080, not the vector shown for code 1. Reset
+takes the vector 0x8000_0000, as Table B-1 shows.
+\vfill\eject
