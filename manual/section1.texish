@@ -167,7 +167,7 @@ a strobe. AS and the strobes negate in the fourth clock, and the data is held pa
   \clock{CLK}{4}
   \bus[A]{A23\textendash{}A1}{=.......}{ADDRESS}
   \signal{/AS}{hl....h.}
-  \signal[STB]{/UDS, /LDS}{hl....h.}
+  \signal[STB]{\overline{UDS}, \overline{LDS}}{hl....h.}
   \signal[RW]{R/W}{h.......}
   \signal{/DTACK}{h...l...}
   \bus[D]{D15\textendash{}D0}{z...=..z}{{DATA IN}}
@@ -182,7 +182,7 @@ a strobe. AS and the strobes negate in the fourth clock, and the data is held pa
   \clock{CLK}{4}
   \bus[A]{A23\textendash{}A1}{=.......}{ADDRESS}
   \signal{/AS}{hl....h.}
-  \signal[STB]{/UDS, /LDS}{h..l..h.}
+  \signal[STB]{\overline{UDS}, \overline{LDS}}{h..l..h.}
   \signal[RW]{R/W}{l.......}
   \signal{/DTACK}{h...l...}
   \bus[D]{D15\textendash{}D0}{z.=....z}{{DATA OUT}}
@@ -202,7 +202,7 @@ cycle.
   \clock{CLK}{5}
   \bus[A]{A23\textendash{}A1}{=.........}{ADDRESS}
   \signal{/AS}{hl......h.}
-  \signal[STB]{/UDS, /LDS}{hl......h.}
+  \signal[STB]{\overline{UDS}, \overline{LDS}}{hl......h.}
   \signal[RW]{R/W}{h.........}
   \signal{/DTACK}{h.....l...}
   \bus[D]{D15\textendash{}D0}{z.....=..z}{{DATA IN}}
@@ -271,7 +271,7 @@ first and negated when the last ends. A \tt{CAS} that fails ends after the two r
   \signal{/WORD}{hh llllllll llllllll llllllll llllllll hh}
   \bus[A]{A23\textendash{}A1}{xx =....... =....... =....... =....... xx}{A {A+2} A {A+2}}
   \signal{/AS}{xx hl....h. hl....h. hl....h. hl....h. xx}
-  \signal[STB]{/UDS, /LDS}{xx hl....h. hl....h. h..l..h. h..l..h. xx}
+  \signal[STB]{\overline{UDS}, \overline{LDS}}{xx hl....h. hl....h. h..l..h. h..l..h. xx}
   \signal[RW]{R/W}{xx h....... h....... l....... l....... xx}
   \signal{/DTACK}{xx h...l... h...l... h...l... h...l... xx}
   \bus[D]{D15\textendash{}D0}{xx z...=..z z...=..z z.=....z z.=....z xx}{LOW HIGH LOW HIGH}
