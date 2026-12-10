@@ -1,0 +1,152 @@
+module sh.sysl.isa79.ld
+
+import sysl.buf.{Buf, buf}
+import sysl.text.{StrBuilder, from_utf8_lossy, str_builder}
+
+// The writer of the 48K Load Record Format (`docs/object-format.md` § The load format): a bare
+// image as text records, `k48ld --load`. The reader is `k48emu`'s.
+
+// The halfwords of a D record at most, and the fewest zero halfwords in a row that become a Z
+// record.
+val LOAD_RUN: usize = 16
+
+// The most halfwords a Z record fills.
+val LOAD_ZERO_MAX: usize = 0xFFFF
+
+// Where the supervisor's window maps physical 0.
+val KERNEL_WINDOW: u32 = 0x8000_0000
+
+// One record: `%`, `kind`, the address, the count in `cw` digits, `data` as 4-digit halfwords and
+// the checksum that makes the 16-bit sum of the kind's code, the address's two parts, the count,
+// the data and itself 0.
+private record(kind: string, addr: u32, count: u32, cw: int, data: []const u32) -> string
+    var t = str_builder()
+    var sum = u32(kind.bytes[0]) + (addr >> 16) + (addr & 0xFFFF) + count
+
+    t.push(f"%${kind}${addr}%06X")
+    t.push(if cw == 2 then f"${count}%02X" else f"${count}%04X")
+
+    for i in 0..<data.len
+        t.push(f"${data[i]}%04X")
+        sum += data[i]
+
+    t.push(f"${(0x1_0000 - (sum & 0xFFFF)) & 0xFFFF}%04X\n")
+    t.finish()
+
+// The halfword of `image` at byte `at`, the byte past its end read as zero.
+private half(image: []const u8, at: usize) -> u32
+    val lo = u32(image[at])
+    val hi = if at + 1 < image.len then u32(image[at + 1]) else 0
+
+    lo | hi << 8
+
+// The load records of `image`, stored from physical `base`, to be named `name` and entered at
+// physical `entry`: the H record, D records of 16 halfwords with a Z record for each run of 16 or
+// more zero halfwords, and the E record. An odd image is padded with a zero byte.
+load_text(image: []const u8, base: u32, entry: u32, name: string) -> Result[string, string]
+    if name.bytes.len > 510 then return Err(f"the name '${name}' is longer than 510 characters")
+
+    var t = str_builder()
+    var packed: Buf[u32] = buf()
+    val nb = name.bytes
+
+    for i in 0..<nb.len
+        if i % 2 == 0
+            packed.push(u32(nb[i]))
+        else
+            packed[packed.len() - 1] |= u32(nb[i]) << 8
+
+    t.push(record("H", 0, u32(packed.len()), 2, packed.view()))
+
+    val n = (image.len + 1) / 2
+    var records: u32 = 1
+    var start: usize = 0
+    var i: usize = 0
+
+    while i < n
+        if half(image, 2 * i) != 0
+            i += 1
+        else
+            var j = i
+
+            while j < n && half(image, 2 * j) == 0 do j += 1
+
+            if j - i >= LOAD_RUN
+                records += flush(&t, image, base, start, i)
+                records += zeros(&t, base, i, j)
+                start = j
+
+            i = j
+
+    records += flush(&t, image, base, start, n)
+    t.push(record("E", entry, records, 4, []))
+    Ok(t.finish())
+end load_text
+
+// D records for halfwords `from` up to `to` of `image`; how many.
+private flush(t: *StrBuilder, image: []const u8, base: u32, from: usize, to: usize) -> u32
+    var records: u32 = 0
+    var i = from
+
+    while i < to
+        val k = if to - i < LOAD_RUN then to - i else LOAD_RUN
+        var data: Buf[u32] = buf()
+
+        for h in 0..<k do data.push(half(image, 2 * (i + h)))
+
+        t.push(record("D", base + u32(2 * i), u32(k), 2, data.view()))
+        records += 1
+        i += k
+
+    records
+
+// Z records for halfwords `from` up to `to`; how many.
+private zeros(t: *StrBuilder, base: u32, from: usize, to: usize) -> u32
+    var records: u32 = 0
+    var i = from
+
+    while i < to
+        val k = if to - i < LOAD_ZERO_MAX then to - i else LOAD_ZERO_MAX
+
+        t.push(record("Z", base + u32(2 * i), u32(k), 4, []))
+        records += 1
+        i += k
+
+    records
+
+// The load text of the link `l` to be named `name`: its image at its physical base, entered at
+// its entry symbol's physical address or, with none, at 0, the reset vector. Only a bare image has
+// physical addresses.
+load_text_of(l: Linked, name: string) -> Result[string, string]
+    val entry = l.entry match
+        Some(e) ->
+            if e.address < KERNEL_WINDOW || e.address >= KERNEL_WINDOW + u32(PHYSICAL_TOP)
+                return Err(f"the entry ${e.name} at 0x${e.address}%08X is not in the kernel window, which has the physical addresses")
+
+            e.address - KERNEL_WINDOW
+        None -> 0
+
+    load_text(l.image.view(), l.base, entry, name)
+
+// The name a load file gives its program: the output file `out` without its directory and `.bin`;
+// bytes outside printable ASCII become `?`.
+load_program_name(out: string) -> string
+    val b = out.bytes
+    var from = 0
+
+    for i in 0..<b.len
+        if b[i] == u8('/') then from = i + 1
+
+    val stem = out[from..]
+    val bare = if stem.ends_with(".bin") then stem[0..<stem.bytes.len - 4] else stem
+    var t: Buf[u8] = buf()
+
+    for c in bare.bytes do t.push(if c >= 0x20 && c < 0x7F then c else u8('?'))
+
+    from_utf8_lossy(t.view())
+
+// The load file name for image `out`: `.bin` replaced by `.k48l`, or the suffix added.
+load_name(out: string) -> string
+    val stem = if out.ends_with(".bin") then out[0..<out.bytes.len - 4] else out
+
+    s"${stem}.k48l"

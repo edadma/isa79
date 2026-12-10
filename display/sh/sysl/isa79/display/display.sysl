@@ -11,7 +11,7 @@ import sysl.fs.read_bytes
 import sysl.io.bytes_reader
 import sysl.slices.as_ptr
 import sysl.text.parse_int_base
-import emu.sh.sysl.isa79.emu.{Event, Machine, MEMORY_SIZE, IO_BASE, key_code, machine}
+import emu.sh.sysl.isa79.emu.{Event, Machine, MEMORY_SIZE, IO_BASE, is_load_records, key_code, load_records, machine}
 import sh.sysl.sdl3
 
 val USAGE = "usage: k48display prog.bin [--base 0xNNNNNN] [--fast] [--zoom N]"
@@ -159,12 +159,20 @@ run(opts: Options, err: *Writer) -> int
     var input = bytes_reader([])
     var m = machine(err, err, &input)
 
-    if u64(opts.base) + u64(image.len) > u64(IO_BASE)
-        err.write(f"k48display: ${opts.file} is ${image.len} bytes, which does not fit below the device page at 0x${opts.base}%06X\n".bytes)
-        return 2
+    if is_load_records(image)
+        load_records(&m, image) match
+            Ok(_) -> ()
+            Err(msg) ->
+                err.write(s"k48display: ${opts.file}: ${msg}\n".bytes)
+                return 2
+    else
+        if u64(opts.base) + u64(image.len) > u64(IO_BASE)
+            err.write(f"k48display: ${opts.file} is ${image.len} bytes, which does not fit below the device page at 0x${opts.base}%06X\n".bytes)
+            return 2
 
-    m.load_image(image, opts.base)
-    m.reset()
+        m.load_image(image, opts.base)
+        m.reset()
+
     m.host_input = true
 
     if !sdl3.init(sdl3.INIT_VIDEO)

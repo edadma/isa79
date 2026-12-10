@@ -256,13 +256,96 @@ name, eight hex digits and the name; it lists every symbol in a section — glob
 not the section symbols or numeric labels (`.Ln_k`) — and the linker's and the map's symbols, but
 not an object's absolute symbols, which are numbers rather than places.
 
+## The load format (`.k48l`)
+
+The **48K Load Record Format** is the 48K's own text format for loading a bare image, written by
+`k48ld --bare --load` and read by `k48emu` and `k48display`. It is not S-records or Intel hex and
+borrows nothing from them. A file is lines of ASCII with no spaces, each ending LF (a reader also
+accepts CR LF); hex digits are written uppercase and read in either case. Every record is
+
+    % type address count data checksum
+
+with no separators: `%`, a type letter, the address (6 hex digits, a 24-bit **physical** address),
+the count (2 or 4 digits by type), the data, and the checksum (4 digits).
+
+| Type | Address | Count | Data |
+| --- | --- | --- | --- |
+| `H` header | `000000` | 2 digits: the data halfwords | the output file's base name in ASCII (directory and `.bin` removed, bytes outside printable ASCII written `?`), two characters to a halfword with the first in the low byte, padded with `00` when odd |
+| `D` data | even | 2 digits, `01` to `10` hex: the halfwords, at most 16 | that many halfwords of 4 digits, the halfword at that address (the byte at a+1 high, the byte at a low: what an `SH` of it stores); consecutive halfwords go at consecutive addresses |
+| `Z` zero fill | even | 4 digits, `0001` to `FFFF`: the halfwords | none; that many halfwords of zero from the address |
+| `E` end | the physical entry address | 4 digits: the number of records before it (H, D and Z) | none; it is the last record |
+
+**Checksum.** The 16-bit sum, mod 65536, of the type letter's ASCII code, the address's high 8 bits,
+the address's low 16 bits, the count, every data halfword and the checksum itself is 0: the checksum
+is the two's complement of the sum of the rest.
+
+**Physical addresses.** The kernel window maps virtual `0x8000_0000 + x` to physical `x`
+(`spec.md`, manual Appendix B; the vectors are at physical 0). Records are written only for a
+`--bare` link, at physical = virtual - `0x8000_0000`; `--load` with any other link is an error,
+because a hosted image has no fixed physical address. `E` holds the physical address of the `--entry`
+symbol (which the linker requires to be the image's first byte) and 0, the reset vector, when there
+is none. A reader loads every record, resets the machine and starts it at `0x8000_0000 + E`.
+
+**Writer.** The image is split into `D` records of 16 halfwords (the last may be shorter), except
+that any run of 16 or more zero halfwords becomes `Z` records instead (at most `FFFF` halfwords
+each); a run of 15 or fewer stays in a `D`. Every byte of the image is covered exactly once, and an
+image of odd length is padded with a zero byte to the halfword. The file is `prog.k48l`, written
+beside `prog.bin` (the `-o` name with `.bin` replaced, or `.k48l` added).
+
+**Reader.** `k48emu` and `k48display` take a file whose first line starts `%H` as records, whatever
+its name, and refuse it with `line N: …` for a bad checksum, a bad character, an odd `D` or `Z`
+address (or entry), a count out of range or not fitting the line, an `H` that is not first, a record
+running past the end of memory, a missing or non-final `E`, or an `E` whose count is not the number
+of records before it. A record file carries its own addresses, so `--base` is refused.
+
+**A worked record.** `%D000010 02 1234 ABCD 41A9` (spaces added here only) is a `D` at physical
+`0x10` holding the halfwords `0x1234` and `0xABCD`, so the bytes `34 12 CD AB` at `0x10` to `0x13`.
+The sum is `0x44` (`D`) + `0x00` (address bits 23-16) + `0x0010` + `0x0002` (count) + `0x1234` +
+`0xABCD` = `0xBE57`, and `0x10000 - 0xBE57` = `0x41A9`.
+
+**An example.** Linked with `k48ld --bare --load --entry reset -o count.bin count.k48o`, this source
+(addresses are physical; `LI` of a 32-bit value is a `LUI` and an `ORI`)
+
+```
+        .globl reset
+        .section .vectors, text
+00 reset:  J    start
+        .text
+04 start:  LI   r15, __stack_top        ; LUI at 04, ORI at 08
+0C         LW   r1, [count]
+10 again:  ADDI r1, r1, -1
+12         CMPI r1, 0
+14         BNE  again
+16         WAIT
+        .rodata
+1A title:  .ascii "48K load records"
+        .data
+        .align 4                        ; 2A and 2B are zero padding
+2C count:  .word 1000
+30 table:  .space 64                    ; to 70
+```
+
+gives `count.k48l`:
+
+```
+%H000000036F636E7500742169
+%D000000101067000007A780FF7F97000000C30010F8A500B1F31E006F00183834204B6F6C314F
+%D00002007646172206365726F7364000003E8DBF4
+%Z00002E0021FF57
+%E0000000004FFB7
+```
+
+The name `count` is odd, so its last halfword `0074` is padded; the first 23 halfwords make a `D` of
+16 and a `D` of 7; the high half of `count` and the table are 33 zero halfwords (`0x21`) from
+`0x2E`, a `Z`; and `E` counts H, D, D, Z (4) with entry 0.
+
 ## Tools
 
 | Tool | Job |
 | --- | --- |
 | `k48as` | assemble `.s` to `.k48o` (`asm-syntax.md`) |
 | `k48ar` | create, list and extract `.k48a` |
-| `k48ld` | link to `.bin` + `.map` + `.sym` (§ Linking) |
+| `k48ld` | link to `.bin` + `.map` + `.sym` (§ Linking), and with `--bare --load` `.k48l` load records (§ The load format) |
 | `k48objdump` | print an object's sections, symbols and relocations and disassemble its text; an archive's index and members; a linked image disassembled |
 
 Each is a library member of the workspace (`ar/`, `ld/`, `objdump/`) with its command in `bin/`.

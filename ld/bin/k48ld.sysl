@@ -2,7 +2,7 @@
 // memory map — the hosted map at `k48emu`'s base by default, the bare map with `--bare`, or the
 // `-T` file — and writes the map and symbol files beside it (`docs/object-format.md` § Linking).
 //
-//     k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input.k48o|lib.k48a…
+//     k48ld [-T map | --bare [--load]] [-o prog.bin] [--base ADDR] [--entry SYM] input.k48o|lib.k48a…
 
 import sh.sysl.isa79.ld.run_ld
 

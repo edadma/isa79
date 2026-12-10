@@ -4,7 +4,7 @@
 // devices (`docs/machine.md`); `--snapshot-at` writes the screen as a PNG at a vertical blank.
 // `--stats` prints the counters the design is measured by (`docs/timing.md`).
 //
-//     k48emu prog.bin [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats]
+//     k48emu prog.bin|prog.k48l [--base 0xNNNNNNNN] [--root DIR] [--bare] [--irq LEVEL@STEP] [--trace] [--stats]
 //                     [--no-loop] [--max-steps N] [--snapshot-at FRAME:FILE.png]
 
 import sh.sysl.isa79.emu.run_cli
