@@ -52,13 +52,15 @@
 \def attributes t {\entry{Attributes:}\t\par}
 \def description t {\entry{Description:}\t\par}
 
-// The condition codes: the four-flag box, then one \cc line per flag.
+// The condition codes: the four-flag box, then one \cc line per flag. An asterisk sits at cap height,
+// so \ccmark lowers it to the middle of its cell, where a 0 or a dash already sits.
+\def ccmark v {\if {\= {\v} {*}}\lower 2.5pt\hbox{*}\else\v\fi}
 \def ccbox nf zf vf cf {
   \vtop{\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
     \noalign{\hrule height:0.6}
     {\sansbold{8}N}&{\sansbold{8}Z}&{\sansbold{8}V}&{\sansbold{8}C}\cr
     \noalign{\hrule height:0.6}
-    \nf&\zf&\vf&\cf\cr
+    \ccmark{\nf}&\ccmark{\zf}&\ccmark{\vf}&\ccmark{\cf}\cr
     \noalign{\hrule height:0.6}}}
 }
 \def ccodes nf zf vf cf notes {
