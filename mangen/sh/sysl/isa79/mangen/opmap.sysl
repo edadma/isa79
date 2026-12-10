@@ -39,6 +39,8 @@ private major_label(i: Inst) -> string = i match
     Op(_, _, _, _) -> "OP"
     Unary(_, _, _) -> "OP"
     Shi(_, _, _, _) -> "SHI"
+    Bf(_, _, _, _, _) -> "BF"
+    Btst(_, _) -> "OP"
     LoadIdx(_, _, _, _) -> "LDX"
     LoadAuto(_, _, _, _) -> "LDX"
     StoreAuto(_, _, _, _) -> "STX"

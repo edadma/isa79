@@ -7,7 +7,7 @@ module sh.sysl.isa79.emu
 // the first register, flag or memory write, so `execute` either completes or answers the fault
 // with the machine as it was (EPC and the rest are written by the caller).
 
-import isa.sh.sysl.isa79.isa.{Inst, Reg, Cond, SysReg, AluOp, UnaryOp, ImmOp, Shift, LoadWidth, StoreWidth, Auto}
+import isa.sh.sysl.isa79.isa.{Inst, Reg, Cond, SysReg, AluOp, UnaryOp, ImmOp, BfOp, Shift, LoadWidth, StoreWidth, Auto}
 
 // An immediate sign-extended to 32 bits.
 private sx17(imm: i17) -> u32 = u32.wrap(i32(imm))
@@ -108,6 +108,65 @@ impl Machine
         self.set_nzcv(r, c, false)
     end shift
 
+    // A rotate of `a` by `n` (0–31), left or right: N Z from the result, C the last bit rotated out
+    // (the result's bit 0 for a left rotate, its bit 31 for a right one; 0 for a rotate of 0), V
+    // cleared.
+    private rotate(*self, rd: Reg, a: u32, n: u32, left: bool)
+        var r = a
+        var c = false
+
+        if n > 0
+            r = if left then a << n | a >> (32 - n) else a >> n | a << (32 - n)
+            c = if left then r & 1 != 0 else r >> 31 != 0
+
+        self.set(rd.num(), r)
+        self.set_nzcv(r, c, false)
+
+    // BTST and the bit operations: Z is 1 when the bit's old value was 0; N, C and V are unchanged.
+    // `how` is 0 BSET, 1 BCLR, 2 BCHG, anything else a test that writes nothing.
+    private bit_op(*self, how: u32, rd: Reg, a: u32, bit: u32)
+        val m = u32(1) << (bit & 31)
+
+        self.set_flag(ST_Z, a & m == 0)
+
+        if how == 0 then self.set(rd.num(), a | m)
+        elif how == 1 then self.set(rd.num(), a & ~m)
+        elif how == 2 then self.set(rd.num(), a ^ m)
+
+    // EXTU, EXTS and INS (`docs/isa.md` § Bit fields): N and Z from the result.
+    private bit_field(*self, op: BfOp, rd: Reg, rs: Reg, pos: u32, width: u32)
+        val mask = if width == 32 then 0xFFFF_FFFF else (u32(1) << width) - 1
+        val src = self.get(rs.num())
+
+        if op == BfOp.Ins
+            val whole = self.get(rd.num())
+
+            self.result(rd, whole & ~(mask << pos) | (src & mask) << pos)
+        else
+            val f = src >> pos & mask
+            val negative = op == BfOp.Exts && f >> (width - 1) & 1 != 0
+
+            self.result(rd, if negative then f | ~mask else f)
+    end bit_field
+
+    // CASE (`docs/isa.md` § Switch dispatch): an unsigned compare of the selector with the bound. In
+    // range, the table entry at `at + 4 + 2 × selector` is read as a data load, which may fault with
+    // nothing changed, and the signed halfword count in it is the jump; out of range, control falls
+    // to the first halfword past the table.
+    private case_jump(*self, rs: Reg, bound: i17, at: u32) -> Result[unit, Fault]
+        val sel = self.get(rs.num())
+        val last = u32.wrap(i32(bound))
+
+        if sel > last
+            self.jump(at +% 4 +% 2 *% (last + 1))
+            return Ok(())
+
+        val entry = self.load(at +% 4 +% 2 *% sel, 2)?
+
+        self.jump(at +% 2 *% u32.wrap(i32(i16.wrap(entry))))
+        Ok(())
+    end case_jump
+
     // rd ← v with N and Z set from it.
     private result(*self, rd: Reg, v: u32)
         self.set(rd.num(), v)
@@ -129,6 +188,11 @@ impl Machine
             Sll -> self.shift(rd, 0, a, b & 31)
             Srl -> self.shift(rd, 1, a, b & 31)
             Sra -> self.shift(rd, 2, a, b & 31)
+            Rol -> self.rotate(rd, a, b & 31, true)
+            Ror -> self.rotate(rd, a, b & 31, false)
+            Bset -> self.bit_op(0, rd, a, b)
+            Bclr -> self.bit_op(1, rd, a, b)
+            Bchg -> self.bit_op(2, rd, a, b)
             Slt -> self.result(rd, if i32.wrap(a) < i32.wrap(b) then 1 else 0)
             Sltu -> self.result(rd, if a < b then 1 else 0)
             Mul | Mulh | Mulhu ->
@@ -343,7 +407,14 @@ impl Machine
             Unary(o, rd, rs) -> self.unary(o, rd, rs)
             AluImm(o, rd, rs, imm) -> self.alu_imm(o, rd, rs, imm)
             Cmpi(rs, imm) -> self.sub(Reg.R0, self.get(rs.num()), sx17(imm), 0, false)
-            Shi(k, rd, rs, n) -> self.shift(rd, k.num(), self.get(rs.num()), u32(n))
+            Shi(k, rd, rs, n) ->
+                if k == Shift.Roli then self.rotate(rd, self.get(rs.num()), u32(n), true)
+                else self.shift(rd, k.num(), self.get(rs.num()), u32(n))
+            Btst(rs, rt) -> self.bit_op(3, Reg.R0, self.get(rs.num()), self.get(rt.num()))
+            Bf(o, rd, rs, pos, width) -> self.bit_field(o, rd, rs, u32(pos), u32(width))
+            Case(rs, bound) ->
+                self.case_jump(rs, bound, at)?
+                return Ok(())
             Lui(rd, imm) -> self.set(rd.num(), u32(imm) *% 2048)
             Addpc(rd, imm) -> self.set(rd.num(), at +% sx21(imm) *% 2048)
             Link(rd, imm) ->

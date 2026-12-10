@@ -1,7 +1,7 @@
 module sh.sysl.isa79.mangen
 
 import sysl.buf.{Buf, buf}
-import isa.sh.sysl.isa79.isa.{Auto, AluOp, Cond, Form, ImmOp, Inst, LoadWidth, OneOp, PairOp, Reg, Shift, StoreWidth, SysReg, UnaryOp}
+import isa.sh.sysl.isa79.isa.{Auto, AluOp, BfOp, BitOp, Cond, Form, ImmOp, Inst, LoadWidth, OneOp, PairOp, Reg, Shift, StoreWidth, SysReg, UnaryOp}
 import isa.sh.sysl.isa79.isa.{cond, encode, reg, sys_reg}
 
 // Every format diagram and worked example the manual can set: one `Entry` per macro pair, `fmt<suffix>`
@@ -64,11 +64,14 @@ private alu_entries() -> Buf[Entry]
     val alu = [("add", AluOp.Add), ("addc", AluOp.Addc), ("sub", AluOp.Sub), ("subc", AluOp.Subc), ("and", AluOp.And),
         ("or", AluOp.Or), ("xor", AluOp.Xor), ("sll", AluOp.Sll), ("srl", AluOp.Srl), ("sra", AluOp.Sra),
         ("slt", AluOp.Slt), ("sltu", AluOp.Sltu), ("mul", AluOp.Mul), ("mulh", AluOp.Mulh), ("mulhu", AluOp.Mulhu),
-        ("div", AluOp.Div), ("divu", AluOp.Divu), ("rem", AluOp.Rem), ("remu", AluOp.Remu)]
+        ("div", AluOp.Div), ("divu", AluOp.Divu), ("rem", AluOp.Rem), ("remu", AluOp.Remu), ("rol", AluOp.Rol), ("ror", AluOp.Ror),
+        ("bset", AluOp.Bset), ("bclr", AluOp.Bclr), ("bchg", AluOp.Bchg)]
 
     for p in alu
         val op = p.1
-        val ex = if op == AluOp.Addc then Inst.Op(op, Reg.R5, Reg.R5, Reg.R7) else Inst.Op(op, Reg.R3, Reg.R1, Reg.R2)
+        val ex = if op == AluOp.Addc then Inst.Op(op, Reg.R5, Reg.R5, Reg.R7)
+            elif op == AluOp.Bset || op == AluOp.Bclr || op == AluOp.Bchg then Inst.Op(op, Reg.R5, Reg.R5, Reg.R4)
+            else Inst.Op(op, Reg.R3, Reg.R1, Reg.R2)
 
         out.push(long_entry(p.0, s"${p.0}long", [RD, RS, RT], (d, s, t, z) -> encode(Inst.Op(op, reg(d), reg(s), reg(t))), ex))
 
@@ -78,6 +81,20 @@ private alu_entries() -> Buf[Entry]
         val op = p.1
 
         out.push(long_entry(p.0, s"${p.0}long", [RD, RS], (d, s, y, z) -> encode(Inst.Unary(op, reg(d), reg(s))), Inst.Unary(op, Reg.R3, Reg.R1)))
+
+    out.push(long_entry("btst", "btstlong", [RS, RT], (s, t, y, z) -> encode(Inst.Btst(reg(s), reg(t))), Inst.Btst(Reg.R5, Reg.R4)))
+
+    // A bit field's width field holds width − 1, so the operand is the field's five raw bits.
+    val fields = [("extu", BfOp.Extu), ("exts", BfOp.Exts), ("ins", BfOp.Ins)]
+
+    for p in fields
+        val op = p.1
+
+        out.push(long_entry(p.0, s"${p.0}long", [RD, RS, Operand("pos", 5, 0), Operand("w-1", 5, 0)],
+            (d, s, n, w) -> encode(Inst.Bf(op, reg(d), reg(s), u5(n), u6(w + 1))), Inst.Bf(op, Reg.R3, Reg.R1, 23, 8)))
+
+    // CASE's bound is 16 bits: bit 31 of the immediate and the rd field stay 0.
+    out.push(long_entry("case", "caselong", [RS, Operand("bound", 16, 0)], (s, b, y, z) -> encode(Inst.Case(reg(s), i17(b))), Inst.Case(Reg.R4, 8)))
     out
 
 private imm_entries() -> Buf[Entry]
@@ -93,7 +110,7 @@ private imm_entries() -> Buf[Entry]
 
     out.push(long_entry("cmpi", "cmpilong", [RS, imm], (s, i, y, z) -> encode(Inst.Cmpi(reg(s), i17(sx(i, 17)))), Inst.Cmpi(Reg.R1, -1)))
 
-    val shifts = [("slli", Shift.Slli), ("srli", Shift.Srli), ("srai", Shift.Srai)]
+    val shifts = [("slli", Shift.Slli), ("srli", Shift.Srli), ("srai", Shift.Srai), ("roli", Shift.Roli)]
 
     for p in shifts
         val kind = p.1
@@ -200,6 +217,14 @@ private short_entries() -> Buf[Entry]
         val kind = p.1
 
         out.push(short_entry(p.0, s"${p.0}short", [RD, shamt], (d, n, y, z) -> half(Form.ShiftImm(kind, reg(d), u5(n))), Form.ShiftImm(kind, Reg.R3, 4)))
+
+    // The bit operations: `d` holds the word and `s` the bit number.
+    val bits = [("btst", BitOp.Btst), ("bset", BitOp.Bset), ("bclr", BitOp.Bclr), ("bchg", BitOp.Bchg)]
+
+    for p in bits
+        val op = p.1
+
+        out.push(short_entry(p.0, s"${p.0}short", [RD, RS], (d, s, y, z) -> half(Form.BitReg(op, reg(d), reg(s))), Form.BitReg(op, Reg.R5, Reg.R4)))
 
     out.push(short_entry("lw", "lwspshort", [RD, uimm6], (d, u, y, z) -> half(Form.LwSp(reg(d), u6(u))), Form.LwSp(Reg.R3, 5)))
     out.push(short_entry("sw", "swspshort", [RD, uimm6], (d, u, y, z) -> half(Form.SwSp(reg(d), u6(u))), Form.SwSp(Reg.R3, 5)))

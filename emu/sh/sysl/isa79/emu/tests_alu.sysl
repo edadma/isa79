@@ -60,6 +60,35 @@ private ref_shift(kind: u32, a: u32, n: u32) -> Out
 
     Out(r, nz(r) | bit(c == 1, ST_C))
 
+// A rotate one bit at a time: C is the bit that last went round, and a rotate of 0 clears it.
+private ref_rotate(left: bool, a: u32, n: u32) -> Out
+    var r = a
+    var c: u32 = 0
+
+    for _ in 0..<n
+        if left
+            c = r >> 31
+            r = r *% 2 | c
+        else
+            c = r & 1
+            r = r / 2 | c * 0x8000_0000
+
+    Out(r, nz(r) | bit(c == 1, ST_C))
+
+// BSET (0), BCLR (1) and BCHG (2) of bit `b` mod 32 of `a`, by arithmetic: Z says the old bit was 0,
+// N C V stay.
+private ref_bit(how: u32, a: u32, b: u32, f: u32) -> Out
+    var place: u32 = 1
+
+    for _ in 0..<b % 32 do place = place *% 2
+
+    val set = a / place % 2 == 1
+    val r = if how == 0 then (if set then a else a + place)
+        elif how == 1 then (if set then a - place else a)
+        else (if set then a - place else a + place)
+
+    Out(r, bit(!set, ST_Z) | f & (ST_N | ST_C | ST_V))
+
 // The 64-bit unsigned product by shift-and-add.
 private ref_product(a: u32, b: u32) -> u64
     var p: u64 = 0
@@ -115,6 +144,11 @@ private ref_op(op: AluOp, a: u32, b: u32, f: u32) -> Out
         Sll -> ref_shift(0, a, b % 32)
         Srl -> ref_shift(1, a, b % 32)
         Sra -> ref_shift(2, a, b % 32)
+        Rol -> ref_rotate(true, a, b % 32)
+        Ror -> ref_rotate(false, a, b % 32)
+        Bset -> ref_bit(0, a, b, f)
+        Bclr -> ref_bit(1, a, b, f)
+        Bchg -> ref_bit(2, a, b, f)
         Slt -> ref_nz(if signed(a) < signed(b) then 1 else 0, f)
         Sltu -> ref_nz(if a < b then 1 else 0, f)
         Mul -> ref_nz(u32.wrap(ref_product(a, b)), f)
@@ -130,7 +164,7 @@ private ref_op(op: AluOp, a: u32, b: u32, f: u32) -> Out
         Rem -> ref_nz(negate_if(ref_divu(magnitude(a), magnitude(b))[1], a >> 31 == 1), f)
 end ref_op
 
-val OPS: []AluOp = [Add, Addc, Sub, Subc, And, Or, Xor, Sll, Srl, Sra, Slt, Sltu, Mul, Mulh, Mulhu, Div, Divu, Rem, Remu]
+val OPS: []AluOp = [Add, Addc, Sub, Subc, And, Or, Xor, Sll, Srl, Sra, Slt, Sltu, Mul, Mulh, Mulhu, Div, Divu, Rem, Remu, Rol, Ror, Bset, Bclr, Bchg]
 
 @test
 every_register_op_matches_the_reference()
@@ -324,6 +358,11 @@ every_immediate_shift_matches_the_reference()
                 set_flags(&t.m, ST_V | ST_C | ST_Z)
                 assert(t.m.execute(Shi(k, Reg.R2, Reg.R1, u5(n)), AT, 4) is Ok(_))
                 assert_eq(Out(t.m.r[2], flags(&t.m)), ref_shift(k.num(), a, u32(n)))
+
+            t.m.r[1] = a
+            set_flags(&t.m, ST_V | ST_C | ST_Z)
+            assert(t.m.execute(Shi(Shift.Roli, Reg.R2, Reg.R1, u5(n)), AT, 4) is Ok(_))
+            assert_eq(Out(t.m.r[2], flags(&t.m)), ref_rotate(true, a, u32(n)))
 
 @test
 lui_and_addpc_build_addresses_and_leave_flags()
