@@ -3,12 +3,12 @@
 The manual is one document in many files. `manual.texish` holds the type and frame macros, the cover,
 title, notice, preface, contents and colophon, and `\include`s one file per part, in order:
 `section1.texish` to `section8.texish`, then `appendixa.texish`, `appendixb.texish`,
-`appendixc.texish`, `appendixd.texish`. **You write one of those files and touch no other.** The page numbers on the
+`appendixc.texish`, `appendixd.texish`, `appendixe.texish`. **You write one of those files and touch no other.** The page numbers on the
 contents page are the director's to reconcile; report the number of pages your part runs to instead.
 
 ## Building
 
-Render from this directory with `texish manual.texish`. The manual needs texish 0.32.4 or later
+Render from this directory with `texish manual.texish`. The manual needs texish 0.32.6 or later
 (`brew upgrade edadma/tap/texish`).
 
 `formats.texish` is generated and git-ignored. Regenerate it from the repo root with
@@ -81,6 +81,20 @@ In `manual.texish`:
   `tocline` and `figline` in `manual.texish`); never type an entry. The page printed is the folio
   from `\thepage`: roman in the front matter, `n-page` once `\section` has run. The contents list
   breaks its page before the section named by `tocbreakat`.
+- `\note{text}` sets a short aside: NOTE centred in bold sans between two rules, the text indented
+  beneath. Use it for a fact the reader could miss that harms nothing: a side effect, a restart rule,
+  an operation that changes nothing. `\caution{text}` is the same box headed CAUTION, for what loses
+  data, gives an unpredictable result or keeps running the wrong code: a rule software must keep.
+  Both are one unbreakable box, so keep the text to a few lines; they work in running text and
+  inside an instruction page's `\description`. Convert a sentence the sources already state; never add
+  a fact for a box, and use few (about a dozen in the manual).
+- Table footnotes, as the 1979 manuals set them: `\tabmark{a}` is the raised marker, written in the
+  cell (`Z\tabmark{a}`). A table with notes is `\notedtable{\font ...\halign{...}}{\tablenote{a}{text}}`
+  in place of `\centerline{\vbox{...}}`: the macro measures the table and sets the notes, in 7 pt with
+  the marker hung at the left, in a box of the table's width under its bottom rule, the two centred.
+  Write the letters yourself, starting at a in every table, so they restart per table. The `\caption`
+  follows as usual. Use a footnote for a qualification that several cells share or that would clutter a cell (Tables 4-2, 7-3,
+  7-6); never invent one for a fact the cell can say.
 - `\sansbold{pt}`, `\sansreg{pt}`, `\sansblack{pt}` select the heading face at a size.
 - `\vfill\eject` ends a page. `\section` turns the running head off on the section's first page and
   on for every later page, so an opener page's text may run on to the next page; never set

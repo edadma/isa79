@@ -1,5 +1,5 @@
 \regop{REMU}{Remainder, Unsigned}
-  {Destination \larrow{} Source1 modulo Source2, unsigned}{rs mod rt}
+  {Destination \larrow{} Source\textsub{1} modulo Source\textsub{2}, unsigned}{rs mod rt}
   {Divides the first source operand by the second as unsigned numbers and stores the remainder in
    the destination register. N and Z are set according to the result. V and C are not
    affected.\par\smallskip

@@ -1,0 +1,190 @@
+module sh.sysl.isa79.emu
+
+import sysl.buf.{Buf, buf}
+import sysl.text.from_utf8_lossy
+
+// The reader of the Bitty load format (`docs/object-format.md` § The load format): text
+// records `%` type, 6-digit physical address, count, data, 4-digit checksum, which `k48ld --load`
+// writes for a bare image. A line has no spaces and ends with LF or CR LF; hex digits are read in
+// either case.
+
+// A region the records fill: physical address and byte count; its bytes are the next ones of
+// `LoadRecords.data`.
+struct Span
+    at: u32
+    len: u32
+
+// What a load-record file holds: the output name its H record gives, the physical entry address,
+// and every D and Z region in file order with its bytes (a Z region's are zeros).
+struct LoadRecords
+    name: string
+    entry: u32
+    spans: Buf[Span]
+    data: Buf[u8]
+
+// One record, decoded and checksummed but not yet judged against the records around it.
+private struct Record
+    kind: u8
+    addr: u32
+    count: u32
+    data: Buf[u32]
+
+// Whether `image` is a load-record file: its first line starts `%H`.
+is_load_records(image: []const u8) -> bool = image.len >= 2 && image[0] == u8('%') && image[1] == u8('H')
+
+private hexval(c: u8) -> int
+    if c >= u8('0') && c <= u8('9') then return int(c) - 48
+    if c >= u8('A') && c <= u8('F') then return int(c) - 55
+    if c >= u8('a') && c <= u8('f') then return int(c) - 87
+
+    -1
+
+// The number the `digits` hex digits of `line` from `at` write; they are known to be hex.
+private hex_at(line: []const u8, at: usize, digits: usize) -> u32
+    var v: u32 = 0
+
+    for i in 0..<digits do v = v * 16 + u32(hexval(line[at + i]))
+
+    v
+
+// The record `line` is, or what is wrong with it (without its line number).
+private record_of(line: []const u8) -> Result[Record, string]
+    if line.len == 0 || line[0] != u8('%') then return Err("bad character: a record starts with '%'")
+
+    if line.len < 2 then return Err("record is too short")
+
+    val kind = line[1]
+
+    if kind != u8('H') && kind != u8('D') && kind != u8('Z') && kind != u8('E')
+        return Err(f"bad character 0x${kind}%02X at column 2: the type is H, D, Z or E")
+
+    for i in 2..<line.len
+        if hexval(line[i]) < 0 then return Err(f"bad character 0x${line[i]}%02X at column ${i + 1}")
+
+    val cw = if kind == u8('H') || kind == u8('D') then 2 else 4
+
+    if line.len < 8 + cw + 4 then return Err("record is too short")
+
+    val addr = hex_at(line, 2, 6)
+    val count = hex_at(line, 8, cw)
+
+    if kind == u8('D') && (count < 1 || count > 16) then return Err(f"count 0x${count}%02X is out of range (a D record holds 01 to 10 halfwords)")
+    if kind == u8('Z') && count < 1 then return Err("count 0000 is out of range (a Z record fills 0001 to FFFF halfwords)")
+
+    val n = if kind == u8('H') || kind == u8('D') then usize(count) else 0
+
+    if line.len != 8 + cw + 4 * n + 4 then return Err(f"the line is ${line.len} characters, which does not fit count 0x${count}%X")
+
+    var data: Buf[u32] = buf()
+    var sum = u32(kind) + (addr >> 16) + (addr & 0xFFFF) + count
+
+    for i in 0..<n
+        val h = hex_at(line, 8 + cw + 4 * i, 4)
+
+        data.push(h)
+        sum += h
+
+    sum += hex_at(line, 8 + cw + 4 * n, 4)
+
+    if sum & 0xFFFF != 0 then return Err("bad checksum")
+
+    Ok(Record(kind, addr, count, data))
+end record_of
+
+// The records of the file `b`, or the first thing wrong with it, as `line N: …`: a bad character,
+// a bad checksum, an odd D or Z address, a count out of range, an H record that is not first, an E
+// that is missing, not last, or counts the wrong number of records.
+parse_load_records(b: []const u8) -> Result[LoadRecords, string]
+    var out = LoadRecords("", 0, buf(), buf())
+    var n = 0
+    var pos = 0
+    var records: u32 = 0
+    var end_line = 0
+
+    while pos < b.len
+        var e = pos
+
+        while e < b.len && b[e] != u8('\n') do e += 1
+
+        var stop = e
+
+        if stop > pos && b[stop - 1] == u8('\r') then stop -= 1
+
+        n += 1
+
+        val line = b[pos..<stop]
+
+        pos = e + 1
+
+        if end_line > 0 then return Err(f"line ${end_line}: the E record is not the last record")
+
+        val r = record_of(line) match
+            Ok(r) -> r
+            Err(msg) -> return Err(f"line ${n}: ${msg}")
+
+        if n == 1 && r.kind != u8('H') then return Err("line 1: the first record is not H")
+        if n > 1 && r.kind == u8('H') then return Err(f"line ${n}: an H record is only the first")
+
+        if r.kind == u8('H')
+            if r.addr != 0 then return Err(f"line ${n}: the H address is not 000000")
+
+            var name: Buf[u8] = buf()
+
+            for i in 0..<r.data.len()
+                name.push(u8(r.data[i] & 0xFF))
+                name.push(u8(r.data[i] >> 8))
+
+            while name.len() > 0 && name[name.len() - 1] == 0 do name.pop()
+
+            out.name = from_utf8_lossy(name.view())
+            records += 1
+        elif r.kind == u8('E')
+            if r.addr % 2 != 0 then return Err(f"line ${n}: the entry address 0x${r.addr}%06X is odd")
+            if r.count != records then return Err(f"line ${n}: the E record counts ${r.count} records but ${records} came before it")
+
+            out.entry = r.addr
+            end_line = n
+        else
+            if r.addr % 2 != 0
+                val which = if r.kind == u8('D') then "D" else "Z"
+
+                return Err(f"line ${n}: the ${which} address 0x${r.addr}%06X is odd")
+
+            val len = 2 * r.count
+
+            if u64(r.addr) + u64(len) > u64(MEMORY_SIZE) then return Err(f"line ${n}: the record runs past the end of memory at 0x${r.addr}%06X")
+
+            out.spans.push(Span(r.addr, len))
+
+            if r.kind == u8('D')
+                for i in 0..<r.data.len()
+                    out.data.push(u8(r.data[i] & 0xFF))
+                    out.data.push(u8(r.data[i] >> 8))
+            else
+                for i in 0..<len do out.data.push(0)
+
+            records += 1
+
+    if end_line == 0 then return Err(f"line ${n + 1}: the file ends with no E record")
+
+    Ok(out)
+end parse_load_records
+
+// Loads the records `image` holds into `m`, resets it and starts it at the entry (bare mode: the
+// physical entry `x` runs at the window's `0x8000_0000 + x`); or says what is wrong with the text.
+load_records(m: *Machine, image: []const u8) -> Result[(), string]
+    val r = parse_load_records(image)?
+    var at: usize = 0
+
+    for i in 0..<r.spans.len()
+        val s = r.spans[i]
+
+        for k in 0..<usize(s.len)
+            m.mem[usize(s.at) + k] = r.data[at + k]
+
+        at += usize(s.len)
+
+    m.reset()
+    m.pc = WINDOW + r.entry
+
+    Ok(())

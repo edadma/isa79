@@ -1,5 +1,5 @@
 \regop{ADDC}{Add with Carry}
-  {Destination \larrow{} Source1 + Source2 + C}{rs + rt + C}
+  {Destination \larrow{} Source\textsub{1} + Source\textsub{2} + C}{rs + rt + C}
   {Adds the source operands and the C bit, and stores the 32-bit result in the destination
    register. N, V and C are set according to the result; Z is cleared if the result is nonzero and
    otherwise left unchanged.\par\smallskip

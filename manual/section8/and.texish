@@ -1,5 +1,5 @@
 \regop{AND}{AND Logical}
-  {Destination \larrow{} Source1 AND Source2}{rs \& rt}
+  {Destination \larrow{} Source\textsub{1} AND Source\textsub{2}}{rs \& rt}
   {Performs a bitwise AND of the source operands and stores the result in the destination
    register. N and Z are set according to the result. V and C are not affected, so a carry or
    borrow from an earlier operation survives the \tt{AND}.\par\smallskip

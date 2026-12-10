@@ -1,5 +1,5 @@
 \regop{ADD}{Add}
-  {Destination \larrow{} Source1 + Source2}{rs + rt}
+  {Destination \larrow{} Source\textsub{1} + Source\textsub{2}}{rs + rt}
   {Adds the source operands, two general registers, and stores the 32-bit result in the
    destination register. The condition codes are set according to the result. If the destination
    is r0 the result is discarded and only the condition codes are changed.\par\smallskip

@@ -1,0 +1,145 @@
+// Appendix E — Bitty Load Format. Included by manual.texish.
+
+\section{E}{Bitty Load Format}
+\def footline {\footrule{\thepage}}
+
+\appendixopener{E}{Bitty Load Format}\label{app:loadformat}
+
+The Bitty load format carries a program to a system that has no file system of its own: a ROM
+programmer, a monitor, or the download line of a development system. A program in the format is
+ASCII text, one record to a line, so that it can be sent over a terminal line, punched on paper tape,
+or printed and checked by eye. The linker writes it for a program linked to run in the kernel
+window, and every address in it is the physical address at which the data is stored.
+
+\para{E.1}{Record Format}\label{para:recformat}
+A record is a line of ASCII characters with no spaces, ending in a line feed. Figure \ref{fig:record} shows its
+fields. Every field after the type is hexadecimal, written with the digits 0 to 9 and A to F.
+
+// One field of the record: its box at x, w wide, its name inside and its length in characters below.
+\def recfield x w name len {\rect{\x 16 \w 18}\at anchor:center {\calc{\x + \w / 2} 25}{{\sansbold{7}\name}}\at anchor:center {\calc{\x + \w / 2} 7}{{\sansreg{6.5}\len}}}
+\medskip
+\centerline{\picture width:330 height:36 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \recfield{0}{22}{\%}{1}
+  \recfield{22}{36}{TYPE}{1}
+  \recfield{58}{64}{ADDRESS}{6}
+  \recfield{122}{50}{COUNT}{2 OR 4}
+  \recfield{172}{104}{DATA}{4 PER HALFWORD}
+  \recfield{276}{54}{CHECKSUM}{4}
+}}
+\caption{Figure}{E-1}{Fields of a Record}\label{fig:record}
+
+\italic{Mark.} The character %, which begins every record.
+
+\italic{Type.} H, D, Z or E, as Table \ref{tab:rectypes} gives.
+
+\italic{Address.} Six digits: a 24-bit physical address, the full reach of the address bus.
+
+\italic{Count.} Two digits in an H or D record and four in a Z or E record, as Table \ref{tab:rectypes} gives.
+
+\italic{Data.} The halfwords of an H or D record, four digits each. A halfword is written as a number,
+the byte at the higher address first, so that it is the value an \tt{SH} instruction stores at its
+address.
+
+\italic{Checksum.} Four digits, described in paragraph \ref{para:checksum}.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}TYPE}&{\sansbold{7.5}ADDRESS}&{\sansbold{7.5}COUNT}&{\sansbold{7.5}DATA}\cr
+\noalign{\hrule height:0.6}
+H, header&000000&Data halfwords, 2 digits&The name of the program, two characters\cr
+&&&to a halfword, the first in the low byte\cr
+D, data&Of the first halfword&Data halfwords, 01 to 10&Up to 16 halfwords, stored at\cr
+&&&consecutive addresses\cr
+Z, zero&Of the first halfword&Halfwords, 0001 to FFFF&None: that many halfwords of zero\cr
+E, end&The entry address&Records before it, 4 digits&None\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table}{E-1}{Record Types}\label{tab:rectypes}
+
+The H record comes first and the E record last. The addresses of D and Z records are even. A run of
+16 or more halfwords of zero is written as a Z record, so that the zero-filled space of a program
+costs one record rather than a page of D records. A loader stores every record, then starts the
+processor at the entry address in the kernel window.
+
+\para{E.2}{Checksum}\label{para:checksum}
+The checksum makes the 16-bit sum of a record's fields zero. The sum is of the code of the type
+letter (Table \ref{tab:ascii}), the high 8 bits of the address, the low 16 bits of the address, the count, every data
+halfword, and the checksum itself; a carry out of bit 15 is dropped. A loader adds the fields as it
+reads them and refuses a record whose sum is not zero, so that a monitor can check a record with
+\tt{ADD} alone.
+
+For example, the record \tt{\%D000010021234ABCD41A9} stores the halfwords 1234 and ABCD at physical address 000010.
+The sum of its fields is 0044 + 0000 + 0010 + 0002 + 1234 + ABCD = BE57, and the checksum is
+10000 \textendash{} BE57 = 41A9.
+
+\para{E.3}{An Example}\label{para:loadexample}
+The program of Table \ref{tab:countlisting} counts down from 1000 and stops. It is linked to run in the kernel window,
+entered at \tt{reset}, the reset vector, and the linker writes it in the Bitty load format.
+
+\medskip
+\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled{\ttfamily#}\hfil\hskip 6pt&\ruled{\ttfamily#}\hfil\hskip 6pt&\ruled{\ttfamily#}\hfil\hskip 6pt&\ruled{\ttfamily#}\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7.5}ADDRESS}&{\sansbold{7.5}CONTENTS}&{\sansbold{7.5}LABEL}&{\sansbold{7.5}SOURCE}&{\sansbold{7.5}NOTE}\cr
+\noalign{\hrule height:0.6}
+000000&00001067&reset&J start&\cr
+000004&80FF07A7&start&LI r15, __stack_top&\tt{LUI}, then \tt{ORI}\cr
+000008&00007F97&&&\cr
+00000C&001000C3&&LW r1, [count]&\cr
+000010&F8A5&again&ADDI r1, r1, -1&\cr
+000012&00B1&&CMPI r1, 0&\cr
+000014&F31E&&BNE again&\cr
+000016&0018006F&&WAIT&\cr
+00001A&434F554E\ldots&title&.ascii "COUNTDOWN BY ONE"&16 bytes\cr
+00002C&000003E8&count&.word 1000&After two bytes of padding\cr
+000030&&table&.space 64&To 000070\cr
+\noalign{\hrule height:0.6}
+}}}
+\caption{Table}{E-2}{A Program to Load}\label{tab:countlisting}
+
+The linker writes these five records:
+
+\medskip
+{\set leftskip {2em}\set parskip {0pt}\noindent
+\tt{\%H000000036F636E7500742169}\par\noindent
+\tt{\%D000000101067000007A780FF7F97000000C30010F8A500B1F31E006F00184F434E554454174E}\par\noindent
+\tt{\%D00002007574F204E59424F20454E000003E89660}\par\noindent
+\tt{\%Z00002E0021FF57}\par\noindent
+\tt{\%E0000000004FFB7}\par}
+\medskip
+
+The H record names the program \tt{count}: 6F63 is the characters c and o. The first D record holds
+the 16 halfwords from 000000, the instructions and the first six characters of the string. The second
+holds the seven halfwords from 000020: the rest of the string, the padding, and the low half of the
+counter. The Z record stores 33 halfwords of zero, hexadecimal 21, from 00002E, the high half of the
+counter and the table. The E record enters the program at 000000 and counts the four records before
+it.
+
+\para{E.4}{ASCII Code}\label{para:ascii}
+The names in an H record, and the characters of every record, are in the American Standard Code for
+Information Interchange, which Table \ref{tab:ascii} gives. The code of a character is its most significant
+hexadecimal digit, the column, followed by its least significant digit, the row.
+
+// One cell of the code table: m is the column, l the row. Codes below 20 and 7F are named; SP is 20.
+\def ctlnames {NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI DLE DC1 DC2 DC3 DC4 NAK SYN ETB CAN EM SUB ESC FS GS RS US}
+\def hexdigits {0 1 2 3 4 5 6 7 8 9 A B C D E F}
+\def acode m l {\if {\= {\m} {0}}{\sansreg{6.5}\nth{\seq{\ctlnames}}{\calc{\l + 1}}}\else\if {\= {\m} {1}}{\sansreg{6.5}\nth{\seq{\ctlnames}}{\calc{\l + 17}}}\else\if {\= {\calc{\m * 16 + \l}} {32}}{\sansreg{6.5}SP}\else\if {\= {\calc{\m * 16 + \l}} {127}}{\sansreg{6.5}DEL}\else{\font noto 9 regular\mono{\chr{\calc{\m * 16 + \l}}}}\fi\fi\fi\fi}
+\def acell m l {\at anchor:center {\calc{89 + 34 * \m} \calc{217 - 14 * \l}}{\acode{\m}{\l}}}
+\medskip
+\centerline{\picture width:344 height:252 {
+  \stroke{black}\nofill\linewidth{0.6}
+  \rect{0 0 344 252}
+  \line{0 224 344 224}\line{72 238 344 238}
+  \line{72 0 72 252}
+  \for\k{\range{1}{7}}{\line{\calc{72 + 34 * \k} 0 \calc{72 + 34 * \k} 238}}
+  \for\r{\range{1}{15}}{\line{0 \calc{14 * \r} 344 \calc{14 * \r}}}
+  \at anchor:center {36 238}{\vbox{\set baselineskip {8}\halign{\hfil#\hfil\cr{\sansbold{6.5}LEAST}\cr{\sansbold{6.5}SIGNIFICANT}\cr{\sansbold{6.5}DIGIT}\cr}}}
+  \at anchor:center {208 245}{{\sansbold{7}MOST SIGNIFICANT DIGIT}}
+  \for\k{\range{0}{7}}{\at anchor:center {\calc{89 + 34 * \k} 231}{{\sansbold{7}\k}}}
+  \for\l{\range{0}{15}}{
+    \at anchor:center {36 \calc{217 - 14 * \l}}{{\sansbold{7}\nth{\seq{\hexdigits}}{\calc{\l + 1}}}}
+    \for\m{\range{0}{7}}{\acell{\m}{\l}}}
+}}
+\caption{Table}{E-3}{ASCII Code}\label{tab:ascii}
+\vfill\eject

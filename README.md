@@ -11,7 +11,7 @@ decades allowed in. Every hardware feature has a precedent in a machine shipped 
 
 Headline: 16 × 32-bit registers, 16/32-bit instructions with every common operation in 16 bits,
 precise exceptions, a software-refilled 32-entry TLB for demand-paged Unix, and a loop mode that
-runs short loops 1.6–2× as fast as the 68000 on the same memory, in an estimated 41–59k transistor
+runs short loops 1.6–2× as fast as the 68000 on the same memory, in an estimated 42–60k transistor
 sites.
 
 ## Building
@@ -27,9 +27,11 @@ counters.
 - `obj/` — the `.k48o` object and `.k48a` archive, read and written, and the relocation arithmetic
   ([docs/object-format.md](docs/object-format.md)).
 - `asm/` — the assembler, `k48as in.s [-o out.k48o]`: picks 16-bit forms itself and relaxes branches.
-- `ld/` — the linker, `k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input…`:
+- `ld/` — the linker, `k48ld [-T map | --bare [--load]] [-o prog.bin] [--base ADDR] [--entry SYM] input…`:
   objects and archive members to a flat image placed by a memory map (hosted at `k48emu`'s base by
-  default, the kernel layout with `--bare`), with `prog.map` and `prog.sym` beside it.
+  default, the kernel layout with `--bare`), with `prog.map` and `prog.sym` beside it, and with
+  `--bare --load` the image in the Bitty load format, `prog.k48l`, which `k48emu` and
+  `k48display` load by content ([docs/object-format.md](docs/object-format.md) § The load format).
 - `ar/` — the archiver, `k48ar c|t|x lib.k48a [file…]`.
 - `objdump/` — `k48objdump file.k48o|lib.k48a…`, and `k48objdump --image prog.bin --syms prog.sym`
   for a linked image.
@@ -42,7 +44,7 @@ counters.
   or 640 × 400 mono, a 512-colour palette, a vertical-blank interrupt, a timer, a keyboard and a
   mouse, all on a device page at physical 0xFF_0000. `k48emu --bare` runs it, and
   `--snapshot-at FRAME:file.png` writes its screen as a PNG.
-- `display/` — `k48display prog.bin [--fast] [--zoom N]`: the machine in a window (SDL3), in real
+- `display/` — `k48display prog.bin|prog.k48l [--fast] [--zoom N]`: the machine in a window (SDL3), in real
   time at 8 MHz, with the host's keyboard and mouse.
 - `demo/` — `bars.s`, colour bars and then a monochrome checkerboard; `mcheck/` runs it and test
   programs for the vertical blank, keyboard and mouse on the emulator and checks their screens and
@@ -72,10 +74,12 @@ display/k48display bars.bin
 
 `manual/manual.texish` is a sample of *The 48K 32-Bit Microprocessor Programmer's Reference
 Manual*, set as a 1979 manual would have been: cover, title and notice pages, preface, contents,
-the opening of Section 2, the ADD page, and a colophon. Its instruction formats and examples are
-not typed in: `mangen/` (`k48mangen out.texish`) reads them off the `isa` library's encoder into
-`manual/formats.texish`, which the manual includes. It is typeset with
-[texish](https://github.com/edadma/texish) 0.32.2 or later:
+eight sections with a page for every instruction, Appendices A to E (opcode maps, exception
+vectors, pin assignments, a quick reference card, and the Bitty load format with its ASCII table),
+and a colophon. Its instruction formats and examples are not typed in: `mangen/`
+(`k48mangen out.texish`) reads them off the `isa` library's encoder into `manual/formats.texish`,
+which the manual includes. It is typeset with [texish](https://github.com/edadma/texish) 0.32.6 or
+later:
 
 ```
 sysl run -p mangen --bin k48mangen . -- manual/formats.texish

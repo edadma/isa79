@@ -1,5 +1,5 @@
 \regop{MULHU}{Multiply High, Unsigned}
-  {Destination \larrow{} high 32 bits of Source1 × Source2, unsigned}{(rs × rt)[63:32], unsigned}
+  {Destination \larrow{} high 32 bits of Source\textsub{1} × Source\textsub{2}, unsigned}{(rs × rt)[63:32], unsigned}
   {Multiplies the source operands as unsigned numbers and stores the high 32 bits of the 64-bit
    product in the destination register. N and Z are set according to the stored result. V and C are
    not affected.\par\smallskip

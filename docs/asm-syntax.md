@@ -29,7 +29,10 @@ LW r5, [r15 + 8]
 | two registers (CLZ, SEXTB, SEXTH, ZEXTB, ZEXTH) | `op rd, rs` | `SEXTB r1, r2` |
 | register and immediate | `op rd, rs, imm` | `ANDI r1, r2, -4` |
 | compare with an immediate | `CMPI rs, imm` | `CMPI r3, 100` |
-| shift by an immediate | `SLLI`/`SRLI`/`SRAI rd, rs, amount` | `SRAI r1, r2, 31` |
+| shift or rotate by an immediate | `SLLI`/`SRLI`/`SRAI`/`ROLI rd, rs, amount` | `SRAI r1, r2, 31`, `ROLI r1, r1, 5` |
+| bit test (BTST) | `BTST rs, rt`: test bit rt of rs | `BTST r5, r4` |
+| bit field | `EXTU`/`EXTS`/`INS rd, rs, pos, width` | `EXTU r3, r1, 23, 8`, `INS r1, r3, 23, 9` |
+| switch dispatch | `CASE rs, bound`, then bound + 1 `.half` entries | `CASE r4, 8` |
 | upper constant, PC-relative constant | `LUI rd, 0xhex`, `ADDPC rd, imm` | `LUI r7, 0x12345`, `ADDPC r2, -1` |
 | frames | `LINK rd, imm`, `UNLK rd` | `LINK r13, -24` |
 | load, store | `op rd, mem`, `op rv, mem` | `LW r1, [r2 + 8]`, `SW r4, [r1 - 4]` |
@@ -46,6 +49,12 @@ LW r5, [r15 + 8]
 `SYSCALL` is `SYSCALL #0`. The trap number is the only operand written with `#`; any constant
 expression may follow it, and a number outside 0–4095 or an address is refused. Every `SYSCALL #n`
 has a 16-bit form, so it is 2 bytes unless written `SYSCALL.W`.
+
+ROL, ROR, BSET, BCLR and BCHG are three-register instructions (`BSET r5, r5, r4` sets bit r4 of r5).
+A bit field's `pos` is 0–31 and its `width` 1–32, and `pos + width` above 32 is refused. A CASE
+`bound` is 0–65535. Each entry of its table is a halfword count from the CASE instruction itself,
+written as a label difference: with `sw: CASE r4, 2`, the table is `.half (a0 - sw) / 2, (a1 - sw) /
+2, (a2 - sw) / 2`, and the default code follows it.
 
 The branch mnemonics are the sixteen of `isa.md` § Conditions: `BRA BRN BHI BLS BHS BLO BNE BEQ BVC
 BVS BPL BMI BGE BLT BGT BLE`.
@@ -92,6 +101,7 @@ as the 32-bit instruction it expands to:
 | Form | Syntax | Same as |
 | --- | --- | --- |
 | two-register ALU | `MV ADD SUB CMP AND OR XOR ADDC SUBC SLL SRL SRA rd, rs` | `ADD rd, rs, r0` (MV), `SUB r0, rd, rs` (CMP), `op rd, rd, rs` (the rest) |
+| bit operation | `BTST BSET BCLR BCHG rd, rs` (bit rs of rd) | `BTST rd, rs` (BTST), `op rd, rd, rs` (the rest) |
 | one-register | `JR JALR UNLK SEXTB SEXTH ZEXTB ZEXTH rd` | `JALR r0, [rd]`, `JALR r14, [rd]`, `UNLK rd`, `op rd, rd` |
 | immediate | `ADDI rd, imm`, `LI rd, imm`, `CMPI rd, imm` | `ADDI rd, rd, imm`, `ADDI rd, r0, imm`, `CMPI rd, imm` |
 | shift | `SLLI SRLI SRAI rd, amount` | `op rd, rd, amount` |

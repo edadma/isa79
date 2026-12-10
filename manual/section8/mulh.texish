@@ -1,5 +1,5 @@
 \regop{MULH}{Multiply High, Signed}
-  {Destination \larrow{} high 32 bits of Source1 × Source2, signed}{(rs × rt)[63:32], signed}
+  {Destination \larrow{} high 32 bits of Source\textsub{1} × Source\textsub{2}, signed}{(rs × rt)[63:32], signed}
   {Multiplies the source operands as signed numbers and stores the high 32 bits of the 64-bit
    product in the destination register. N and Z are set according to the stored result. V and C are
    not affected.\par\smallskip

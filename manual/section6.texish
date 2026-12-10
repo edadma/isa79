@@ -93,11 +93,10 @@ instruction, from 31 to 0 and round again, so that the hardware needs no replace
 
 \smallskip
 Bits 31:24 and 11:3 of ENTRYLO must be written as zero, or \tt{TLBWI} and \tt{TLBWR} raise the illegal
-instruction exception.\index{illegal instruction exception}\index{duplicate entries}\index{reference bit}\index{TLB invalid exception}\index{reset} Two entries that match the same address give an unpredictable translation,
-though they never damage the chip; software must not write a duplicate, and a \tt{TLBP} before a \tt{TLBWR} is
-the usual guard. Reset clears the V bit of every entry. The processor keeps no reference bit; an
+instruction exception.\index{illegal instruction exception} Reset\index{reset} clears the V bit of every entry. The processor keeps no \index{reference bit}reference bit; an
 operating system that needs one marks entries invalid and watches for the TLB invalid exception.
 The kernel window does not use the buffer.
+\caution{Two entries that match the same address give an unpredictable translation, though they never damage the chip. Software must not write a duplicate; a \tt{TLBP} before a \tt{TLBWR} is the usual guard.}
 \medskip
 
 \para{6.3}{Refilling the Buffer}\label{para:refill}\index{refill}\index{TLB refill}\index{refill handler}\index{page tables}\index{page table entry}\index{two-level page table}\index{page table walker}\index{TLB miss exception}\index{TLB invalid exception}\index{user miss vector}\index{vectors}\index{ENTRYHI}\index{ENTRYLO}\index{TLBWR}\index{ERET}\index{EPC}\index{XSR}\index{SCRATCH}\index{r15}\index{kernel window}\index{kernel stack pointer}\index{operating system}\index{demand-paged virtual memory}

@@ -13,6 +13,8 @@
 // is closed with {} (\textendash{}7).
 
 \use{base}
+\use{timing}
+\def timinglabelfont {\sffamily}
 \geometry paper:letter left:1.1in right:1.1in top:1in bottom:1in headsep:0.3in footskip:0.45in
 \set parindent {0}
 \set parskip {6pt plus 1pt}
@@ -29,10 +31,22 @@
 \def sansblack s {\font noto \s black\sffamily}
 \def tt t {\mono{\t}}
 \def doctitle {48K 32-BIT MICROPROCESSOR PROGRAMMER'S REFERENCE MANUAL}
-\def larrow {←}
-// An index mark: files the term into the list "idx" that index.texish replays. It draws nothing, so it
-// is written against the word it marks, with no space before it, and on one line of source.
-\def index t {\addcontentsline{idx}{1}{}{\t}}
+\def larrow {$\leftarrow$}
+
+// NOTE and CAUTION: the word centred in bold sans between two rules, the text beneath it. The box is a
+// \vbox, so it never breaks across a page, and its measure is the line less the left skip in force, so
+// on an instruction page it stands in the text column.
+\def notebox head t {\par\medskip\set notew {\calc{hsize - leftskip}}\hbox to:\hsize{\kern\calc{leftskip}\vbox{\set hsize {\notew}\set leftskip {0pt}\hrule height:0.6\vskip 3pt\centerline{\sansbold{8.5}\head}\vskip 2pt\noindent\hskip 1.5em\t\par\vskip 3pt\hrule height:0.6}}\medskip}
+\def note t {\notebox{NOTE}{\t}}
+\def caution t {\notebox{CAUTION}{\t}}
+
+// Table footnotes. \tabmark{a} is the raised marker in a cell. \notedtable{table}{notes} builds the
+// table's box (the \vbox of the \halign), measures it, and sets the notes under it in a box of the
+// table's own width, the two centred together; each note is \tablenote{a}{text}, in small type with its
+// marker hung at the left. The letters are written out, a first, so they restart in every table.
+\def tabmark m {\raise 2.5pt\hbox{\font noto 6 regular\m}}
+\def tablenote m t {\par\vskip 3pt\hbox to:\hsize{\font noto 7 regular\set baselineskip {9}\hbox to:1.2em{\tabmark{\m}\hfil}\vtop{\set hsize {\calc{hsize - 1.2em}}\noindent\t\par}}}
+\def notedtable tbl notes {\setbox tablebox \vbox{\tbl}\centerline{\vbox{\copy tablebox\set hsize {\wd tablebox}\notes}}}
 
 // ===== Running heads and feet =============================================================
 // Each is ONE line: a newline would set a space against the edge.
@@ -46,20 +60,21 @@
 
 // Edge index tabs. Every page of a section carries a black tab bled off the outer edge, the section
 // number or appendix letter reversed out of it; the tabs step down the edge one slot per part, the
-// twelve slots dividing the text block's height. The running head draws the tab, hung from the end
+// slots, one per key, dividing the text block's height. The running head draws the tab, hung from the end
 // of its line in a box of no size, so it moves nothing on the page.
-\set tabkeys {1 2 3 4 5 6 7 8 A B C D}
+\set tabkeys {1 2 3 4 5 6 7 8 A B C D E}
+\set tabcount {\size{\seq{\tabkeys}}}
 \set tabgap {4pt}
 \set tabshow {0.42in}
 \set tabbleed {0.125in}
-\def tabheight {\calc{vsize / 12 - tabgap}}
+\def tabheight {\calc{vsize / tabcount - tabgap}}
 // The black tab for key k, standing on its baseline: the part on the page and the bleed beyond it,
 // the key centred on the part that shows.
 \def tabface k {\vrule width:\calc{tabshow + tabbleed} height:\tabheight depth:0pt\kern\calc{-(tabshow + tabbleed)}\vbox to:\tabheight{\vss\hbox to:\tabshow{\hss\textcolor{white}{\sansbold{15}\k}\hss}\vss}}
 // Hang the tab for key k at its slot from a point at the text block's right edge, d above the head's
 // foot: the slot is measured from the body's top edge, headsep below the head.
 \def tabbox k {\hbox{\tabface{\k}}}
-\def tabat k d {\rlap{\kern\calc{paperwidth - hoffset - hsize - tabshow}\smash{\lower\calc{\d + headsep + \indexof{\seq{\tabkeys}}{\k} * vsize / 12 - tabgap / 2}\tabbox{\k}}}}
+\def tabat k d {\rlap{\kern\calc{paperwidth - hoffset - hsize - tabshow}\smash{\lower\calc{\d + headsep + \indexof{\seq{\tabkeys}}{\k} * vsize / tabcount - tabgap / 2}\tabbox{\k}}}}
 \def thumbtab d {\if {\indexof{\seq{\tabkeys}}{\secno}}\tabat{\secno}{\d}\fi}
 
 // A section's first page carries its opener and no running head; every later page has one, however
@@ -269,13 +284,17 @@ Computer Co.
 // format{level}{number}{title}{page}, the page being the folio as printed. The contents list breaks
 // its page before the section named by tocbreakat and carries on under a "Continued" heading.
 \set tocbreakat {7}
-\def tocsec n t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\if {\indexof{\seq{A B C D}}{\n}}Appendix\else Section\fi{} \n. \t}}\hfil\hbox to:0.4in{\hfil\sansbold{9.5}\pg}\par}
+\def tocsec n t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\if {\indexof{\seq{1 2 3 4 5 6 7 8 9}}{\n}}Section\else Appendix\fi{} \n. \t}}\hfil\hbox to:0.4in{\hfil\sansbold{9.5}\pg}\par}
 \def tocpara n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
 \def tocfig n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
 \def tocbreak {\par\vfill\eject\vskip 0.3in\centerline{\sansbold{11}TABLE OF CONTENTS (Continued)}\vskip 12pt\tochead{Paragraph Number}{Page Number}}
 \def tocindex t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\t}}\hfil\hbox to:0.4in{\hfil\llap{\sansbold{9.5}\pg}}\par}
 \def tocline lv n t pg {\if {\= {\lv}{1}}\if {\= {\n}{\tocbreakat}}\tocbreak\fi\if {\= {\n}{Index}}\tocindex{\t}{\pg}\else\tocsec{\n}{\t}{\if {\= {\n}{C}}\pg\else\if {\= {\n}{D}}\pg\fi\fi}\fi\else\if {\= {\lv}{2}}\tocpara{\n}{\t}{\pg}\fi\fi}
 \def figline lv n t pg {\tocfig{\n}{\t}{\pg}}
+// The list of tables breaks the same way, before the table named by lotbreakat.
+\set lotbreakat {7-1}
+\def lotbreak {\par\vfill\eject\vskip 0.3in\centerline{\sansbold{11}LIST OF TABLES (Continued)}\vskip 12pt\tochead{Table Number}{Page Number}\vskip 6pt}
+\def lotline lv n t pg {\if {\= {\n}{\lotbreakat}}\lotbreak\fi\tocfig{\n}{\t}{\pg}}
 \def tochead a b {\hbox to:\hsize{\sansbold{8}\hbox to:1.25in{\a\hfil}Title\hfil\b}\vskip 2pt\hrule height:0.6\vskip 2pt}
 \def listtitle t {\vskip 0.3in\centerline{\sansbold{17}\t}\vskip 10pt\hrule height:0.6\vskip 14pt}
 
@@ -300,7 +319,7 @@ Computer Co.
 \tochead{Table Number}{Page Number}
 {\set parskip {0}\set baselineskip {12}\set parfillskip {0pt}
 \vskip 6pt
-\contentslist{lot}{figline}
+\contentslist{lot}{lotline}
 \par}
 \vfill\eject
 
@@ -312,7 +331,7 @@ Computer Co.
 \setbox headtext \hbox{\sansbold{7.5}INDEX TAB KEY}
 \set headkeydepth {\dp headtext}
 // One slot of the text block, the part's name set against its tab and led out to it by a rule.
-\def tabkeyrow kind name {\vbox to:\calc{vsize / 12}{\vss\hbox to:\hsize{\sansbold{8.5}\kind\tocleader\kern 6pt\sansbold{11}\upcase{\name}\rlap{\kern 6pt\raise 3.5pt\hbox{\vrule width:\calc{paperwidth - hoffset - hsize - tabshow - 6pt} height:0.6 depth:0pt}}}\vss}}
+\def tabkeyrow kind name {\vbox to:\calc{vsize / tabcount}{\vss\hbox to:\hsize{\sansbold{8.5}\kind\tocleader\kern 6pt\sansbold{11}\upcase{\name}\rlap{\kern 6pt\raise 3.5pt\hbox{\vrule width:\calc{paperwidth - hoffset - hsize - tabshow - 6pt} height:0.6 depth:0pt}}}\vss}}
 {\offinterlineskip\set topskip {0pt}
 \tabkeyrow{SECTION 1}{Introduction}
 \tabkeyrow{SECTION 2}{Programmer's Model}
@@ -326,6 +345,7 @@ Computer Co.
 \tabkeyrow{APPENDIX B}{Exception Vectors}
 \tabkeyrow{APPENDIX C}{Pin Assignments}
 \tabkeyrow{APPENDIX D}{Quick Reference Card}
+\tabkeyrow{APPENDIX E}{Bitty Load Format}
 \par}
 \vfill\eject
 
@@ -347,6 +367,7 @@ Computer Co.
 \include{appendixb.texish}
 \include{appendixc.texish}
 \include{appendixd.texish}
+\include{appendixe.texish}
 \include{index.texish}
 
 // ==========================================================================================

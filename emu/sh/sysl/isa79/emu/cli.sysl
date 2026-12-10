@@ -207,6 +207,22 @@ prepare(m: *Machine, image: []const u8, opts: Options, err: *Writer) -> bool
                     return false
         None -> ()
 
+    if is_load_records(image)
+        if opts.base.is_some()
+            err.write("k48emu: --base does not apply to a load-record file, whose records carry their addresses\n".bytes)
+            return false
+
+        load_records(m, image) match
+            Ok(_) -> ()
+            Err(msg) ->
+                err.write(s"k48emu: ${opts.file}: ${msg}\n".bytes)
+                return false
+
+        for q in opts.irqs do m.raise_at(q.at, q.level)
+
+        m.loop_mode = opts.loop_mode
+        return true
+
     val base = opts.base match
         Some(b) -> b
         None -> if opts.bare then 0 else HOSTED_BASE

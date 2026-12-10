@@ -1,0 +1,174 @@
+module sh.sysl.isa79.emu
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.io.{bytes_reader, bytes_writer}
+import sysl.text.from_utf8_lossy
+
+// The load-record reader (`docs/object-format.md` § The load format): what it accepts, each way it
+// refuses a file with the line it names, and a run started from records. The records are worked
+// out by hand: a record's checksum is the two's complement of the 16-bit sum of its type letter's
+// code, the address's high 8 bits, the address's low 16 bits, the count and the data halfwords.
+//
+//   %H000000 02 7270 676F 25D7   'H' = 0x48, count 0x02, 0x7270 + 0x676F = 0xD9DF; 0x48 + 0x02 +
+//                                0xD9DF = 0xDA29; 0x10000 - 0xDA29 = 0x25D7
+//   %D000010 02 1234 ABCD 41A9   0x44 + 0x0010 + 0x02 + 0x1234 + 0xABCD = 0xBE57; 0x10000 - 0xBE57
+//   %E000020 0002 FF99           0x45 + 0x0020 + 0x0002 = 0x67; 0x10000 - 0x67 = 0xFF99
+val REC_H = "%H000000027270676F25D7\n"
+val REC_D = "%D000010021234ABCD41A9\n"
+val REC_E = "%E0000200002FF99\n"
+
+// The error of reading `text`; it must be refused.
+private refused(text: string) -> string = parse_load_records(text.bytes) match
+    Ok(_) -> panic(s"accepted:\n${text}")
+    Err(msg) -> msg
+
+// The records of `text`; they must be accepted.
+private accepted(text: string) -> LoadRecords = parse_load_records(text.bytes) match
+    Ok(r) -> r
+    Err(msg) -> panic(msg)
+
+@test
+a_record_file_gives_its_name_regions_bytes_and_entry()
+    val r = accepted(REC_H + REC_D + REC_E)
+
+    assert_eq(r.name, "prog")
+    assert_eq(r.entry, 0x20)
+    assert_eq(r.spans.len(), 1)
+    assert_eq(r.spans[0].at, 0x10)
+    assert_eq(r.spans[0].len, 4)
+    assert_eq(r.data.view(), [u8(0x34), 0x12, 0xCD, 0xAB])
+
+@test
+a_z_record_is_a_run_of_zero_bytes()
+    // 0x5A + 0x0100 + 0x0010 = 0x016A; 0x10000 - 0x016A = 0xFE96. E counts H and Z: 0x45 + 2 = 0x47.
+    val r = accepted("%H00000000FFB8\n%Z0001000010FE96\n%E0000000002FFB9\n")
+
+    assert_eq(r.name, "")
+    assert_eq(r.spans.len(), 1)
+    assert_eq(r.spans[0].at, 0x100)
+    assert_eq(r.spans[0].len, 32)
+    assert_eq(r.data.len(), 32)
+    assert_eq(r.entry, 0)
+
+@test
+an_odd_length_name_is_unpadded()
+    // 'a' 'b' 'c': 0x6261, 0x0063. 0x48 + 0x02 + 0x6261 + 0x0063 = 0x630E; 0x10000 - 0x630E = 0x9CF2.
+    // E: 0x45 + 1 = 0x46; 0x10000 - 0x46 = 0xFFBA.
+    assert_eq(accepted("%H00000002626100639CF2\n%E0000000001FFBA\n").name, "abc")
+
+@test
+lowercase_digits_crlf_and_a_missing_final_newline_are_accepted()
+    val text = REC_H + REC_D + REC_E
+
+    assert_eq(accepted("%H000000027270676f25d7\n%D000010021234abcd41a9\n%E0000200002ff99\n").name, "prog")
+    assert_eq(accepted(text.replace_all("\n", "\r\n")).entry, 0x20)
+    assert_eq(accepted(text[0..<text.bytes.len - 1]).entry, 0x20)
+
+@test
+a_bad_checksum_names_its_line()
+    assert_eq(refused(REC_H + "%D000010021234ABCD41AA\n" + REC_E), "line 2: bad checksum")
+    assert_eq(refused("%H000000027270676F25D8\n" + REC_D + REC_E), "line 1: bad checksum")
+
+@test
+a_bad_character_names_its_line_and_column()
+    assert_eq(refused(REC_H + "%D000010021234ABCG41A9\n" + REC_E), "line 2: bad character 0x47 at column 18")
+    assert_eq(refused(REC_H + REC_D + "%Q0000200002FF99\n"), "line 3: bad character 0x51 at column 2: the type is H, D, Z or E")
+    assert_eq(refused(REC_H + "D000010021234ABCD41A9\n" + REC_E), "line 2: bad character: a record starts with '%'")
+    assert_eq(refused(REC_H + "\n" + REC_D + REC_E), "line 2: bad character: a record starts with '%'")
+    assert_eq(refused(REC_H + "%D000010 021234ABCD41A9\n" + REC_E), "line 2: bad character 0x20 at column 9")
+
+@test
+an_odd_d_or_z_address_is_refused()
+    // D at 0x11: 0x44 + 0x11 + 2 + 0xBE01 = 0xBE58; 0x10000 - 0xBE58 = 0x41A8.
+    assert_eq(refused(REC_H + "%D000011021234ABCD41A8\n" + REC_E), "line 2: the D address 0x000011 is odd")
+    // Z at 0x101: 0x5A + 0x101 + 0x10 = 0x16B; 0x10000 - 0x16B = 0xFE95.
+    assert_eq(refused(REC_H + "%Z0001010010FE95\n" + REC_E), "line 2: the Z address 0x000101 is odd")
+
+@test
+a_count_out_of_range_is_refused()
+    // D count 00: 0x44 + 0x10 = 0x54, 0xFFAC. D count 11 would need 17 halfwords. Z count 0000: 0x15A, 0xFEA6.
+    assert_eq(refused(REC_H + "%D00001000FFAC\n" + REC_E), "line 2: count 0x00 is out of range (a D record holds 01 to 10 halfwords)")
+    assert_eq(refused(REC_H + "%D00001011FFFF\n" + REC_E), "line 2: count 0x11 is out of range (a D record holds 01 to 10 halfwords)")
+    assert_eq(refused(REC_H + "%Z0001000000FEA6\n" + REC_E), "line 2: count 0000 is out of range (a Z record fills 0001 to FFFF halfwords)")
+
+@test
+a_line_whose_length_does_not_fit_its_count_is_refused()
+    assert_has(refused(REC_H + "%D0000100212341A9\n" + REC_E), "line 2: the line is 17 characters")
+    assert_has(refused(REC_H + "%D"), "line 2: record is too short")
+
+@test
+a_record_past_the_end_of_memory_is_refused()
+    // Z at 0xFFFFFE with 2 halfwords: 0x5A + 0xFF + 0xFFFE + 2 = 0x10159, so 0x0159; 0x10000 - 0x0159 = 0xFEA7.
+    assert_has(refused(REC_H + "%ZFFFFFE0002FEA7\n" + REC_E), "line 2: the record runs past the end of memory")
+
+@test
+a_missing_or_misplaced_e_is_refused()
+    assert_eq(refused(REC_H + REC_D), "line 3: the file ends with no E record")
+    assert_eq(refused(REC_H + "%E0000000001FFBA\n" + REC_D), "line 2: the E record is not the last record")
+    assert_eq(refused(REC_H + REC_D + REC_E + REC_E), "line 3: the E record is not the last record")
+
+@test
+an_e_count_that_does_not_match_is_refused()
+    assert_eq(refused(REC_H + "%E0000000002FFB9\n"), "line 2: the E record counts 2 records but 1 came before it")
+    assert_eq(refused(REC_H + REC_D + "%E0000200001FF9A\n"), "line 3: the E record counts 1 records but 2 came before it")
+
+@test
+the_first_record_must_be_h_and_only_the_first()
+    assert_eq(refused(REC_D + REC_E), "line 1: the first record is not H")
+    assert_eq(refused(REC_H + REC_H + REC_E), "line 2: an H record is only the first")
+    // H at 000010: 0x48 + 0x10 + 2 + 0xD9DF = 0xDA39; 0x10000 - 0xDA39 = 0x25C7.
+    assert_eq(refused("%H000010027270676F25C7\n" + REC_E), "line 1: the H address is not 000000")
+
+@test
+an_odd_entry_is_refused()
+    // E at 0x21 counting 2: 0x45 + 0x21 + 2 = 0x68; 0xFF98.
+    assert_eq(refused(REC_H + REC_D + "%E0000210002FF98\n"), "line 3: the entry address 0x000021 is odd")
+
+@test
+detection_is_by_the_first_line_starting_percent_h()
+    assert(is_load_records("%H0000".bytes))
+    assert(!is_load_records("%D0000".bytes))
+    assert(!is_load_records("%".bytes))
+    assert(!is_load_records([u8(0), 0]))
+
+// The status, standard output and standard error of `k48emu` on `text` as the file `t.k48l`.
+private emulate(text: string, base: Option[u32]) -> (int, string)
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    val opts = Options("t.k48l", base, None, true, false, false, true, 1_000, buf())
+    val status = run_image(text.bytes, opts, &out, &err, &input)
+
+    (status, from_utf8_lossy(err.view()))
+
+// That `text` (some errors) contains `want`.
+private assert_has(text: string, want: string)
+    if !text.contains(want) then panic(s"'${want}' is not in:\n${text}")
+
+@test
+loading_places_the_bytes_and_starts_at_the_window_address_of_the_entry()
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    var m = machine(&out, &err, &input)
+
+    assert_eq(load_records(&m, (REC_H + REC_D + REC_E).bytes), Ok(()))
+    assert_eq(m.pc, WINDOW + 0x20)
+    assert_eq(m.mem[0x10], 0x34)
+    assert_eq(m.mem[0x11], 0x12)
+    assert_eq(m.mem[0x12], 0xCD)
+    assert_eq(m.mem[0x13], 0xAB)
+    assert_eq(m.mem[0x14], 0)
+
+@test
+the_emulator_refuses_a_bad_file_and_a_base()
+    val (status, err) = emulate(REC_H + "%D000010021234ABCD41AA\n" + REC_E, None)
+
+    assert_eq(status, STATUS_USAGE)
+    assert_eq(err, "k48emu: t.k48l: line 2: bad checksum\n")
+
+    val (s2, e2) = emulate(REC_H + REC_D + REC_E, Some(0x1000))
+
+    assert_eq(s2, STATUS_USAGE)
+    assert_has(e2, "--base does not apply to a load-record file")

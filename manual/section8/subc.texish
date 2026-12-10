@@ -1,5 +1,5 @@
 \regop{SUBC}{Subtract with Carry}
-  {Destination \larrow{} Source1 \textendash{} Source2 \textendash{} C}{rs - rt - C}
+  {Destination \larrow{} Source\textsub{1} \textendash{} Source\textsub{2} \textendash{} C}{rs - rt - C}
   {Subtracts the second source operand and the C bit from the first and stores the 32-bit result
    in the destination register. N, V and C are set according to the result; Z is cleared if the
    result is nonzero and otherwise left unchanged.\par\smallskip

@@ -1,0 +1,358 @@
+module sh.sysl.isa79.ld
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.fs.{exists, read_bytes, read_text, remove_dir_all, temp_dir, write_bytes}
+import sysl.io.{bytes_reader, bytes_writer}
+import sysl.text.from_utf8_lossy
+import obj.sh.sysl.isa79.obj.write
+import emu.sh.sysl.isa79.emu.{Options, parse_load_records, run_image}
+
+// The writer of the Bitty load format (`docs/object-format.md` § The load format) and
+// `k48ld --load`. A record's checksum makes the 16-bit sum of the type letter's code, the address's
+// high 8 bits, the address's low 16 bits, the count, the data halfwords and itself 0.
+
+// The name's characters `p` `r` are the halfword 0x7270 (the first in the low byte), `o` `g` 0x676F.
+// H: 0x48 + 0x00 + 0x0000 + 0x02 + 0x7270 + 0x676F = 0xDA29, so the checksum is 0x10000 - 0xDA29 =
+// 0x25D7.
+@test
+the_h_record_packs_the_name_low_byte_first()
+    assert(load_text([], 0, 0, "prog").unwrap().starts_with("%H000000027270676F25D7\n"))
+
+// An odd name is padded with 00: `abc` is 0x6261, 0x0063; 0x48 + 0x02 + 0x6261 + 0x0063 = 0x630E,
+// so 0x9CF2. `a` is 0x0061: 0x48 + 0x01 + 0x0061 = 0xAA, so 0xFF56. No name has count 00: 0x48, so
+// 0xFFB8.
+@test
+an_odd_length_name_is_padded_and_an_empty_one_has_no_data()
+    assert(load_text([], 0, 0, "abc").unwrap().starts_with("%H00000002626100639CF2\n"))
+    assert(load_text([], 0, 0, "a").unwrap().starts_with("%H000000010061FF56\n"))
+    assert(load_text([], 0, 0, "").unwrap().starts_with("%H00000000FFB8\n"))
+
+// D at 0x10, bytes 34 12 CD AB: the halfwords 0x1234 and 0xABCD. 0x44 + 0x0010 + 0x02 + 0x1234 +
+// 0xABCD = 0xBE57, so 0x41A9. E at 0x20 counting H and D: 0x45 + 0x0020 + 0x0002 = 0x67, so 0xFF99.
+@test
+a_d_record_holds_halfwords_with_the_high_byte_second()
+    assert_eq(load_text([u8(0x34), 0x12, 0xCD, 0xAB], 0x10, 0x20, "prog").unwrap(),
+        "%H000000027270676F25D7\n%D000010021234ABCD41A9\n%E0000200002FF99\n")
+
+// Z at 0x100 for 16 halfwords: 0x5A + 0x0100 + 0x0010 = 0x016A, so 0xFE96. E counts H and Z: 0x47,
+// so 0xFFB9.
+@test
+sixteen_zero_halfwords_are_a_z_record()
+    assert_eq(load_text(zeros(32), 0x100, 0, "").unwrap(), "%H00000000FFB8\n%Z0001000010FE96\n%E0000000002FFB9\n")
+
+// Nineteen halfwords 1 to 19 from address 0: a D of sixteen (0x44 + 0x10 + 136 = 0xDC, so 0xFF24),
+// then a short D of three at 0x20 (0x44 + 0x20 + 0x03 + 0x11 + 0x12 + 0x13 = 0x9D, so 0xFF63).
+@test
+the_last_d_record_is_short_and_the_rest_are_sixteen_long()
+    var image: Buf[u8] = buf()
+
+    for h in 1..19
+        image.push(u8(h))
+        image.push(0)
+
+    val t = load_text(image.view(), 0, 0, "").unwrap()
+
+    assert_eq(kinds(t), "HDDE")
+    assert_has(t, "%D00000010" + "00010002000300040005000600070008" + "0009000A000B000C000D000E000F0010" + "FF24\n")
+    assert_has(t, "%D00002003001100120013FF63\n")
+
+// An odd image gets a zero byte: 01 02 03 is 0x0201 and 0x0003. 0x44 + 0x02 + 0x0201 + 0x0003 =
+// 0x24A, so 0xFDB6.
+@test
+an_odd_image_is_padded_with_a_zero_byte()
+    assert_eq(load_text([u8(1), 2, 3], 0, 0, "").unwrap(), "%H00000000FFB8\n%D0000000202010003FDB6\n%E0000000002FFB9\n")
+
+// `n` bytes of zero.
+private zeros(n: int) -> []const u8
+    var b: Buf[u8] = buf()
+
+    for _ in 0..<n do b.push(0)
+
+    b.view()
+
+// The type letters of `t`'s records in order.
+private kinds(t: string) -> string
+    val b = t.bytes
+    var k: Buf[u8] = buf()
+
+    for i in 0..<b.len
+        if i == 0 || b[i - 1] == u8('\n') then k.push(b[i + 1])
+
+    from_utf8_lossy(k.view())
+
+// The record types for the image 1, `zero_halfwords` zero halfwords, 2.
+private run_of_zeros(zero_halfwords: int) -> string
+    var image: Buf[u8] = buf()
+
+    image.push(1)
+    image.push(0)
+
+    for _ in 0..<2 * zero_halfwords do image.push(0)
+
+    image.push(2)
+    image.push(0)
+
+    kinds(load_text(image.view(), 0, 0, "").unwrap())
+
+// Fifteen zero halfwords stay in a D record, sixteen leave it.
+@test
+the_zero_threshold_is_sixteen_halfwords()
+    assert_eq(run_of_zeros(14), "HDE")
+    assert_eq(run_of_zeros(15), "HDDE")
+    assert_eq(run_of_zeros(16), "HDZDE")
+    assert_eq(run_of_zeros(17), "HDZDE")
+
+@test
+zero_runs_at_either_end_and_an_all_zero_image()
+    assert_eq(kinds(load_text(zeros(40), 0, 0, "").unwrap()), "HZE")
+    assert_eq(kinds(load_text(zeros(30), 0, 0, "").unwrap()), "HDE")
+    assert_eq(kinds(load_text(zeros(0), 0, 0, "").unwrap()), "HE")
+
+    var lead: Buf[u8] = buf()
+
+    for _ in 0..<40 do lead.push(0)
+
+    lead.push(5)
+    lead.push(0)
+    assert_eq(kinds(load_text(lead.view(), 0, 0, "").unwrap()), "HZDE")
+
+@test
+a_run_longer_than_a_z_record_holds_is_split()
+    // 0x10001 zero halfwords: a Z of 0xFFFF, then a Z of 2.
+    val t = load_text(zeros(0x20002), 0, 0, "").unwrap()
+
+    assert_eq(kinds(t), "HZZE")
+    assert_has(t, "%Z000000FFFF")
+    assert_has(t, "%Z01FFFE0002")
+
+// What the records `text` leave in memory from 0 to `size`.
+private memory_of(text: string, size: int) -> Buf[u8]
+    val r = parse_load_records(text.bytes).unwrap()
+    var mem: Buf[u8] = buf()
+    var at = 0
+
+    for _ in 0..<size do mem.push(0xEE)
+
+    for i in 0..<r.spans.len()
+        for k in 0..<int(r.spans[i].len)
+            mem[usize(r.spans[i].at) + usize(k)] = r.data[at + k]
+
+        at += int(r.spans[i].len)
+
+    mem
+
+// The writer's records, read back, rebuild the image exactly and cover every byte once: the runs
+// of zeros, the odd length and the lengths on either side of a D record all come back.
+@test
+reading_the_records_back_gives_the_image()
+    val lengths: [11]int = [0, 1, 2, 31, 32, 33, 34, 35, 64, 65, 200]
+
+    for len in lengths
+        for pattern in 0..<4
+            var image: Buf[u8] = buf()
+
+            for i in 0..<len
+                val zero = pattern == 0 || (pattern == 1 && i % 7 != 0) || (pattern == 2 && i > 50 && i < 120)
+
+                image.push(if zero then 0 else u8(i % 251 + 1))
+
+            val base: u32 = 0x40
+            val t = load_text(image.view(), base, 0, "x").unwrap()
+            val r = parse_load_records(t.bytes).unwrap()
+            val mem = memory_of(t, 400)
+            var covered = 0
+
+            for i in 0..<r.spans.len() do covered += int(r.spans[i].len)
+
+            assert_eq(covered, (len + 1) / 2 * 2)
+
+            for i in 0..<len do assert_eq(mem[0x40 + i], image[i])
+
+            for i in 0..<covered / 2 * 2 - len do assert_eq(mem[0x40 + len + i], 0)
+
+            assert_eq(mem[0x3F], 0xEE)
+            assert_eq(r.name, "x")
+
+// A bare kernel: the vectors at physical 0 (reset jumps over the other two), a stack, and a result
+// loaded from .data; it halts with 7 + 35 = 42 in r1.
+val PROGRAM = """
+        .globl reset
+        .section .vectors, text
+reset:  J    start
+        .align 64
+refill: LI   r1, 98
+        WAIT
+        .align 128
+general: LI  r1, 99
+        WAIT
+
+        .text
+start:  LI   r15, __stack_top
+        LW   r1, [answer]
+        ADDI r1, r1, 35
+        WAIT
+
+        .data
+answer: .word 7
+"""
+
+private bare_program(entry: Option[string]) -> Linked
+    linked_by([obj_input("p.k48o", PROGRAM)], bare_map(), LinkOptions(None, entry))
+
+// Runs `image` bare on the emulator as the file `name`.
+private emulate(image: []const u8, name: string) -> Run
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    val opts = Options(name, None, None, true, false, false, true, 1_000_000, buf())
+    val status = run_image(image, opts, &out, &err, &input)
+
+    Run(status, from_utf8_lossy(out.view()), from_utf8_lossy(err.view()))
+
+private same(a: Run, b: Run)
+    assert_eq(a.status, b.status)
+    assert_eq(a.out, b.out)
+    assert_eq(a.err, b.err)
+
+// The same link run as a flat image from reset and from its load records gives the same status and
+// output, whether the E record is the reset vector or the program's own entry.
+@test
+a_bare_image_and_its_load_records_run_alike()
+    round_trip(None)
+    round_trip(Some("reset"))
+
+private round_trip(entry: Option[string])
+    val l = bare_program(entry)
+    val text = load_text_of(l, "p").unwrap()
+    val bin = emulate(l.image.view(), "p.bin")
+
+    assert_eq(bin.status, 42)
+    same(emulate(text.bytes, "p.k48l"), bin)
+
+// The E record is the entry symbol's physical address: its window address minus 0x8000_0000 (the
+// linker only allows the image's first byte), and 0, the reset vector, when there is no entry symbol.
+// The image's own D records start at its physical base.
+@test
+the_entry_is_the_physical_address_of_the_entry_symbol()
+    val m = map_of("region kernel 0x80001000 0x00FEF000 phys 0x00001000\nplace .vectors kernel\nplace .text kernel\nplace .data kernel\nsymbol __stack_top = 0x80FF0000\n")
+    val l = linked_by([obj_input("p.k48o", PROGRAM)], m, LinkOptions(None, Some("reset")))
+    val t = load_text_of(l, "p").unwrap()
+
+    assert_eq(l.base, 0x1000)
+    assert_eq(address_of(l, "reset"), 0x8000_1000)
+    assert_has(t, "%D001000")
+    assert_has(t, "%E001000")
+    assert_has(load_text_of(bare_program(None), "p").unwrap(), "%E000000")
+
+@test
+a_hosted_link_has_no_load_records()
+    val l = linked_by([obj_input("h.k48o", HELLO)], hosted_map(HOSTED_BASE), LinkOptions(None, Some("_start")))
+
+    assert_has(load_text_of(l, "h") match
+        Ok(t) -> t
+        Err(e) -> e, "is not in the kernel window")
+
+@test
+a_program_name_is_the_output_file_without_directory_or_bin()
+    assert_eq(load_program_name("/tmp/x/prog.bin"), "prog")
+    assert_eq(load_program_name("prog"), "prog")
+    assert_eq(load_program_name("a.b/c.d.bin"), "c.d")
+    assert_eq(load_program_name("naïve.bin"), "na??ve")
+    assert_eq(load_name("/tmp/prog.bin"), "/tmp/prog.k48l")
+    assert_eq(load_name("prog"), "prog.k48l")
+
+// Runs `k48ld` on `args`; answers its status and what it wrote on stderr.
+private ldrun(args: []const string) -> (int, string)
+    var all: Buf[string] = buf()
+    var err = bytes_writer()
+
+    all.push("k48ld")
+
+    for i in 0..<args.len do all.push(args[i])
+
+    val status = run_ld(all.view(), &err)
+
+    (status, from_utf8_lossy(err.view()))
+
+@test
+k48ld_load_writes_the_records_beside_the_image_and_both_run_alike()
+    val dir = temp_dir("k48ld").unwrap()
+    val obj = s"${dir}/prog.k48o"
+
+    write_bytes(obj, write(assembled("p.k48o", PROGRAM)).view()).unwrap()
+
+    assert_eq(ldrun(["--bare", "--load", "--entry", "reset", "-o", s"${dir}/prog.bin", obj]), (0, ""))
+
+    val text = read_text(s"${dir}/prog.k48l").unwrap()
+
+    assert(text.starts_with("%H000000027270676F25D7\n"))
+    assert(read_bytes(s"${dir}/prog.bin").unwrap().len > 0)
+
+    val bin = emulate(read_bytes(s"${dir}/prog.bin").unwrap().view(), "prog.bin")
+
+    assert_eq(bin.status, 42)
+    same(emulate(read_bytes(s"${dir}/prog.k48l").unwrap().view(), "prog.k48l"), bin)
+    remove_dir_all(dir).unwrap()
+
+@test
+k48ld_writes_records_only_when_asked_and_only_for_a_bare_link()
+    val dir = temp_dir("k48ld").unwrap()
+    val obj = s"${dir}/prog.k48o"
+
+    write_bytes(obj, write(assembled("p.k48o", PROGRAM)).view()).unwrap()
+
+    assert_eq(ldrun(["--bare", "-o", s"${dir}/a.bin", obj]), (0, ""))
+    assert(!exists(s"${dir}/a.k48l"))
+    assert_eq(ldrun(["--bare", "--load", "-o", s"${dir}/b", obj]), (0, ""))
+    assert(exists(s"${dir}/b.k48l"))
+    assert_eq(ldrun(["--load", "-o", s"${dir}/c.bin", obj]),
+        (1, s"k48ld: --load needs --bare: a hosted image has no fixed physical address\n${LD_USAGE}\n"))
+    assert(!exists(s"${dir}/c.bin"))
+    assert(!exists(s"${dir}/c.k48l"))
+    remove_dir_all(dir).unwrap()
+
+// The example of the manual: a reset entry that sets the stack and counts down, then halts, and a
+// table of 64 zero bytes after its counter.
+val EXAMPLE = """
+        .globl reset
+        .section .vectors, text
+reset:  J    start
+
+        .text
+start:  LI   r15, __stack_top
+        LW   r1, [count]
+again:  ADDI r1, r1, -1
+        CMPI r1, 0
+        BNE  again
+        WAIT
+
+        .rodata
+title:  .ascii "COUNTDOWN BY ONE"
+
+        .data
+        .align 4
+count:  .word 1000
+table:  .space 64
+"""
+
+@test
+the_manual_example_links_to_these_records_and_runs_alike()
+    val l = linked_by([obj_input("count.k48o", EXAMPLE)], bare_map(), LinkOptions(None, Some("reset")))
+
+    val text = load_text_of(l, "count").unwrap()
+
+    assert_eq(text, "%H000000036F636E7500742169\n" +
+        "%D000000101067000007A780FF7F97000000C30010F8A500B1F31E006F00184F434E554454174E\n" +
+        "%D00002007574F204E59424F20454E000003E89660\n" +
+        "%Z00002E0021FF57\n" +
+        "%E0000000004FFB7\n")
+    assert_eq(address_of(l, "again"), 0x8000_0010)
+    assert_eq(address_of(l, "title"), 0x8000_001A)
+    assert_eq(address_of(l, "count"), 0x8000_002C)
+    assert_eq(address_of(l, "table"), 0x8000_0030)
+
+    val bin = emulate(l.image.view(), "count.bin")
+
+    assert_eq(bin.status, 0)
+    same(emulate(text.bytes, "count.k48l"), bin)

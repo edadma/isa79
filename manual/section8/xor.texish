@@ -1,5 +1,5 @@
 \regop{XOR}{Exclusive OR}
-  {Destination \larrow{} Source1 XOR Source2}{rs ^ rt}
+  {Destination \larrow{} Source\textsub{1} XOR Source\textsub{2}}{rs ^ rt}
   {Performs a bitwise exclusive OR of the source operands and stores the result in the
    destination register. N and Z are set according to the result. V and C are not
    affected.\par\smallskip

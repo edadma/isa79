@@ -33,9 +33,10 @@ of Table \ref{tab:vectors}.
 
 \smallskip
 No register other than EPC, STATUS, CAUSE, BADVADDR and ENTRYHI changes, and nothing is written to
-memory. In particular r15 is not saved: the first instruction of a handler is usually \tt{XSR r15,
+memory.
+\note{In particular r15 is not saved: the first instruction of a handler is usually \tt{XSR r15,
 SCRATCH}, which exchanges the stack pointer of the interrupted program with the kernel stack pointer
-held in SCRATCH (paragraph \ref{para:sysregs}), so that the handler has a stack without a spare register.
+held in SCRATCH (paragraph \ref{para:sysregs}), so that the handler has a stack without a spare register.}
 
 \medskip
 \centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr

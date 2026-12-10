@@ -37,12 +37,33 @@ sequence. \tt{CAS} uses 2, and 2 more when it stores. An access that faults neve
 not counted. A \tt{MOVEM} that faults partway counts the words before the faulting one, which did move.
 
 \medskip
+Figure \ref{fig:cyclecount} shows the bus cycles of a 16-bit \tt{LW}: one fetch cycle, F = 1, for the halfword of the
+instruction, and two data cycles, D = 2, for the word it loads. PRG is high on the fetch cycle, and WORD is asserted on both
+data cycles. With E = 0 the instruction takes 4 × F + 4 × D = 12 clocks.
+
+\medskip
+{\set timingperiod {28}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {9}\set timingstep {0.5}
+\centerline{\timing{
+  \states[0][4]{F D D}
+  \guides{4 8}
+  \clock{CLK}{12}
+  \signal{PRG}{hhhhhhhh llllllll llllllll}
+  \signal{/WORD}{hhhhhhhh llllllll llllllll}
+  \bus[A]{A23\textendash{}A1}{=....... =....... =.......}{PC A {A+2}}
+  \signal{/AS}{hl....h. hl....h. hl....h.}
+  \signal[RW]{R/W}{h.......  h....... h.......}
+  \signal{/DTACK}{h...l... h...l... h...l...}
+  \bus[D]{D15\textendash{}D0}{z...=..z z...=..z z...=..z}{INSTR LOW HIGH}
+  \timearrow[D]{CLK 0}{CLK 12}{12 clocks}
+}}}
+\caption{Figure}{7-1}{Bus Cycles of a 16-Bit \tt{LW}: F = 1, D = 2}\label{fig:cyclecount}
+
+\medskip
 The \italic{instruction queue} holds the last 12 halfwords issued from consecutive addresses, with
 their values as fetched. Issuing the halfword at the address just past the queue appends it, and
 the oldest halfword drops out beyond 12. Issuing any other halfword that the queue does not hold
-starts the queue afresh with that halfword. A store into an address the queue holds changes memory
-but not the queue, so a running loop keeps executing its old instructions until the queue is
-discarded.
+starts the queue afresh with that halfword.
+\caution{A store into an address the queue holds changes memory but not the queue, so a running loop keeps executing its old instructions until the queue is discarded.}
 
 \tt{J}, \tt{JAL}, \tt{JALR}, \tt{ERET}, \tt{MTSR}, \tt{XSR}, a \tt{MOVEM} that loads pc, every exception and interrupt, and every
 taken branch other than the loop branch of paragraph \ref{para:loopmode}, discard the queue. The next halfword
@@ -143,7 +164,7 @@ are forms of \tt{JAL} and \tt{JALR}. The indexed and auto-modify loads and store
 load or store of the same width, in the short form where Section \ref{sec:summary} gives one.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
@@ -157,12 +178,12 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{SLTI}, \tt{SLTIU}}{\nf}{\nf}{2+0}{8}{2}
 \trow{\tt{ANDI}, \tt{ORI}, \tt{XORI}}{\nf}{\nf}{2+0}{8}{2}
 \trow{\tt{LUI}, \tt{ADDPC}}{\nf}{\nf}{2+0}{8}{2}
-\trow{\tt{Bcc}, taken or not}{1+0}{4}{2+0}{8}{2}
-\trow{\tt{DBNZ}, taken or not}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{Bcc}\tabmark{a}}{1+0}{4}{2+0}{8}{2}
+\trow{\tt{DBNZ}\tabmark{a}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{J}, \tt{JAL}}{1+0}{4}{2+0}{8}{\nf}
 \trow{\tt{JR}, \tt{JALR}}{1+0}{4}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
-}}}
+}}{\tablenote{a}{The time is the same whether the branch is taken or not. A taken branch costs no refill beyond the fetches at its target.}}
 \caption{Table}{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}\label{tab:timesarith}\index{timing}\index{execution times}\index{ADD}\index{ADDC}\index{SUB}\index{SUBC}\index{AND}\index{OR}\index{XOR}\index{SLL}\index{SRL}\index{SRA}\index{ADDI}\index{CMPI}\index{SLLI}\index{SRLI}\index{SRAI}\index{SEXTB}\index{SEXTH}\index{ZEXTB}\index{ZEXTH}\index{SLT}\index{SLTU}\index{CLZ}\index{SLTI}\index{SLTIU}\index{ANDI}\index{ORI}\index{XORI}\index{LUI}\index{ADDPC}\index{Bcc}\index{DBNZ}\index{J}\index{JAL}\index{JR}\index{JALR}
 
 \medskip
@@ -213,17 +234,17 @@ the registers rs and rt; the results are the same either way and only the time d
 long multiply or divide that an interrupt abandons is run again in full after the handler.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
 \trow{\tt{MFSR}, \tt{TLBP}, \tt{TLBWI}, \tt{TLBWR}, \tt{WAIT}}{\nf}{\nf}{2+0}{8}{2}
 \trow{\tt{MTSR}, \tt{XSR}, \tt{ERET}}{\nf}{\nf}{2+0}{8}{\nf}
-\trow{\tt{SYSCALL \#n}, plus entry}{1+0}{4}{2+0}{8}{\nf}
-\trow{\tt{BREAK}, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
-\trow{\tt{COP}, plus entry}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{\tt{SYSCALL \#n}\tabmark{a}}{1+0}{4}{2+0}{8}{\nf}
+\trow{\tt{BREAK}\tabmark{a}}{\nf}{\nf}{2+0}{8}{\nf}
+\trow{\tt{COP}\tabmark{a}}{\nf}{\nf}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
-}}}
+}}{\tablenote{a}{Plus the 2 clocks of exception entry, described below.}}
 \caption{Table}{7-6}{System Control Instructions}\label{tab:timessys}\index{MFSR}\index{TLBP}\index{TLBWI}\index{TLBWR}\index{WAIT}\index{MTSR}\index{XSR}\index{ERET}\index{SYSCALL}\index{BREAK}\index{COP}
 
 \tt{SYSCALL}, \tt{BREAK} and \tt{COP} are charged their fetches and, because each raises an exception, the entry

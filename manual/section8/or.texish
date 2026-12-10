@@ -1,5 +1,5 @@
 \regop{OR}{OR Logical}
-  {Destination \larrow{} Source1 OR Source2}{rs | rt}
+  {Destination \larrow{} Source\textsub{1} OR Source\textsub{2}}{rs | rt}
   {Performs a bitwise OR of the source operands and stores the result in the destination
    register. N and Z are set according to the result. V and C are not affected.\par\smallskip
    \tt{TST rs} tests a register: it is an \tt{OR} with r0 as the destination and as the second source, so it

@@ -72,9 +72,9 @@ In B, U and J the 21-bit field is bits 31:11 and takes over the `rs` field.
 | 10 | ADDPC | U | | 26 | JALR | I |
 | 11 | LINK | I | | 27 | SYS (traps, atomics, privileged) | R |
 | 12 | LB | I | | 28 | COP (coprocessor) | — |
-| 13 | LBU | I | | 29–31 | reserved: illegal instruction | — |
-| 14 | LH | I | | | | |
-| 15 | LHU | I | | | | |
+| 13 | LBU | I | | 29 | CASE | I |
+| 14 | LH | I | | 30 | BF (EXTU, EXTS, INS) | I |
+| 15 | LHU | I | | 31 | reserved: illegal instruction | — |
 
 Major 31 with bits 1:0 = 11 makes the halfword 0xFFFF illegal, and the 16-bit halfword 0x0000 is
 illegal too (see quadrant 0), so a jump into erased EPROM or zeroed memory traps at once.
@@ -98,6 +98,8 @@ illegal too (see quadrant 0), so a jump into erased EPROM or zeroed memory traps
 | 10 | SLT rd, rs, rt | rd ← (rs < rt, signed) ? 1 : 0 | N Z |
 | 11 | SLTU rd, rs, rt | rd ← (rs < rt, unsigned) ? 1 : 0 | N Z |
 | 12 | CLZ rd, rs | rd ← number of leading zero bits in rs (32 if rs = 0); rt = 0 | N Z |
+| 13 | ROL rd, rs, rt | rd ← rs rotated left by rt[4:0] | N Z C V |
+| 14 | ROR rd, rs, rt | rd ← rs rotated right by rt[4:0] | N Z C V |
 | 16 | MUL rd, rs, rt | rd ← low 32 bits of rs × rt | N Z |
 | 17 | MULH rd, rs, rt | rd ← high 32 bits of rs × rt, signed | N Z |
 | 18 | MULHU rd, rs, rt | rd ← high 32 bits of rs × rt, unsigned | N Z |
@@ -109,8 +111,12 @@ illegal too (see quadrant 0), so a jump into erased EPROM or zeroed memory traps
 | 25 | SEXTH rd, rs | rd ← rs[15:0] sign-extended; rt = 0 | N Z |
 | 26 | ZEXTB rd, rs | rd ← rs[7:0] zero-extended; rt = 0 | N Z |
 | 27 | ZEXTH rd, rs | rd ← rs[15:0] zero-extended; rt = 0 | N Z |
+| 28 | BTST rs, rt | test bit rt[4:0] of rs; rd = 0 | Z |
+| 29 | BSET rd, rs, rt | rd ← rs \| (1 << rt[4:0]) | Z |
+| 30 | BCLR rd, rs, rt | rd ← rs & ~(1 << rt[4:0]) | Z |
+| 31 | BCHG rd, rs, rt | rd ← rs ^ (1 << rt[4:0]) | Z |
 
-13–15, 19 and 28–31 are illegal.
+15 and 19 are illegal.
 
 - **Carry and borrow.** ADD and ADDC set C to the carry out of bit 31. SUB, SUBC and every compare set
   C to the *borrow*: C = 1 when rs < rt unsigned (for SUBC, when rs < rt + C). This is the 68000's
@@ -120,6 +126,16 @@ illegal too (see quadrant 0), so a jump into erased EPROM or zeroed memory traps
   operation, and afterwards Z says whether the whole multi-word result is zero.
 - **Shifts** use the low 5 bits of rt. C is the last bit shifted out, or 0 for a shift of 0. V is
   always cleared.
+- **Rotates** use the low 5 bits of rt too, so a count of 32 or more rotates by the count mod 32,
+  and a count of 0 (or 32, 64, …) leaves rs unchanged in rd. C is the last bit rotated out, which is
+  the result's bit 0 for ROL and its bit 31 for ROR; a rotate by 0 clears C, as a shift by 0 does.
+  V is always cleared. A rotate by an immediate is ROLI (§ Immediate ALU); a right rotate by n is
+  ROLI by (32 − n) mod 32, with ROLI's C.
+- **Bit operations** (BTST, BSET, BCLR, BCHG) take the bit number from the low 5 bits of rt, so
+  the number is taken mod 32. Each sets **Z = 1 when the bit's old value, in rs, was 0** and leaves
+  N, C and V unchanged, as the 68000's do; BSET, BCLR and BCHG then write the changed word to rd.
+  BTST writes no register, and its rd field must be 0. `BTST r5, r4 ; BNE` branches when bit r4 of
+  r5 is set.
 - **Divide by zero** (rt = 0) in DIV, DIVU, REM or REMU raises *divide by zero* before rd is written.
   **DIV of 0x8000_0000 by −1** gives 0x8000_0000 and sets V; REM of the same gives 0. No other
   divide sets V.
@@ -148,7 +164,8 @@ illegal too (see quadrant 0), so a jump into erased EPROM or zeroed memory traps
 | 8 | SHI rd, rs, kind, shamt | see below | N Z C V |
 
 SHI's 17-bit field: bits 19:15 = shift amount, bits 21:20 = kind (0 SLLI, 1 SRLI, 2 SRAI,
-3 illegal), bits 31:22 = 0. Flags as for the register shifts.
+3 ROLI), bits 31:22 = 0. Flags as for the register shifts and rotates: ROLI rd, rs, n is ROL by n
+(0–31), with ROL's C and V.
 
 Because every immediate is sign-extended, `ANDI rd, rs, -4` aligns down and `ORI rd, rs, 0xFFFF`
 still works (65,535 fits in 17 signed bits).
@@ -162,6 +179,31 @@ still works (65,535 fits in 17 signed bits).
 
 A 32-bit constant is `LUI rd, c >> 11` then `ORI rd, rd, c & 0x7FF`. A PC-relative address beyond
 ±64 KB is ADDPC then a load, store or ADDI with the remaining low bits.
+
+### Bit fields (major 30, I format)
+
+A field is `width` bits (1–32) starting at bit `pos` (0–31), counted from bit 0.
+
+```
+         31   27 26 25 24    20 19   15 14  11 10   7 6     2 1 0
+         |  0  |  op |  w − 1 |  pos  |  rs  |  rd  | 11110 | 11|
+```
+
+| op | Mnemonic | Operation | Flags |
+| --- | --- | --- | --- |
+| 0 | EXTU rd, rs, pos, width | rd ← rs[pos + width − 1 : pos], zero-extended | N Z |
+| 1 | EXTS rd, rs, pos, width | rd ← rs[pos + width − 1 : pos], sign-extended from its top bit | N Z |
+| 2 | INS rd, rs, pos, width | rd[pos + width − 1 : pos] ← rs[width − 1 : 0]; rd's other bits unchanged | N Z |
+| 3 | illegal | | |
+
+- **A field must lie inside the word.** pos + width > 32 raises *illegal instruction*, as a nonzero
+  must-be-zero field does: it is a property of the encoding, so the assembler refuses it and no
+  program can depend on a wrap. Bits 31:27 must be 0.
+- **INS reads rd as well as rs.** rs is the source of the field's value (its low `width` bits); rd
+  is the word the field is written into, and it receives the merged result. `INS rd, r0, pos,
+  width` clears a field, and N and Z describe the whole new rd.
+- EXTU of width 32 at pos 0 is a move; EXTS of width 1 gives 0 or −1. With rd = r0, EXTU sets N and
+  Z from the field and writes nothing, so `EXTU r0, rs, n, 1` tests bit n (Z = 1 when it is 0).
 
 ### Loads and stores
 
@@ -274,6 +316,34 @@ A fault on the push or pop changes no register.
 | 5 | BLO | unsigned <: C = 1 | | 13 | BLT | signed <: N ≠ V |
 | 6 | BNE | Z = 0 | | 14 | BGT | signed >: Z = 0 and N = V |
 | 7 | BEQ | Z = 1 | | 15 | BLE | signed ≤: Z = 1 or N ≠ V |
+
+### Switch dispatch: CASE (major 29, I format)
+
+| Instruction | Encoding | Operation | Flags |
+| --- | --- | --- | --- |
+| CASE rs, bound | major 29, I format, simm17 = bound, rd = 0 | if rs ≤ bound (unsigned): PC ← addr + 2 × sext(half[addr + 4 + 2 × rs]); else PC ← addr + 4 + 2 × (bound + 1) | — |
+
+A table of bound + 1 halfwords follows the instruction directly, at addr + 4; entry i is the target
+for selector i.
+
+- **The compare is unsigned**, as the VAX's CASEL's is: a negative selector is a large unsigned
+  number and goes out of range. Subtract the lowest case first (`ADDI rs, rs, −low`) and one CASE
+  handles any dense range.
+- **An entry is a signed 16-bit count of halfwords relative to the CASE instruction's own address**,
+  the convention of every branch and jump (§ Conventions): a target within −65,536…+65,534 bytes of
+  the CASE. An entry of 0 is the CASE itself, which is legal and loops.
+- **Out of range falls through past the table**, to addr + 4 + 2 × (bound + 1): the default code is
+  written directly after the table, with no branch.
+- **bound must be 0–65,535**: simm17's sign bit (bit 31) must be 0, so a negative bound raises
+  *illegal instruction*, as does a nonzero rd field. rs = r0 selects entry 0 always.
+- **No alignment is needed.** Instructions are halfword-aligned, so the table and every entry are
+  too.
+- **The entry is read as a data load**, one halfword bus cycle, through the TLB with a load's
+  checks: protection, TLB miss, TLB invalid and bus error, in that order, with BADVADDR the entry's
+  address. CASE changes nothing before its read completes, so a fault restarts it exactly. An
+  out-of-range CASE reads nothing and cannot fault after decode.
+- CASE always transfers control, in range or not, so it discards the instruction queue
+  (§ Instruction queue). It leaves the flags alone.
 
 ### SYS functions (major 27, R format)
 
@@ -388,7 +458,11 @@ a pointer. **0x0000** (LW r0, [pc + 0]) is illegal.
 | 25 | SW rd, [rs]+ | SW rd, -[rs] | d, s | STX SW, mode 1 / 2 |
 | 26 | LBU rd, [rs]+ | LBU rd, -[rs] | d, s | LDX LBU, mode 1 / 2 |
 | 27 | SB rd, [rs]+ | SB rd, -[rs] | d, s | STX SB, mode 1 / 2 |
-| 28–31 | reserved | | | |
+| 28 | BTST rd, rs | BSET rd, rs | d, s | BTST rd, rs (rd in the rs field, rs in rt) / BSET rd, rd, rs |
+| 29 | BCLR rd, rs | BCHG rd, rs | d, s | BCLR / BCHG rd, rd, rs |
+| 30–31 | reserved | | | |
+
+In the bit operations `d` holds the word and `s` the bit number: `BSET r5, r4` sets bit r4 of r5.
 
 The one-register group (op5 = 6, x = 0), with the register in `d` and the sub-op in `s`:
 
@@ -434,8 +508,8 @@ either.
 
 ### Space used
 
-Of the 96 op5 slots in the three quadrants (512 encodings each), 90 are assigned and 6 are
-reserved, all in quadrant 1: 3,072 encodings kept for forms a larger corpus may earn, such as
+Of the 96 op5 slots in the three quadrants (512 encodings each), 92 are assigned and 4 are
+reserved, all in quadrant 1 (op5 7, 17, 30 and 31): 2,048 encodings kept for forms a larger corpus may earn, such as
 LH/SH short forms or a wider byte offset. Word loads and stores got their 5-bit offset (0–124 bytes) by taking all of
 quadrant 0, which settles the last encoding question round 2 left open.
 
@@ -539,7 +613,7 @@ SID       |          0 (31:16)         | 0x48 (15:8) | revision (7:0) |
 | 4 | Misaligned | A misaligned data access, or a JALR to an odd address | written |
 | 5 | Protection | User access to 0x8000_0000 and above; any access to 0x8100_0000 and above | written |
 | 6 | Bus error | The bus error pin during the access | written |
-| 7 | Illegal instruction | An unassigned encoding or a nonzero must-be-zero field | — |
+| 7 | Illegal instruction | An unassigned encoding, a nonzero must-be-zero field, a bit field past bit 31, or a negative CASE bound | — |
 | 8 | Privileged instruction | A privileged instruction in user mode | — |
 | 9 | System call | SYSCALL #n | n, zero-extended |
 | 10 | Breakpoint | BREAK | — |
@@ -588,7 +662,7 @@ At most one exception is taken at a time. When several are possible, the first o
 5. **Decode**: illegal instruction, coprocessor, privileged instruction, system call, breakpoint.
 6. **Execute**: misaligned JALR target, divide by zero.
 7. **Data access**, in order: misaligned, protection, TLB miss, TLB invalid, TLB modified, bus
-   error. In MOVEM the first word to fault is the one reported.
+   error. In MOVEM the first word to fault is the one reported. CASE's table read is a data access.
 
 Level 7 is edge-triggered and ignores IE and the mask. Because EPC is a single register, an NMI that
 arrives before a handler has saved EPC makes that handler's exception unresumable; level 7 is for
@@ -600,8 +674,8 @@ The queue holds up to 12 halfwords fetched ahead and keeps those already issued.
 
 - A taken Bcc or DBNZ to a lower address still held in the queue restarts from the queue without
   fetching (loop mode).
-- J, JAL, JALR, ERET, every exception, MTSR, XSR and every other taken branch discard the queue and
-  fetch from the target.
+- J, JAL, JALR, CASE, ERET, every exception, MTSR, XSR and every other taken branch discard the
+  queue and fetch from the target.
 - A store into an address the queue already holds is not seen by the queue. Code written by the
   program is guaranteed to run as written only after one of the discarding events above; a jump to
   freshly written code always qualifies.
@@ -625,9 +699,9 @@ before enabling interrupts.
 
 ## Instruction count
 
-63 instructions in the 32-bit set, Bcc counted once: 17 register ALU (with CLZ and the four
-extensions), 10 immediate ALU
-(SLLI, SRLI and SRAI share major 8), LUI, ADDPC, 5 loads, 3 stores, MOVEM, LINK, UNLK, Bcc, DBNZ,
-JAL, JALR, 7 multiply/divide, SYSCALL, BREAK, SWAP, CAS, and 8 privileged (ERET, WAIT, MFSR, MTSR,
+74 instructions in the 32-bit set, Bcc counted once: 23 register ALU (with CLZ, the four
+extensions, ROL, ROR and the four bit operations BTST, BSET, BCLR, BCHG), 11 immediate ALU
+(SLLI, SRLI, SRAI and ROLI share major 8), LUI, ADDPC, 3 bit-field (EXTU, EXTS, INS), 5 loads,
+3 stores, MOVEM, LINK, UNLK, Bcc, DBNZ, CASE, JAL, JALR, 7 multiply/divide, SYSCALL, BREAK, SWAP, CAS, and 8 privileged (ERET, WAIT, MFSR, MTSR,
 XSR, TLBP, TLBWI, TLBWR). CMP is SUB with rd = r0. Assembler aliases: MV, LI, CMP, TST, NOP (`ADD r0, r0, r0`; 16-bit `MV r0, r0` = 0x0001), J, JR,
 CALL, RET.

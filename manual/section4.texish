@@ -138,14 +138,14 @@ flag changes. Compare is not a separate instruction: \tt{CMP rs, rt} is \tt{SUB}
 and \tt{TST rs} is \tt{OR r0, rs, r0}. \tt{MV rd, rs} is \tt{ADD rd, rs, r0}.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}MNEMONIC}&{\sansbold{7}OPERATION}&{\sansbold{7}FLAGS}\cr
 \noalign{\hrule height:0.6}
 \mrow{ADD rd, rs, rt}{rd \larrow{} rs + rt}{N Z C V}
-\mrow{ADDC rd, rs, rt}{rd \larrow{} rs + rt + C}{N C V, Z*}
+\mrow{ADDC rd, rs, rt}{rd \larrow{} rs + rt + C}{N C V, Z\tabmark{a}}
 \mrow{SUB rd, rs, rt}{rd \larrow{} rs − rt}{N Z C V}
-\mrow{SUBC rd, rs, rt}{rd \larrow{} rs − rt − C}{N C V, Z*}
+\mrow{SUBC rd, rs, rt}{rd \larrow{} rs − rt − C}{N C V, Z\tabmark{a}}
 \mrow{AND rd, rs, rt}{rd \larrow{} rs \& rt}{N Z}
 \mrow{OR rd, rs, rt}{rd \larrow{} rs | rt}{N Z}
 \mrow{XOR rd, rs, rt}{rd \larrow{} rs ^ rt}{N Z}
@@ -167,11 +167,10 @@ and \tt{TST rs} is \tt{OR r0, rs, r0}. \tt{MV rd, rs} is \tt{ADD rd, rs, r0}.
 \mrow{ZEXTB rd, rs}{rd \larrow{} rs[7:0], zero-extended}{N Z}
 \mrow{ZEXTH rd, rs}{rd \larrow{} rs[15:0], zero-extended}{N Z}
 \noalign{\hrule height:0.6}
-}}}
+}}{\tablenote{a}{\tt{ADDC} and \tt{SUBC} clear Z if the result is nonzero and leave it unchanged otherwise, so that Z tells whether a multi-word result is zero.}}
 \caption{Table}{4-2}{Register Arithmetic and Logical Instructions}\label{tab:regarith}
 
-*\tt{ADDC} and \tt{SUBC} clear Z if the result is nonzero and leave it unchanged otherwise, so that Z tells
-whether a multi-word result is zero. The shifts use the low 5 bits of rt, set C to the last bit
+The shifts use the low 5 bits of rt, set C to the last bit
 shifted out, or clear it for a shift of zero, and always clear V. A division by zero in \tt{DIV}, \tt{DIVU}, \tt{REM}
 or \tt{REMU} raises the divide by zero exception before rd is written. \tt{DIV} of 0x80000000 by \textendash{}1 gives
 0x80000000 and sets V.
@@ -327,8 +326,8 @@ leave EPC naming themselves, and set the L bit of CAUSE when they are 32 bits lo
 16-bit form. \tt{ERET} restores the flags and the privilege state from the status register stack. \tt{WAIT} ends
 when an interrupt above the mask is pending, whether or not interrupts are enabled. \tt{MTSR} and \tt{XSR}
 discard the instruction queue, so that a change of mode, address space identifier or interrupt mask is
-in force from the next instruction. A write by \tt{MTSR} or \tt{XSR} to a read-only register changes nothing and
-is not an error.
+in force from the next instruction.
+\note{A write by \tt{MTSR} or \tt{XSR} to a read-only register changes nothing and is not an error.}
 
 \para{4.6}{The 16-Bit Forms}\label{para:short}\index{forms, 16-bit}\index{forms, 16-bit, expansion}\index{quadrants}\index{quadrant 0}\index{quadrant 1}\index{quadrant 2}\index{assembler aliases}\index{uimm5}
 Every 16-bit form expands to exactly one 32-bit instruction, given in the last column of the tables

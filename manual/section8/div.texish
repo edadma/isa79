@@ -1,5 +1,5 @@
 \regop{DIV}{Divide, Signed}
-  {Destination \larrow{} Source1 ÷ Source2, signed, rounded toward zero}{rs / rt}
+  {Destination \larrow{} Source\textsub{1} ÷ Source\textsub{2}, signed, rounded toward zero}{rs / rt}
   {Divides the first source operand by the second as signed numbers, rounding the quotient toward
    zero, and stores the quotient in the destination register. N and Z are set according to the
    result. C is not affected.\par\smallskip
