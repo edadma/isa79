@@ -32,6 +32,35 @@ hardwired control; the decoded instruction reads the register file; and it execu
 shifter or the multiplier and divider, whose results return to the register file through the bypass. Addresses
 pass through the translation lookaside buffer on their way to the bus interface.
 
+\para{1.2}{Features}
+\smallskip\label{para:features}
+\def item {\par\noindent\llap{\hbox to:0.25in{\textbullet\hfil}}\ignorespaces}
+\def bullets b {{\set leftskip {0.3in}\set parskip {0pt}\b\par}}
+\bullets{
+\item Sixteen 32-bit general registers; register r0 always reads zero, which gives a register move, a
+compare and a test without added instructions
+\item 32-bit program counter, 32-bit virtual address space, 24-bit physical address
+\item Instructions of 16 and 32 bits, aligned on halfword boundaries; 63 instructions in the 32-bit
+set, and 16-bit forms of the most frequent of them
+\item Load and store architecture with byte, halfword and word data, signed and unsigned; little-endian byte order
+\item Postincrement and predecrement addressing, register-list load and store (\tt{MOVEM}), frame
+setup and teardown (\tt{LINK} and \tt{UNLK}), and decrement-and-branch (\tt{DBNZ})
+\item Hardware multiply and divide, signed and unsigned, with remainders
+\item Four condition codes, N, Z, V and C, set by arithmetic and logical operations and by loads
+\item Atomic exchange (\tt{SWAP}) and compare-and-swap (\tt{CAS}), run as one locked bus sequence
+\item On-chip memory management: 32-entry translation lookaside buffer, 4-kilobyte pages, 6-bit
+address space identifiers, software refill
+\item Two privilege states with privileged instructions that trap in the user state
+\item Precise exceptions; a three-level status stack keeps the state of the program through two
+nested exceptions with no memory traffic
+\item Seven interrupt levels with a programmable mask; level 7 cannot be masked
+\item 12-halfword instruction queue; short loops run from the queue
+\item Asynchronous bus with bus request, bus grant and bus grant acknowledge for direct memory
+access, and a LOCK signal for indivisible sequences
+\item Coprocessor instruction space with two reserved pins for a coprocessor interface
+\item 8 megahertz clock; 500 nanosecond bus cycle; single +5 volt supply; 64-pin package
+}
+
 \medskip
 \set bl {170}\set br {390}
 \def bn x y t {\at anchor:center {\x \y}{{\sansbold{7}\t}}}
@@ -86,36 +115,6 @@ pass through the translation lookaside buffer on their way to the bus interface.
   \bn{336}{44}{SYSTEM REGISTERS}\dl{336}{33}{STATUS CAUSE EPC}\dl{336}{24}{BADVADDR ENTRYHI/LO ...}
 }}
 \caption{Figure}{1-1}{Block Diagram}\label{fig:blockdiagram}
-
-\para{1.2}{Features}
-\smallskip\label{para:features}
-\def item {\par\noindent\llap{\hbox to:0.25in{\textbullet\hfil}}\ignorespaces}
-\def bullets b {{\set leftskip {0.3in}\set parskip {0pt}\b\par}}
-\bullets{
-\item Sixteen 32-bit general registers; register r0 always reads zero, which gives a register move, a
-compare and a test without added instructions
-\item 32-bit program counter, 32-bit virtual address space, 24-bit physical address
-\item Instructions of 16 and 32 bits, aligned on halfword boundaries; 63 instructions in the 32-bit
-set, and 16-bit forms of the most frequent of them
-\item Load and store architecture with byte, halfword and word data, signed and unsigned; little-endian byte order
-\item Postincrement and predecrement addressing, register-list load and store (\tt{MOVEM}), frame
-setup and teardown (\tt{LINK} and \tt{UNLK}), and decrement-and-branch (\tt{DBNZ})
-\item Hardware multiply and divide, signed and unsigned, with remainders
-\item Four condition codes, N, Z, V and C, set by arithmetic and logical operations and by loads
-\item Atomic exchange (\tt{SWAP}) and compare-and-swap (\tt{CAS}), run as one locked bus sequence
-\item On-chip memory management: 32-entry translation lookaside buffer, 4-kilobyte pages, 6-bit
-address space identifiers, software refill
-\item Two privilege states with privileged instructions that trap in the user state
-\item Precise exceptions; a three-level status stack keeps the state of the program through two
-nested exceptions with no memory traffic
-\item Seven interrupt levels with a programmable mask; level 7 cannot be masked
-\item 12-halfword instruction queue; short loops run from the queue
-\item Asynchronous bus with bus request, bus grant and bus grant acknowledge for direct memory
-access, and a LOCK signal for indivisible sequences
-\item Coprocessor instruction space with two reserved pins for a coprocessor interface
-\item 8 megahertz clock; 500 nanosecond bus cycle; single +5 volt supply; 64-pin package
-}
-\vfill\eject
 
 \para{1.3}{Design Rules}\label{para:designrules}
 The 48K was designed to run programs written in C under a Unix-like operating system, and every part
