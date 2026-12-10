@@ -1,6 +1,6 @@
 \instruction{CASE}{Case Dispatch}{
-  \operation{If Selector is not above Bound, as unsigned numbers, PC \larrow{} PC + (table entry × 2), the first line below; otherwise PC \larrow{} the address after the table, the second}
-   {pc \larrow{} pc + 2 × sext(half[pc + 4 + 2 × rs])\par pc \larrow{} pc + 4 + 2 × (bound + 1)}
+  \operation{If Selector ≤ Bound, unsigned, PC \larrow{} PC + (table entry × 2); otherwise PC \larrow{} the address after the table}
+   {if rs ≤ bound: pc \larrow{} pc + 2 × sext(half[pc + 4 + 2 × rs])\par else: pc \larrow{} pc + 4 + 2 × (bound + 1)}
   \syntax{\form{CASE rs, bound}{32-bit form, followed by bound + 1 table entries}}
   \attributes{\longonly{} The table of bound + 1 halfwords follows the instruction.}
   \description{Compares\index{dispatch table}\index{table of halfwords} the selector in rs with the bound given in the instruction, 0 to 65,535, as
