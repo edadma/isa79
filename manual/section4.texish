@@ -138,7 +138,7 @@ flag changes. Compare is not a separate instruction: \tt{CMP rs, rt} is \tt{SUB}
 and \tt{TST rs} is \tt{OR r0, rs, r0}. \tt{MV rd, rs} is \tt{ADD rd, rs, r0}.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}MNEMONIC}&{\sansbold{7}OPERATION}&{\sansbold{7}FLAGS}\cr
 \noalign{\hrule height:0.6}
@@ -167,8 +167,7 @@ and \tt{TST rs} is \tt{OR r0, rs, r0}. \tt{MV rd, rs} is \tt{ADD rd, rs, r0}.
 \mrow{ZEXTB rd, rs}{rd \larrow{} rs[7:0], zero-extended}{N Z}
 \mrow{ZEXTH rd, rs}{rd \larrow{} rs[15:0], zero-extended}{N Z}
 \noalign{\hrule height:0.6}
-}}}
-\tablenote{a}{\tt{ADDC} and \tt{SUBC} clear Z if the result is nonzero and leave it unchanged otherwise, so that Z tells whether a multi-word result is zero.}
+}}{\tablenote{a}{\tt{ADDC} and \tt{SUBC} clear Z if the result is nonzero and leave it unchanged otherwise, so that Z tells whether a multi-word result is zero.}}
 \caption{Table}{4-2}{Register Arithmetic and Logical Instructions}\label{tab:regarith}
 
 The shifts use the low 5 bits of rt, set C to the last bit

@@ -89,10 +89,11 @@ In `manual.texish`:
   inside an instruction page's `\description`. Convert a sentence the sources already state; never add
   a fact for a box, and use few (about a dozen in the manual).
 - Table footnotes, as the 1979 manuals set them: `\tabmark{a}` is the raised marker, written in the
-  cell (`Z\tabmark{a}`); `\tablenote{a}{text}` sets the note in 7 pt under the table's bottom rule, with
-  its marker hung at the left. Write the letters yourself, starting at a in every table, so they restart
-  per table. Put the `\tablenote` lines between the closing `}}}` of the table and its `\caption`. Use a
-  footnote for a qualification that several cells share or that would clutter a cell (Tables 4-2, 7-3,
+  cell (`Z\tabmark{a}`). A table with notes is `\notedtable{\font ...\halign{...}}{\tablenote{a}{text}}`
+  in place of `\centerline{\vbox{...}}`: the macro measures the table and sets the notes, in 7 pt with
+  the marker hung at the left, in a box of the table's width under its bottom rule, the two centred.
+  Write the letters yourself, starting at a in every table, so they restart per table. The `\caption`
+  follows as usual. Use a footnote for a qualification that several cells share or that would clutter a cell (Tables 4-2, 7-3,
   7-6); never invent one for a fact the cell can say.
 - `\sansbold{pt}`, `\sansreg{pt}`, `\sansblack{pt}` select the heading face at a size.
 - `\vfill\eject` ends a page. `\section` turns the running head off on the section's first page and

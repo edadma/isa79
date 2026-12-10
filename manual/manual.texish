@@ -40,11 +40,13 @@
 \def note t {\notebox{NOTE}{\t}}
 \def caution t {\notebox{CAUTION}{\t}}
 
-// Table footnotes. \tabmark{a} is the raised marker in a cell; \tablenote{a}{text} sets the note in
-// small type, hung under the table's bottom rule. The letters are written out, a first, so they
-// restart in every table. Put the notes between the table and its \caption.
+// Table footnotes. \tabmark{a} is the raised marker in a cell. \notedtable{table}{notes} builds the
+// table's box (the \vbox of the \halign), measures it, and sets the notes under it in a box of the
+// table's own width, the two centred together; each note is \tablenote{a}{text}, in small type with its
+// marker hung at the left. The letters are written out, a first, so they restart in every table.
 \def tabmark m {\raise 2.5pt\hbox{\font noto 6 regular\m}}
-\def tablenote m t {\par\vskip 3pt\hbox to:\hsize{\font noto 7 regular\set baselineskip {9}\hbox to:1.2em{\tabmark{\m}\hfil}\vbox{\set hsize {\calc{hsize - 1.2em}}\noindent\t\par}}}
+\def tablenote m t {\par\vskip 3pt\hbox to:\hsize{\font noto 7 regular\set baselineskip {9}\hbox to:1.2em{\tabmark{\m}\hfil}\vtop{\set hsize {\calc{hsize - 1.2em}}\noindent\t\par}}}
+\def notedtable tbl notes {\setbox tablebox \vbox{\tbl}\centerline{\vbox{\copy tablebox\set hsize {\wd tablebox}\notes}}}
 
 // ===== Running heads and feet =============================================================
 // Each is ONE line: a newline would set a space against the edge.

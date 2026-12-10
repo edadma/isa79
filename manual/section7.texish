@@ -164,7 +164,7 @@ are forms of \tt{JAL} and \tt{JALR}. The indexed and auto-modify loads and store
 load or store of the same width, in the short form where Section \ref{sec:summary} gives one.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
@@ -183,8 +183,7 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{J}, \tt{JAL}}{1+0}{4}{2+0}{8}{\nf}
 \trow{\tt{JR}, \tt{JALR}}{1+0}{4}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
-}}}
-\tablenote{a}{The time is the same whether the branch is taken or not. A taken branch costs no refill beyond the fetches at its target.}
+}}{\tablenote{a}{The time is the same whether the branch is taken or not. A taken branch costs no refill beyond the fetches at its target.}}
 \caption{Table}{7-3}{Arithmetic, Logical, Shift, Branch and Jump Instructions}\label{tab:timesarith}
 
 \medskip
@@ -235,7 +234,7 @@ the registers rs and rt; the results are the same either way and only the time d
 long multiply or divide that an interrupt abandons is run again in full after the handler.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
 \noalign{\hrule height:0.6}
@@ -245,8 +244,7 @@ long multiply or divide that an interrupt abandons is run again in full after th
 \trow{\tt{BREAK}\tabmark{a}}{\nf}{\nf}{2+0}{8}{\nf}
 \trow{\tt{COP}\tabmark{a}}{\nf}{\nf}{2+0}{8}{\nf}
 \noalign{\hrule height:0.6}
-}}}
-\tablenote{a}{Plus the 2 clocks of exception entry, described below.}
+}}{\tablenote{a}{Plus the 2 clocks of exception entry, described below.}}
 \caption{Table}{7-6}{System Control Instructions}\label{tab:timessys}
 
 \tt{SYSCALL}, \tt{BREAK} and \tt{COP} are charged their fetches and, because each raises an exception, the entry
