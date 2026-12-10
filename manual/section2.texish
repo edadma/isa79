@@ -32,7 +32,7 @@ r14 holds the return address of a subroutine call and r15 is the stack pointer.
 \set rh {10.5}
 \set ry {100}
 \def regrow n label note {\rect{\rx \calc{ry + (15 - \n) * rh} \rw \rh}\at anchor:west {\calc{rx + rw + 8} \calc{ry + (15 - \n) * rh + rh / 2}}{{\sansbold{7.5}\label}}\at anchor:west {\calc{rx + rw + 48} \calc{ry + (15 - \n) * rh + rh / 2}}{{\sansreg{6.5}\note}}}
-\def bitends y {\at anchor:south {\calc{rx + 3} \y}{{\sansreg{6}31}}\at anchor:south {\calc{rx + rw - 3} \y}{{\sansreg{6}0}}}
+\def bitends y {\at anchor:south {\calc{rx + 3} \calc{\y + 2}}{{\sansreg{6}31}}\at anchor:south {\calc{rx + rw - 3} \calc{\y + 2}}{{\sansreg{6}0}}}
 \def sidelabel y label note {\at anchor:west {\calc{rx + rw + 8} \y}{{\sansbold{7.5}\label}}\at anchor:west {\calc{rx + rw + 48} \y}{{\sansreg{6.5}\note}}}
 \def statussplit k {\line{\calc{rx + rw * \k / 32} 34 \calc{rx + rw * \k / 32} \calc{34 + rh}}}
 \def statusname k t {\at anchor:center {\calc{rx + rw * \k / 32} \calc{34 + rh / 2}}{{\sansreg{6}\t}}}
