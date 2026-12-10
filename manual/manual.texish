@@ -183,6 +183,10 @@
 // Title page and its back
 // ==========================================================================================
 
+// The revision letter: change it here, and only here, when cutting a new manual release
+// (STYLE.md § Releasing the manual).
+\def revision {A}
+
 \nohead
 \vskip 1.6in
 \centerline{\sansblack{48}48K}
@@ -194,6 +198,8 @@
 \centerline{\hbox to:2in{\hrulefill}}
 \vskip 24pt
 \centerline{\sansreg{11}FIRST EDITION}
+\vskip 4pt
+\centerline{\sansreg{9}REVISION \revision}
 \vfill
 \centerline{\llap{\smash{\lower 15.2pt \hbox{\bittylogo{23.8pt}}}\hskip 9pt}\sansbold{12}THE BITTY COMPUTER CO.}
 \vskip 3pt
@@ -228,7 +234,7 @@ form or by any means, electronic, mechanical, photocopying, recording, or otherw
 written permission of The Bitty Computer Co.
 
 \vskip 10pt
-\hbox to:\hsize{\sansbold{8}First Edition, 1979\hfil Document No. BC48-PRM-01\hfil Printed in U.S.A.}
+\hbox to:\hsize{\sansbold{8}First Edition, Revision \revision, 1979\hfil Document No. BC48-PRM-01\revision\hfil Printed in U.S.A.}
 \par}
 \eject
 
@@ -385,8 +391,9 @@ Computer Co.
 {\sansbold{8}About this sample}
 
 This is a sample of a manual for the 48K, a processor designed in 2026 under the rule that it could
-have been built in 1979. The pages were typeset in 2026 with texish, from
-\tt{manual/manual.texish} in the isa79 repository; the instruction formats and examples were
+have been built in 1979. This is Revision \revision{}. The pages were typeset in 2026 with texish, from
+\tt{manual/manual.texish} in the isa79 repository, \tt{github.com/edadma/isa79}, where each revision
+is published as a release; the instruction formats and examples were
 generated from the isa library's own encoder by \tt{k48mangen}. Faces: Noto Serif and Noto Sans
 (SIL Open Font License), Latin Modern Mono (GUST Font License).
 

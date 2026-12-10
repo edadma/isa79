@@ -8,6 +8,9 @@ decades allowed in. Every hardware feature has a precedent in a machine shipped 
   measurements against the 68000, the transistor budget and the 1979 precedents.
 - [docs/isa.md](docs/isa.md) — the instruction set reference: encodings, operations, flags, system
   registers, exceptions and reset.
+- **[The programmer's reference manual (PDF)](https://github.com/edadma/isa79/releases/latest/download/48k-manual.pdf)**
+  — the latest revision, set as a 1979 data book; every revision is a
+  [release](https://github.com/edadma/isa79/releases).
 
 Headline: 16 × 32-bit registers, 16/32-bit instructions with every common operation in 16 bits,
 precise exceptions, a software-refilled 32-entry TLB for demand-paged Unix, and a loop mode that
@@ -76,9 +79,9 @@ display/k48display bars.bin
 Manual*, set as a 1979 manual would have been: cover, title and notice pages, preface, contents,
 eight sections with a page for every instruction, Appendices A to E (opcode maps, exception
 vectors, pin assignments, a quick reference card, and the Bitty load format with its ASCII table),
-and a colophon. Its instruction formats and examples are not typed in: `mangen/`
+an index and a colophon. Its instruction formats and examples are not typed in: `mangen/`
 (`k48mangen out.texish`) reads them off the `isa` library's encoder into `manual/formats.texish`,
-which the manual includes. It is typeset with [texish](https://github.com/edadma/texish) 0.32.6 or
+which the manual includes. It is typeset with [texish](https://github.com/edadma/texish) 0.32.8 or
 later:
 
 ```

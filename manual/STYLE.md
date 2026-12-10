@@ -16,6 +16,20 @@ makeindex syntax) needs 0.32.7, and ≤ ≥ ≠ in monospace need 0.32.8's symbo
 `sysl run -p mangen --bin k48mangen . -- manual/formats.texish`, under marshal. Look at your pages
 (`pdftocairo -png`) before reporting.
 
+## Releasing the manual
+
+Each revision of the manual is a GitHub release of `edadma/isa79`, lettered A, B, C… as a 1979
+data book was revised. The README links to
+`releases/latest/download/48k-manual.pdf`, so the asset is always named exactly `48k-manual.pdf`.
+
+1. Set the next letter in `\def revision` at the top of the title page in `manual.texish`. It is
+   printed on the title page, the notice page's edition line and document number, and the colophon.
+2. Regenerate `formats.texish`, render, and look at the pages. The render must print no warnings.
+3. Land on dev, then tag `rev-<letter>` (lower case) on that commit and push the tag.
+4. `gh release create rev-<letter> --repo edadma/isa79 --title "48K Programmer's Reference Manual,
+   Revision <LETTER>" --notes-file <notes>`, then upload the rendered PDF named `48k-manual.pdf`. The
+   notes say what changed since the previous revision.
+
 ## The voice
 
 The text is a microprocessor manual of 1979, in the manner of the 68000, Z8000 and 8086 manuals:
