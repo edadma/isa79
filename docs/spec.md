@@ -39,6 +39,8 @@ Precise exceptions, the Popek–Goldberg rules, the software-refilled TLB, the f
 | ALU operation with a memory operand | 68000, PDP-11 | Rejected (round 2): it applies in 4 of 10 routines, always as a compare, and saves 3% |
 | 16-bit encoding as the base, 32-bit as the escape | PDP-11 (16-bit words) | Kept (round 2): 32-bit-only encoding costs 52% more bus cycles |
 | 8 registers in 16-bit forms, 16 in 32-bit forms | PDP-11's 8 registers | Rejected (round 2): its 3% gain comes from wider fields, and it loses 15% on call-heavy code |
+| CASE, bit fields, rotates, bit operations by register number | VAX-11, PDP-10, CDC 6600, 68000 | Recommended (round 4), awaiting approval: 13% fewer bytes and 12% fewer clocks on eleven functions, for about 1.2k sites |
+| SETcc | 68000 Scc | Rejected (round 4): SLT and SLTU already do its work; it saves 4 bytes in eleven functions |
 
 Each must also fit the transistor budget and keep exceptions precise; a multi-register instruction, for instance, must be restartable from the start.
 
@@ -241,6 +243,258 @@ The loops are compiled as before, except that a loop closes with a Bcc (always) 
 | Kernel buffer-cache hash lookup | 9 | 9 | 5.5 | 11 |
 
 With loop mode, these loops run 1.6 to 2 times as fast as on the 68000. Loops that call functions or are longer than 12 halfwords gain nothing.
+
+### Round 4: what the 68000 has
+
+Five instructions the 68000 or its contemporaries had and the 48K lacks, measured on eleven whole C functions rather than inner loops, so that the same corpus also answers the larger question: which of the two chips is denser, and which is faster at the same clock.
+
+| Candidate | Period source |
+| --- | --- |
+| `CASE rs, #bound`: bounds check, then a jump through a table of 16-bit offsets that follows the instruction | VAX-11/780 CASEL (1977) |
+| Bit fields: `EXTU`/`EXTS rd, rs, pos, width` (extract) and `INS rd, rs, pos, width` (insert) | PDP-10 LDB/DPB (1966) |
+| `SETcc rd`: rd ← 1 if the condition holds, else 0 | 68000 Scc |
+| Rotates: `ROL`/`ROR` by a register, `ROLI` by an immediate | CDC 6600 circular shift (1964), PDP-11, 68000 |
+| `BTST`/`BSET`/`BCLR`/`BCHG rd, rs`: test or change the bit of rd numbered by rs | 68000 |
+
+The rules are round 2's: no loop reversal, no division by reciprocal multiplication. Both chips get the same compiler, which:
+
+- selects instructions as a modern one does, recognising what a peephole sees: a rotate written as two shifts and an OR, an insert written as a mask and an OR, the 68000's `x >> 31` as ADD/SUBX/NEG and its shifts by 16 or more through SWAP;
+- keeps a struct's word in a register across consecutive bit-field assignments, but never merges two fields into one operation;
+- passes the 48K's arguments in r1–r4 (§ C ABI sketch). On the 68000 it pushes them, calls with BSR.W, has the caller pop them, and treats D0–D1/A0–A1 as scratch, as its compilers did.
+
+Two measures:
+
+- **Bytes:** the function plus one call site, in which the caller's values start in callee-saved registers. The 48K moves each into r1–r4; the 68000 pushes each with `MOVE.L` and pops them with ADDQ or LEA.
+- **Clocks:** one call with the stated input, call site included, at 4 clocks per bus cycle on both chips. The 48K's figures come from [timing.md](timing.md)'s model. **Every current-48K figure was run** on `k48as`/`k48ld`/`k48emu --stats`, with a driver's own instructions subtracted. The hash and pte_set candidate versions were run with stand-ins of the same length. The other candidate figures are the run figures with the replaced instructions' clocks exchanged. The 68000's figures come from Motorola's instruction and effective-address timing tables, fetches included. ≈ marks a total that uses `ANDI.L #,Dn` (16 clocks, given as 14 in some tables) or `MOVE.L Dn,d(An,Xn)` (18).
+
+```c
+char *strcpy(char *d, const char *s)
+{ char *r = d; while ((*d++ = *s++) != 0) ; return r; }
+
+struct node { struct node *next; int key; };
+void insert(struct node **pp, struct node *n)            /* keep the list sorted */
+{ while (*pp && (*pp)->key < n->key) pp = &(*pp)->next; n->next = *pp; *pp = n; }
+
+struct tree { struct tree *left, *right; int val; };
+int count(struct tree *t)
+{ if (t == 0) return 0; return 1 + count(t->left) + count(t->right); }
+
+struct vm { int *pc, *sp, *vars; };
+enum { HALT, PUSH, LOAD, STORE, ADD, SUB, LT, EQ, JZ, JMP };
+int step(struct vm *m)                                    /* one instruction of a stack machine */
+{
+    int *pc = m->pc, *sp = m->sp;
+    switch (*pc++) {
+    case PUSH:  *--sp = *pc++; break;
+    case LOAD:  *--sp = m->vars[*pc++]; break;
+    case STORE: m->vars[*pc++] = *sp++; break;
+    case ADD:   sp[1] += sp[0]; sp++; break;
+    case SUB:   sp[1] -= sp[0]; sp++; break;
+    case LT:    sp[1] = sp[1] < sp[0]; sp++; break;
+    case EQ:    sp[1] = sp[1] == sp[0]; sp++; break;
+    case JZ:    if (*sp++ == 0) pc += *pc; else pc++; break;
+    case JMP:   pc += *pc; break;
+    default:    return 0;
+    }
+    m->pc = pc; m->sp = sp; return 1;
+}
+
+struct pte { unsigned pfn:20, prot:3, valid:1, mod:1, ref:1, :6; };
+int pte_set(struct pte *p, unsigned pfn, unsigned prot)  /* 1 if the old page needs writing back */
+{
+    int dirty = p->valid && p->mod;
+    p->pfn = pfn; p->prot = prot; p->valid = 1; p->mod = 0; p->ref = 0;
+    return dirty;
+}
+
+struct fu { int sign, exp; unsigned mant; };
+void funpack(unsigned f, struct fu *u)                    /* IEEE single, normal numbers */
+{ u->sign = f >> 31; u->exp = (int)((f >> 23) & 0xff) - 127; u->mant = (f & 0x7fffff) | 0x800000; }
+unsigned fpack(struct fu *u)
+{ return (u->sign << 31) | ((u->exp + 127) << 23) | (u->mant & 0x7fffff); }
+
+unsigned hash(const char *s)
+{ unsigned h = 0; int c; while ((c = *s++) != 0) h = ((h << 5) | (h >> 27)) ^ c; return h; }
+
+int balloc(unsigned *map, int nwords)                     /* find a clear bit, set it, return its number */
+{
+    int i, b;
+    for (i = 0; i < nwords; i++)
+        if (map[i] != ~0u) {
+            for (b = 0; map[i] & (1u << b); b++) ;
+            map[i] |= 1u << b;
+            return i * 32 + b;
+        }
+    return -1;
+}
+void bfree(unsigned *map, int n) { map[n >> 5] &= ~(1u << (n & 31)); }
+
+int before(int a, int b, int c, int d) { return a == b && c < d; }
+```
+
+The bit fields are allocated from bit 0 on the 48K (pfn 0–19, prot 20–22, valid 23, mod 24, ref 25) and from bit 31 on the 68000, as its compilers did. Neither choice favours either chip.
+
+Bytes, function plus one call site. "All five" adds every candidate, with 16-bit forms for SETcc and ROLI. "Adopted" adds the four recommended below.
+
+| Function (input) | Current 48K | 48K + all five | 48K + adopted | 68000 |
+| --- | --- | --- | --- | --- |
+| strcpy (12 characters) | 18 | 18 | 18 | 26 |
+| insert (key 25 into 10, 20, 30, 40) | 30 | 30 | 30 | 48 |
+| count (a full tree of 7 nodes) | 40 | 40 | 40 | 50 |
+| step (9 steps: one pass of `while (i < 10) i = i + 1;`) | 162 | 146 | 148 | 184 |
+| pte_set (valid, unmodified) | 82 | 48 | 48 | 90 |
+| funpack (−π) | 40 | 38 | 38 | 64 |
+| fpack (−π) | 30 | 26 | 26 | 52 |
+| hash ("nextword") | 28 | 22 | 24 | 28 |
+| balloc (word 0 full, word 1 = 0x7F) | 64 | 56 | 56 | 74 |
+| bfree (bit 39) | 32 | 26 | 26 | 36 |
+| before (true) | 26 | 24 | 26 | 46 |
+| **Total** | **552** | **474** | **480** | **698** |
+
+Clocks, same inputs:
+
+| Function | Current 48K | 48K + all five | 48K + adopted | 68000 |
+| --- | --- | --- | --- | --- |
+| strcpy | 164 | 164 | 164 | 386 |
+| insert | 148 | 148 | 148 | 342 |
+| count | 1,004 | 1,004 | 1,004 | 1,858 |
+| step (9 calls) | 1,480 | 1,228 | 1,228 | 2,748 |
+| pte_set | 168 | 104 | 104 | ≈332 |
+| funpack | 104 | 100 | 100 | ≈244 |
+| fpack | 84 | 76 | 76 | ≈210 |
+| hash | 184 | 130 | 134 | 456 |
+| balloc | 232 | 184 | 184 | ≈528 |
+| bfree | 80 | 68 | 68 | 178 |
+| before | 44 | 48 | 44 | 180 |
+| **Total** | **3,692** | **3,254** | **3,254** | **≈7,462** |
+
+Each candidate alone, against the current 48K over the whole corpus:
+
+| Candidate | Encoding | Clocks | \~Sites | Applies in | Gain alone | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| `CASE rs, #bound` | Major 29, I format: rs the selector, simm17 the bound (≥ 0), rd = 0. The `.half` table follows; out of range falls through past it | 12 in range (2 fetches, 1 data cycle), 8 out | 0.4k | step | 14 bytes, 252 clocks | **Adopt** |
+| `EXTU`, `EXTS`, `INS` | Major 30, I format: pos in bits 19:15, width − 1 in 24:20, operation in 26:25 | 8 (one ALU pass) | 0.5k | pte_set, funpack, fpack | 38 bytes, 72 clocks | **Adopt** |
+| `ROLI`; `ROL`, `ROR` | SHI kind 3 (a right rotate by n is ROLI by 32 − n); OP functions 13, 14 | As the shifts | 0.1k | hash | 4 bytes, 50 clocks (16-bit ROLI: 6, 54) | **Adopt**, 32-bit forms only |
+| `BTST`, `BSET`, `BCLR`, `BCHG` | OP functions 28–31; 16-bit forms in quadrant 1, op5 28 (x: BTST, BSET) and op5 29 (BCLR, BCHG) | As ALU | 0.2k | balloc, bfree, pte_set | 24 bytes, 80 clocks (32-bit only: 12, 52) | **Adopt**, with 16-bit forms |
+| `SETcc rd` | 16-bit quadrant 1 op5 7 (d = rd, s = condition); OP function 19 | 4 | 0.1k | step, before | 4 bytes, −4 clocks | **Reject** |
+
+#### What the numbers say
+
+- **CASE: adopt.** A dense switch's dispatch goes from 10 halfwords and 44 clocks to 3 halfwords and 16: an ADDI removes the lowest case, then CASE. The bounds test's branch goes too, because the default code follows the table. The interpreter's step loses 14 bytes and 17% of its time. The 68000's best dispatch is 9 words and 58 clocks, so switch dispatch, the last place round 2 left the 68000 ahead, now runs 3.6 times as fast on the 48K. In this corpus CASE pays only in the function written to show it, but every dense switch is such a function: lexers, printf, interpreters, a kernel's ioctl. It costs about 0.4k sites. The compare is CMPI's, the table address comes from the indexed load's scaled adder, and the loaded halfword feeds the branch adder. (Round 2's dispatch listing let ADDPC reach the table alone. ADDPC adds a multiple of 2 KB, so the real sequence needs an ADDI as well; the 10 halfwords here include it.)
+- **Bit fields: adopt.** They cut pte_set from 82 to 50 bytes and 36% of its time, and take 1–2 halfwords out of funpack and fpack. `INS rd, r0, pos, 1` clears a bit and `EXTU` of a 1-bit field tests one, so the 68000's BTST and BCLR by immediate bit number come with them. Here the 48K passes the 68000, which has no bit-field instructions; they arrived with the 68020 in 1984. With BSET, pte_set takes 48 bytes and 104 clocks against the 68000's 90 and 332. The barrel shifter's 32 × 32 array already rotates, and its fill mask is a thermometer code of the shift. Bit fields add a second mask for the width and a merge with rd, about 0.5k sites.
+- **Rotates: adopt the 32-bit forms.** They pay only in hash, the function written to show them: 2 halfwords, and 50 clocks (27%) over an eight-letter name. They cost about 0.1k sites, because the shifter is already a rotator and the bit-field unit needs the rotate path anyway, and the encodings (SHI kind 3, OP 13–14) were free. A 16-bit ROLI would save one more halfword per rotate. One function does not earn a quadrant-1 slot.
+- **Bit operations by register number: adopt, with 16-bit forms.** balloc and bfree lose 14 bytes and 60 clocks. balloc's inner test loop replays in 6 clocks per bit instead of 10. On top of INS they add little to bit-field code: a constant bit is set by LI and BSET, a halfword shorter than LUI and OR. The 16-bit forms double the gain over 32-bit-only forms and take 1,024 of the 3,072 reserved encodings. A kernel keeps many sets as bitmaps (signal masks, free maps, run queues), and `x |= 1 << n` is common C. Cost: about 0.2k sites, a 5-to-32 decoder on the ALU's second input. BTST sets Z when the bit is 0, as the 68000's does; the other three set Z from the bit's old value.
+- **SETcc: reject.** SLT, SLTU and SLTIU already give 0 or 1 for ordered compares, so SETcc gains a halfword only on `==` and `!=`. It saves 4 bytes in the corpus: in the interpreter's EQ arm, and in a branch-free `before` that then runs 4 clocks slower than the branching one. The 68000's Scc writes 0 or −1 and needs a clear and a NEG.B to make C's 1, so the 68000 gains nothing from it either.
+- **Density.** The current 48K is 21% smaller than the 68000 (552 bytes against 698), and 31% smaller with the four adopted (480). It is smaller or equal in every function. The two closest cases are the ones where the 68000 has what the 48K lacks. In hash, its function body is 20 bytes against 22 because of ROL; the call site makes the totals equal. pte_set comes within 8 bytes thanks to BSET and BCLR by immediate. The widest gaps (funpack, fpack, insert, `before`) come from two sources. Every 68000 function reloads its arguments from the stack with 4-byte instructions. And a 32-bit constant costs it a 6-byte `ANDI.L #`, where the 48K uses two shifts.
+- **Speed at the same clock.** The current 48K takes 3,692 clocks against the 68000's ≈7,462, 2.0 times as fast. With the four adopted it takes 3,254, 2.3 times as fast. The ratio runs from 1.9 (count and step, where both chips spend their time on calls and memory) to 4.1 (`before`, which is mostly the 68000's four argument pushes). In between, the 48K gains from loops in loop mode (strcpy, hash, balloc) and from its barrel shifter (funpack, fpack and pte_set, where the 68000 shifts one bit per 2 clocks).
+- **The 48K figure is optimistic about taken branches.** Its model charges no refill bubble after a taken jump or branch outside loop mode (timing.md), while the 68000's tables include its refill. The corpus has 100 such transfers. Charging each a full bus cycle gives 4,092 and 3,654 clocks: 1.8 and 2.0 times as fast as the 68000.
+
+**Verdict.** Without the candidates the 48K already beats the 68000 on both counts: about a fifth smaller and twice as fast at the same clock. The 68000's real advantages were switch dispatch and bit manipulation. CASE takes switch dispatch from it, bit fields go past it in bit manipulation, and rotates and register-numbered bit operations draw level with it. Together the four cost about 1.2k sites, which would make the estimate 42–60k, still under the 68000's \~68k. With them the 48K is about 30% smaller and over twice as fast on this corpus. SETcc is left out because SLT already does its work.
+
+* The listings
+
+  ```text
+  Current 48K (16-bit unless marked 32)
+  strcpy   MV r3,r1 ; 1: LBU r4,[r2]+ ; SB r4,[r3]+ ; BNE 1b ; JR r14                              5 hw
+  insert   LW r4,[r2+4] ; 1: LW r3,[r1] ; BEQ 2f ; LW r5,[r3+4] ; CMP r5,r4 ; BGE 2f ; MV r1,r3 ; BRA 1b
+           2: SW r3,[r2] ; SW r2,[r1] ; JR r14                                                    11 hw
+  count    CMPI r1,0 ; BEQ 1f ; MOVEM -[r15],{r9-r10,r14} (32) ; MV r9,r1 ; LW r1,[r1] ; CALL count (32)
+           MV r10,r1 ; LW r1,[r9+4] ; CALL count (32) ; ADD r1,r10 ; ADDI r1,1
+           MOVEM {r9-r10,pc},[r15]+ (32) ; 1: JR r14                                              17 hw
+  step     LW r2,[r1] ; LW r3,[r1+4] ; LW r4,[r2]+ ; ADDI r4,-1 ; CMPI r4,8 ; BHI halt
+           1: ADDPC r5,0 (32) ; ADDI r5,tab-1b ; LH r6,[r5+r4*2] (32) ; ADD r5,r6 ; JR r5 ; tab: 9 x .half
+           push:  LW r6,[r2]+ ; SW r6,-[r3] ; BRA done
+           load:  LW r6,[r2]+ ; LW r7,[r1+8] ; LW r6,[r7+r6*4] (32) ; SW r6,-[r3] ; BRA done
+           store: LW r6,[r2]+ ; LW r7,[r1+8] ; SLLI r6,2 ; ADD r7,r6 ; LW r6,[r3]+ ; SW r6,[r7] ; BRA done
+           add:   LW r6,[r3]+ ; LW r7,[r3] ; ADD r7,r6 ; SW r7,[r3] ; BRA done            (sub: SUB)
+           lt:    LW r6,[r3]+ ; LW r7,[r3] ; SLT r7,r7,r6 (32) ; SW r7,[r3] ; BRA done
+           eq:    LW r6,[r3]+ ; LW r7,[r3] ; SUB r7,r6 ; SLTIU r7,r7,1 (32) ; SW r7,[r3] ; BRA done
+           jz:    LW r6,[r3]+ ; BNE 2f ; LW r6,[r2] ; SLLI r6,2 ; ADD r2,r6 ; BRA done ; 2: ADDI r2,4 ; BRA done
+           jmp:   LW r6,[r2] ; SLLI r6,2 ; ADD r2,r6
+           done:  SW r2,[r1] ; SW r3,[r1+4] ; LI r1,1 ; JR r14 ; halt: LI r1,0 ; JR r14   69 hw + 18-byte table
+  pte_set  LW r4,[r1] ; LI r6,0 ; MV r5,r4 ; SLLI r5,7 ; BPL 1f ; SLLI r5,1 ; BPL 1f ; LI r6,1   (mod, then valid, to bit 31)
+           1: SRLI r4,20 ; SLLI r4,20 ; MV r5,r2 ; SLLI r5,12 ; SRLI r5,12 ; OR r4,r5             (pfn)
+           ANDI r5,r3,7 (32) ; SLLI r5,20 ; LUI r7,0xE00 (32) ; OR r4,r7 ; XOR r4,r7 ; OR r4,r5    (prot)
+           LUI r7,0x1000 (32) ; OR r4,r7                                                           (valid = 1)
+           LUI r7,0x2000 (32) ; OR r4,r7 ; XOR r4,r7 ; the same with 0x4000                        (mod = 0, ref = 0)
+           SW r4,[r1] ; MV r1,r6 ; JR r14                                                         36 hw
+  funpack  MV r3,r1 ; SRLI r3,31 ; SW r3,[r2] ; MV r3,r1 ; SLLI r3,1 ; SRLI r3,24 ; ADDI r3,r3,-127 (32)
+           SW r3,[r2+4] ; SLLI r1,9 ; SRLI r1,9 ; LUI r3,0x1000 (32) ; OR r1,r3 ; SW r1,[r2+8] ; JR r14   16 hw
+  fpack    LW r2,[r1] ; SLLI r2,31 ; LW r3,[r1+4] ; ADDI r3,r3,127 (32) ; SLLI r3,23 ; OR r2,r3
+           LW r1,[r1+8] ; SLLI r1,9 ; SRLI r1,9 ; OR r1,r2 ; JR r14                               12 hw
+  hash     MV r2,r1 ; LI r1,0 ; BRA 2f ; 1: MV r4,r1 ; SLLI r1,5 ; SRLI r4,27 ; OR r1,r4 ; XOR r1,r3
+           2: LBU r3,[r2]+ ; BNE 1b ; JR r14                                                      11 hw
+  balloc   LI r3,0 ; BRA 2f ; 1: LW r5,[r1+r3*4] (32) ; CMPI r5,-1 ; BNE 3f ; ADDI r3,1
+           2: CMP r3,r2 ; BLT 1b ; LI r1,-1 ; JR r14
+           3: LI r4,0 ; BRA 5f ; 4: ADDI r4,1 ; 5: LI r6,1 ; SLL r6,r4 ; AND r6,r5 ; BNE 4b
+           LI r6,1 ; SLL r6,r4 ; OR r5,r6 ; SLLI r3,2 ; ADD r1,r3 ; SW r5,[r1]
+           SLLI r3,3 ; ADD r3,r4 ; MV r1,r3 ; JR r14                                              28 hw
+  bfree    MV r3,r2 ; SRAI r3,5 ; LW r4,[r1+r3*4] (32) ; LI r5,1 ; SLL r5,r2 ; OR r4,r5 ; XOR r4,r5
+           SLLI r3,2 ; ADD r1,r3 ; SW r4,[r1] ; JR r14                                            12 hw
+  before   CMP r1,r2 ; BNE 1f ; SLT r1,r3,r4 (32) ; JR r14 ; 1: LI r1,0 ; JR r14                 7 hw
+  call     MV r1,r9 ; ... one MV per argument ; CALL f (32)
+
+  48K with the candidates (only what changes)
+  step     ... LW r4,[r2]+ ; ADDI r4,-1 ; CASE r4,8 (32) ; tab: 9 x .half ; halt: LI r1,0 ; JR r14
+                                                                        dispatch 6 hw instead of 13
+           eq: ... CMP r7,r6 ; SEQ r7 ... (SETcc: 1 hw fewer; lt's CMP + SLT ties SLT r7,r7,r6)
+  pte_set  LW r4,[r1] ; EXTU r6,r4,24,1 (32) ; BEQ 1f ; EXTU r6,r4,23,1 (32)     (a 1-bit field is the boolean)
+           1: INS r4,r2,0,20 (32) ; INS r4,r3,20,3 (32) ; LI r7,23 ; BSET r4,r7
+           INS r4,r0,24,1 (32) ; INS r4,r0,25,1 (32) ; SW r4,[r1] ; MV r1,r6 ; JR r14             19 hw
+  funpack  EXTU r3,r1,23,8 (32) in place of MV r3,r1 ; SLLI r3,1 ; SRLI r3,24                    15 hw
+  fpack    LW r2,[r1] ; SLLI r2,31 ; LW r3,[r1+4] ; ADDI r3,r3,127 (32) ; LW r1,[r1+8]
+           INS r1,r3,23,9 (32) ; OR r1,r2 ; JR r14                                                10 hw
+  hash     1: ROLI r1,r1,5 (32) ; XOR r1,r3 in place of MV ; SLLI ; SRLI ; OR ; XOR                9 hw
+  balloc   5: BTST r5,r4 ; BNE 4b ... BSET r5,r4  in place of LI ; SLL ; AND and LI ; SLL ; OR    24 hw
+  bfree    BCLR r4,r2 in place of LI r5,1 ; SLL r5,r2 ; OR r4,r5 ; XOR r4,r5                       9 hw
+  before   CMP r1,r2 ; SEQ r1 ; CMP r3,r4 ; SLT r5 ; AND r1,r5 ; JR r14  (SETcc, branch-free)    6 hw
+
+  68000 (bytes per function, call site excluded)
+  strcpy   MOVEA.L 4(SP),A0 ; MOVEA.L 8(SP),A1 ; MOVE.L A0,D0 ; 1: MOVE.B (A1)+,(A0)+ ; BNE.S 1b ; RTS    16
+  insert   MOVEA.L 4(SP),A0 ; MOVEA.L 8(SP),A1 ; MOVE.L 4(A1),D1 ; 1: MOVE.L (A0),D0 ; BEQ.S 2f
+           MOVEA.L D0,A1 ; CMP.L 4(A1),D1 ; BLE.S 2f ; MOVEA.L A1,A0 ; BRA.S 1b
+           2: MOVEA.L 8(SP),A1 ; MOVE.L (A0),(A1) ; MOVE.L A1,(A0) ; RTS                           38
+  count    MOVE.L 4(SP),D0 ; BEQ.S 1f ; MOVEM.L D7/A5,-(SP) ; MOVEA.L D0,A5 ; MOVE.L (A5),-(SP)
+           BSR.W _count ; ADDQ.L #4,SP ; MOVE.L D0,D7 ; MOVE.L 4(A5),-(SP) ; BSR.W _count ; ADDQ.L #4,SP
+           ADD.L D7,D0 ; ADDQ.L #1,D0 ; MOVEM.L (SP)+,D7/A5 ; 1: RTS                                42
+  step     MOVEM.L A2-A3,-(SP) ; MOVEA.L 12(SP),A1 ; MOVEA.L (A1),A0 ; MOVEA.L 4(A1),A2 ; MOVE.L (A0)+,D0
+           SUBQ.L #1,D0 ; MOVEQ #8,D1 ; CMP.L D1,D0 ; BHI.S halt ; ADD.W D0,D0
+           MOVE.W tab(PC,D0.W),D0 ; JMP tab(PC,D0.W) ; tab: 9 x .W
+           push:  MOVE.L (A0)+,-(A2) ; BRA.S done
+           load:  MOVE.L (A0)+,D0 ; ADD.L D0,D0 ; ADD.L D0,D0 ; MOVEA.L 8(A1),A3
+                  MOVE.L 0(A3,D0.L),-(A2) ; BRA.S done             (store: MOVE.L (A2)+,0(A3,D0.L))
+           add:   MOVE.L (A2)+,D0 ; ADD.L D0,(A2) ; BRA.S done                                  (sub: SUB.L)
+           lt:    MOVE.L (A2)+,D0 ; MOVEQ #0,D1 ; CMP.L (A2),D0 ; SGT D1 ; NEG.B D1 ; MOVE.L D1,(A2) ; BRA.S done
+                                                                                                 (eq: SEQ)
+           jz:    TST.L (A2)+ ; BNE.S 1f ; MOVE.L (A0),D0 ; ADD.L D0,D0 ; ADD.L D0,D0 ; ADDA.L D0,A0
+                  BRA.S done ; 1: ADDQ.L #4,A0 ; BRA.S done
+           jmp:   MOVE.L (A0),D0 ; ADD.L D0,D0 ; ADD.L D0,D0 ; ADDA.L D0,A0
+           done:  MOVE.L A0,(A1) ; MOVE.L A2,4(A1) ; MOVEQ #1,D0 ; MOVEM.L (SP)+,A2-A3 ; RTS
+           halt:  MOVEQ #0,D0 ; MOVEM.L (SP)+,A2-A3 ; RTS                                      158 + 18-byte table
+  pte_set  MOVEA.L 4(SP),A0 ; MOVE.L (A0),D0 ; MOVEQ #0,D1 ; BTST #7,D0 ; BEQ.S 1f ; BTST #8,D0 ; BEQ.S 1f
+           MOVEQ #1,D1 ; 1: MOVEA.L D1,A1
+           ANDI.L #$FFF,D0 ; MOVE.L 8(SP),D1 ; LSL.L #8,D1 ; LSL.L #4,D1 ; OR.L D1,D0            (pfn, bits 31-12)
+           ANDI.W #$F1FF,D0 ; MOVE.L 12(SP),D1 ; ANDI.W #7,D1 ; LSL.W #8,D1 ; ADD.W D1,D1 ; OR.W D1,D0   (prot)
+           BSET #8,D0 ; BCLR #7,D0 ; BCLR #6,D0 ; MOVE.L D0,(A0) ; MOVE.L A1,D0 ; RTS             76
+  funpack  MOVE.L 4(SP),D0 ; MOVEA.L 8(SP),A0 ; MOVE.L D0,D1 ; ADD.L D1,D1 ; SUBX.L D1,D1 ; NEG.L D1
+           MOVE.L D1,(A0) ; MOVE.L D0,D1 ; SWAP D1 ; LSR.W #7,D1 ; ANDI.W #$FF,D1 ; SUBI.W #127,D1
+           EXT.L D1 ; MOVE.L D1,4(A0) ; ANDI.L #$7FFFFF,D0 ; BSET #23,D0 ; MOVE.L D0,8(A0) ; RTS     54
+  fpack    MOVEA.L 4(SP),A0 ; MOVE.L (A0),D0 ; ROR.L #1,D0 ; ANDI.L #$80000000,D0 ; MOVE.L 4(A0),D1
+           ADDI.W #127,D1 ; SWAP D1 ; CLR.W D1 ; LSL.L #7,D1 ; OR.L D1,D0 ; MOVE.L 8(A0),D1
+           ANDI.L #$7FFFFF,D1 ; OR.L D1,D0 ; RTS                                                    44
+  hash     MOVEA.L 4(SP),A0 ; MOVEQ #0,D0 ; MOVEQ #0,D1 ; BRA.S 2f ; 1: ROL.L #5,D0 ; EOR.L D1,D0
+           2: MOVE.B (A0)+,D1 ; BNE.S 1b ; RTS                                                      20
+  balloc   MOVEA.L 4(SP),A0 ; MOVE.L 8(SP),D1 ; MOVEQ #0,D0 ; BRA.S 2f
+           1: MOVEA.L D0,A1 ; ADDA.L A1,A1 ; ADDA.L A1,A1 ; CMPI.L #-1,0(A0,A1.L) ; BNE.S 3f ; ADDQ.L #1,D0
+           2: CMP.L D1,D0 ; BLT.S 1b ; MOVEQ #-1,D0 ; RTS
+           3: MOVE.L 0(A0,A1.L),D1 ; MOVEQ #0,D0 ; BRA.S 5f ; 4: ADDQ.L #1,D0 ; 5: BTST D0,D1 ; BNE.S 4b
+           BSET D0,D1 ; MOVE.L D1,0(A0,A1.L) ; MOVE.L A1,D1 ; LSL.L #3,D1 ; ADD.L D1,D0 ; RTS        64
+  bfree    MOVEA.L 4(SP),A0 ; MOVE.L 8(SP),D0 ; MOVE.L D0,D1 ; ASR.L #5,D1 ; ADD.L D1,D1 ; ADD.L D1,D1
+           ADDA.L D1,A0 ; MOVE.L (A0),D1 ; BCLR D0,D1 ; MOVE.L D1,(A0) ; RTS                       26
+  before   MOVE.L 4(SP),D0 ; CMP.L 8(SP),D0 ; BNE.S 1f ; MOVE.L 12(SP),D1 ; MOVEQ #0,D0
+           CMP.L 16(SP),D1 ; SLT D0 ; NEG.B D0 ; RTS ; 1: MOVEQ #0,D0 ; RTS                        30
+  call     MOVE.L Dn,-(SP) per argument ; BSR.W _f ; ADDQ.L #4n,SP (LEA 4n(SP),SP past 8 bytes)
+  ```
 
 ## Programmer's model
 
@@ -761,3 +1015,4 @@ Every need of a C compiler and a demand-paged, multi-user Unix is met by a named
 ## Open questions
 
 - [ ] **Toolchain:** whether the assembler, emulator, C compiler and OS follow Bitty8's pattern.
+- [ ] **16-bit ROLI and SETcc** (quadrant 1, op5 17 and 7): each saved at most a halfword per use in round 4, in one or two functions. A corpus heavier in hashing or in boolean-valued expressions could earn them.
