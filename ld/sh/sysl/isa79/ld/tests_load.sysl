@@ -8,7 +8,7 @@ import sysl.text.from_utf8_lossy
 import obj.sh.sysl.isa79.obj.write
 import emu.sh.sysl.isa79.emu.{Options, parse_load_records, run_image}
 
-// The writer of the 48K Load Record Format (`docs/object-format.md` § The load format) and
+// The writer of the Bitty load format (`docs/object-format.md` § The load format) and
 // `k48ld --load`. A record's checksum makes the 16-bit sum of the type letter's code, the address's
 // high 8 bits, the address's low 16 bits, the count, the data halfwords and itself 0.
 
@@ -328,7 +328,7 @@ again:  ADDI r1, r1, -1
         WAIT
 
         .rodata
-title:  .ascii "48K load records"
+title:  .ascii "COUNTDOWN BY ONE"
 
         .data
         .align 4
@@ -343,8 +343,8 @@ the_manual_example_links_to_these_records_and_runs_alike()
     val text = load_text_of(l, "count").unwrap()
 
     assert_eq(text, "%H000000036F636E7500742169\n" +
-        "%D000000101067000007A780FF7F97000000C30010F8A500B1F31E006F00183834204B6F6C314F\n" +
-        "%D00002007646172206365726F7364000003E8DBF4\n" +
+        "%D000000101067000007A780FF7F97000000C30010F8A500B1F31E006F00184F434E554454174E\n" +
+        "%D00002007574F204E59424F20454E000003E89660\n" +
         "%Z00002E0021FF57\n" +
         "%E0000000004FFB7\n")
     assert_eq(address_of(l, "again"), 0x8000_0010)

@@ -258,7 +258,7 @@ not an object's absolute symbols, which are numbers rather than places.
 
 ## The load format (`.k48l`)
 
-The **48K Load Record Format** is the 48K's own text format for loading a bare image, written by
+The **Bitty load format** is the 48K's own text format for loading a bare image, written by
 `k48ld --bare --load` and read by `k48emu` and `k48display`. It is not S-records or Intel hex and
 borrows nothing from them. A file is lines of ASCII with no spaces, each ending LF (a reader also
 accepts CR LF); hex digits are written uppercase and read in either case. Every record is
@@ -318,7 +318,7 @@ The sum is `0x44` (`D`) + `0x00` (address bits 23-16) + `0x0010` + `0x0002` (cou
 14         BNE  again
 16         WAIT
         .rodata
-1A title:  .ascii "48K load records"
+1A title:  .ascii "COUNTDOWN BY ONE"
         .data
         .align 4                        ; 2A and 2B are zero padding
 2C count:  .word 1000
@@ -329,8 +329,8 @@ gives `count.k48l`:
 
 ```
 %H000000036F636E7500742169
-%D000000101067000007A780FF7F97000000C30010F8A500B1F31E006F00183834204B6F6C314F
-%D00002007646172206365726F7364000003E8DBF4
+%D000000101067000007A780FF7F97000000C30010F8A500B1F31E006F00184F434E554454174E
+%D00002007574F204E59424F20454E000003E89660
 %Z00002E0021FF57
 %E0000000004FFB7
 ```

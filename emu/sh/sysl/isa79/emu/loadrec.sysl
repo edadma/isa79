@@ -3,7 +3,7 @@ module sh.sysl.isa79.emu
 import sysl.buf.{Buf, buf}
 import sysl.text.from_utf8_lossy
 
-// The reader of the 48K Load Record Format (`docs/object-format.md` § The load format): text
+// The reader of the Bitty load format (`docs/object-format.md` § The load format): text
 // records `%` type, 6-digit physical address, count, data, 4-digit checksum, which `k48ld --load`
 // writes for a bare image. A line has no spaces and ends with LF or CR LF; hex digits are read in
 // either case.

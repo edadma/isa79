@@ -3,7 +3,7 @@ module sh.sysl.isa79.ld
 import sysl.buf.{Buf, buf}
 import sysl.text.{StrBuilder, from_utf8_lossy, str_builder}
 
-// The writer of the 48K Load Record Format (`docs/object-format.md` § The load format): a bare
+// The writer of the Bitty load format (`docs/object-format.md` § The load format): a bare
 // image as text records, `k48ld --load`. The reader is `k48emu`'s.
 
 // The halfwords of a D record at most, and the fewest zero halfwords in a row that become a Z

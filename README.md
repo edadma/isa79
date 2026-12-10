@@ -30,7 +30,7 @@ counters.
 - `ld/` — the linker, `k48ld [-T map | --bare [--load]] [-o prog.bin] [--base ADDR] [--entry SYM] input…`:
   objects and archive members to a flat image placed by a memory map (hosted at `k48emu`'s base by
   default, the kernel layout with `--bare`), with `prog.map` and `prog.sym` beside it, and with
-  `--bare --load` the image as 48K Load Record Format text, `prog.k48l`, which `k48emu` and
+  `--bare --load` the image in the Bitty load format, `prog.k48l`, which `k48emu` and
   `k48display` load by content ([docs/object-format.md](docs/object-format.md) § The load format).
 - `ar/` — the archiver, `k48ar c|t|x lib.k48a [file…]`.
 - `objdump/` — `k48objdump file.k48o|lib.k48a…`, and `k48objdump --image prog.bin --syms prog.sym`
