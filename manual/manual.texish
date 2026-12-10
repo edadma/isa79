@@ -101,6 +101,32 @@
 // A ruled table cell template: a rule, the entry with 6pt either side, a strut in every column.
 \def ruled {\vrule\strut\hskip 6pt}
 
+// ===== The company mark ===================================================================
+// The mark of The Bitty Computer Co.: a capital B cut into five equal bars by four white
+// stripes, at height s. It is drawn on a grid 14 units high: each bar is 2 units and each stripe
+// 1, so the B's top, middle and bottom strokes are the first, third and fifth bars whole, and
+// the second and fourth bars are the stem and the bowls. The lower bowl is the wider. The
+// counters wind against the outline, so they are holes in it; the stripes are a clip.
+\def bittylogo s {\picture width:\calc{\s * 11.75 / 14} height:\s {
+  \scale{\calc{\s / 14} \calc{\s / 14}}
+  \nostroke\fill{black}
+  \clip{
+    \moveto{0 0}\lineto{12 0}\lineto{12 2}\lineto{0 2}\close
+    \moveto{0 3}\lineto{12 3}\lineto{12 5}\lineto{0 5}\close
+    \moveto{0 6}\lineto{12 6}\lineto{12 8}\lineto{0 8}\close
+    \moveto{0 9}\lineto{12 9}\lineto{12 11}\lineto{0 11}\close
+    \moveto{0 12}\lineto{12 12}\lineto{12 14}\lineto{0 14}\close}
+  \path{
+    \moveto{0 0}\lineto{7.75 0}
+    \curveto{9.959 0 11.75 1.791 11.75 4}\curveto{11.75 6.209 9.959 8 7.75 8}
+    \curveto{9.407 8 10.75 9.343 10.75 11}\curveto{10.75 12.657 9.407 14 7.75 14}
+    \lineto{0 14}\close
+    \moveto{4 8}\lineto{4 12}\lineto{5 12}
+    \curveto{6.105 12 7 11.105 7 10}\curveto{7 8.895 6.105 8 5 8}\close
+    \moveto{4 2}\lineto{4 6}\lineto{6 6}
+    \curveto{7.105 6 8 5.105 8 4}\curveto{8 2.895 7.105 2 6 2}\close}
+}}
+
 // ===== Instruction pages ==================================================================
 // Every page of Section 8 is drawn by the macros of instructions.texish, beside this file, so a
 // page's look is decided there once for all of them.
@@ -127,8 +153,7 @@
   \at anchor:west {0in 2.25in}{{\sansbold{30}REFERENCE MANUAL}}
   \rect{0in 1.85in 6.3in 0.03in}
   \at anchor:west {0in 1.55in}{{\sansreg{12}16-Bit Data Bus\hskip 0.6em\textbullet\hskip 0.6em 32-Bit Architecture\hskip 0.6em\textbullet\hskip 0.6em Virtual Memory}}
-  \rect{0in 0.05in 0.42in 0.42in}
-  \at anchor:center {0.21in 0.27in}{{\textcolor{white}{\sansblack{22}b}}}
+  \at anchor:west {0in 0.26in}{{\bittylogo{0.42in}}}
   \at anchor:west {0.55in 0.33in}{{\sansbold{13}THE BITTY COMPUTER CO.}}
   \at anchor:west {0.55in 0.12in}{{\sansreg{8}Microprocessor Products Division}}
   \at anchor:east {6.3in 0.12in}{{\sansbold{9}BC48-PRM-01}}
@@ -151,7 +176,7 @@
 \vskip 24pt
 \centerline{\sansreg{11}FIRST EDITION}
 \vfill
-\centerline{\sansbold{12}THE BITTY COMPUTER CO.}
+\centerline{\llap{\smash{\lower 15.2pt \hbox{\bittylogo{23.8pt}}}\hskip 9pt}\sansbold{12}THE BITTY COMPUTER CO.}
 \vskip 3pt
 \centerline{\sansreg{9}Microprocessor Products Division}
 \vskip 0.4in
@@ -444,6 +469,8 @@ Computer Co.
 // ==========================================================================================
 
 \nohead
+\vfill
+\centerline{\bittylogo{0.6in}}
 \vfill
 {\font noto 8 regular\set baselineskip {10}\set parskip {4pt}
 \hrule height:0.4
