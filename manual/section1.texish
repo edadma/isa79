@@ -26,6 +26,67 @@ load and store set: only loads, stores, \tt{MOVEM} and the locked \tt{SWAP} and 
 memory, and every other instruction works on registers. The device is made in an N-channel
 depletion-load process, runs from a single +5 volt supply, and dissipates about 1.5 watts.
 
+The blocks of the processor are shown in Figure \ref{fig:blockdiagram}, arranged by the pipeline stage that uses
+them. Halfwords enter through the bus interface into the prefetch queue, are expanded to 32 bits and decoded by the
+hardwired control; the decoded instruction reads the register file; and it executes in the ALU, the barrel
+shifter or the multiplier and divider, whose results return to the register file through the bypass. Addresses
+pass through the translation lookaside buffer on their way to the bus interface.
+
+\medskip
+\set bl {170}\set br {390}
+\def bn x y t {\at anchor:center {\x \y}{{\sansbold{7}\t}}}
+\def dl x y t {\at anchor:center {\x \y}{{\sansreg{6}\t}}}
+\def ah a b c d {\arrow head:stealth size:5 heads:end {\a \b \c \d}}
+\centerline{\picture width:\hsize height:360 {
+  \def bx a b c d {\fill{white}\rect{\a \b \c \d}\fill{black}}
+  \def bus a b c {\stroke{black}\linewidth{3.4}\line{\a \b \c \b}\stroke{white}\linewidth{1.4}\line{\a \b \c \b}\stroke{black}\linewidth{0.6}}
+  \def band y h t u {\fill{#e6e6e6}\rect{114 \y \calc{br - 114} \h}\fill{black}\at anchor:west {118 \calc{\y + \h / 2 + 4}}{{\sansbold{6.5}\t}}\at anchor:west {118 \calc{\y + \h / 2 - 4}}{{\sansbold{6.5}\u}}}
+  \stroke{black}\fill{black}\linewidth{0.6}
+  \at anchor:south {252 342}{{\sansblack{14}48K}}
+  \fill{white}\rect{110 0 \calc{br + 4 - 110} 338}\fill{black}
+  \band{184}{92}{FETCH}{}
+  \band{120}{60}{DECODE/}{READ}
+  \band{4}{112}{EXECUTE/}{MEMORY}
+  \bus{84}{316}{170}\arrowhead head:stealth size:6 {92 316 80 316}
+  \bus{84}{304}{170}\arrowhead head:stealth size:6 {92 304 80 304}\arrowhead head:stealth size:6 {160 304 170 304}
+  \line{80 292 170 292}
+  \at anchor:east {76 316}{{\sansreg{6.5}A23\textendash{}A1 (23)}}
+  \at anchor:east {76 304}{{\sansreg{6.5}D15\textendash{}D0 (16)}}
+  \at anchor:east {76 292}{{\sansreg{6.5}AS R/W DTACK ...}}
+  \bx{170}{286}{70}{40}
+  \bn{205}{314}{BUS INTERFACE}\dl{205}{304}{byte lanes,}\dl{205}{295}{16/32-bit assembly}
+  \bx{262}{286}{128}{40}
+  \bn{326}{314}{TLB}\dl{326}{304}{32 entries, ASID tags}\dl{326}{295}{(virtual $\rightarrow$ physical, 4 KB pages)}
+  \ah{262}{306}{240}{306}
+  \ah{275}{272}{275}{286}\at anchor:west {279 280}{{\sansreg{6}addresses}}
+  \ah{205}{286}{205}{268}
+  \bx{170}{228}{66}{40}
+  \bn{203}{256}{PREFETCH QUEUE}\dl{203}{246}{12 halfwords,}\dl{203}{237}{loop-mode replay}
+  \bx{250}{228}{50}{40}
+  \bn{275}{252}{16$\rightarrow$32-bit}\dl{275}{241}{expansion}
+  \bx{314}{228}{76}{40}
+  \bn{352}{259}{DECODE PLA}\dl{352}{250}{hardwired control,}\dl{352}{241}{$\sim$250 terms,}\dl{352}{233}{no microcode}
+  \ah{236}{248}{250}{248}\ah{300}{248}{314}{248}
+  \bx{170}{192}{80}{24}
+  \bn{210}{208}{PC, incrementer,}\bn{210}{198}{branch adder}
+  \ah{203}{216}{203}{228}
+  \ah{352}{228}{352}{168}
+  \bx{262}{128}{128}{40}
+  \bn{326}{156}{REGISTER FILE}\dl{326}{146}{15 $\times$ 32}\dl{326}{137}{2 read ports, 1 write port}
+  \ah{278}{128}{278}{102}\ah{331}{128}{331}{102}
+  \ah{366}{102}{366}{128}\at anchor:east {362 115}{{\sansreg{6}bypass}}
+  \bx{170}{62}{\calc{br - bl}}{40}
+  \line{250 62 250 102}\line{336 62 336 102}
+  \bn{210}{92}{ALU 32}\dl{210}{80}{Manchester carry,}\dl{210}{71}{SLT, CLZ}
+  \bn{293}{92}{BARREL SHIFTER}
+  \bn{363}{92}{MUL/DIV}\dl{363}{80}{Booth, 2 bits/}\dl{363}{71}{cycle}
+  \bx{170}{10}{100}{46}
+  \bn{220}{44}{FLAGS + MOVEM}\bn{220}{34}{sequencer}\dl{220}{22}{(NZCV, CAS sequencing)}
+  \bx{282}{10}{108}{46}
+  \bn{336}{44}{SYSTEM REGISTERS}\dl{336}{33}{STATUS CAUSE EPC}\dl{336}{24}{BADVADDR ENTRYHI/LO ...}
+}}
+\caption{Figure}{1-1}{Block Diagram}\label{fig:blockdiagram}
+
 \para{1.2}{Features}
 \smallskip\label{para:features}
 \def item {\par\noindent\llap{\hbox to:0.25in{\textbullet\hfil}}\ignorespaces}
@@ -122,7 +183,7 @@ high for a read. Every output marked three-state floats while another device hol
   \rgroup{72}{CLOCK}{CLK}\rin{72}
   \rgroup{30}{POWER}{VCC (2), GND (2)}\line{\cr 30 343 30}
 }}
-\caption{Figure}{1-1}{Input and Output Signals}\label{fig:signals}
+\caption{Figure}{1-2}{Input and Output Signals}\label{fig:signals}
 
 \para{1.4.1}{Address Bus}\label{para:addressbus}
 The address bus, A23 through A1, carries the physical address of a transfer on twenty-three three-state outputs. The
@@ -188,7 +249,7 @@ a strobe. AS and the strobes negate in the fourth clock, and the data is held pa
   \bus[D]{D15\textendash{}D0}{z.=....z}{{DATA OUT}}
   \timearrow[D]{CLK 0}{CLK 4}{500 ns}
 }}}
-\caption{Figure}{1-2}{Read and Write Cycles with No Wait States}\label{fig:readwrite}
+\caption{Figure}{1-3}{Read and Write Cycles with No Wait States}\label{fig:readwrite}
 
 If DTACK is not asserted when the processor samples it, the processor adds whole clock periods until it is, as
 Figure \ref{fig:waitstate} shows for a read cycle stretched by one wait state. BERR, asserted in place of DTACK, ends the
@@ -207,7 +268,7 @@ cycle.
   \signal{/DTACK}{h.....l...}
   \bus[D]{D15\textendash{}D0}{z.....=..z}{{DATA IN}}
 }}}
-\caption{Figure}{1-3}{Read Cycle with One Wait State}\label{fig:waitstate}
+\caption{Figure}{1-4}{Read Cycle with One Wait State}\label{fig:waitstate}
 
 \para{1.4.5}{Interrupt Request}\label{para:interruptrequest}
 The three interrupt level inputs, IPL2 through IPL0, carry an encoded level from 0, no request, to 7, the highest; the
@@ -235,7 +296,7 @@ chain of requesters to share one grant without a race. Figure \ref{fig:arbitrati
   \signal{/BGACK}{hhhhlllh}
   \bus[T]{OTHER 3-STATE PINS}{=...zzzx}{DRIVEN}
 }}}
-\caption[Bus Arbitration]{Figure}{1-4}{Bus Arbitration (hatching: not specified; the time axis is not to scale)}\label{fig:arbitration}
+\caption[Bus Arbitration]{Figure}{1-5}{Bus Arbitration (hatching: not specified; the time axis is not to scale)}\label{fig:arbitration}
 
 \para{1.4.7}{System Control (RESET, HALT, BERR)}\label{para:systemcontrol}
 RESET and HALT are inputs. Asserted together they reset the processor, as paragraph \ref{para:reset} describes; the
@@ -276,7 +337,7 @@ first and negated when the last ends. A \tt{CAS} that fails ends after the two r
   \signal{/DTACK}{xx h...l... h...l... h...l... h...l... xx}
   \bus[D]{D15\textendash{}D0}{xx z...=..z z...=..z z.=....z z.=....z xx}{LOW HIGH LOW HIGH}
 }}}
-\caption{Figure}{1-5}{Locked Sequence of a \tt{CAS} Instruction That Stores}\label{fig:lockedcas}
+\caption{Figure}{1-6}{Locked Sequence of a \tt{CAS} Instruction That Stores}\label{fig:lockedcas}
 
 \para{1.4.10}{Clock, Power and Reserved Pins}\label{para:clockpower}
 CLK is a single TTL-level input at 8 megahertz, from which the processor makes its own internal
