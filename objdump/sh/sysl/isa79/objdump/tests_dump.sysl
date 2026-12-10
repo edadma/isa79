@@ -75,6 +75,59 @@ an_object_dump_shows_every_table_and_its_text_disassembled()
         "contents of .rodata\n" +
         "  00000000  68 65 6C 6C 6F 2C 20 77 6F 72 6C 64 0A           hello, world.\n")
 
+val NEW_OPS = """
+        .text
+        ROLI r1, r2, 5
+        ROL r1, r2, r3
+        ROR r1, r2, r3
+        BTST r5, r4
+        BSET r5, r4
+        BCLR r5, r4
+        BCHG r5, r4
+        BSET r1, r5, r4
+        EXTU r3, r1, 23, 8
+        EXTS r3, r1, 23, 8
+        INS r1, r3, 23, 9
+        CASE r4, 2
+        .half 3, 7, 3
+        NOP
+"""
+
+@test
+the_new_instructions_are_disassembled_with_a_cases_table_as_data()
+    val t = dump_object("n.k48o", assembled(NEW_OPS))
+
+    assert(t.contains(
+        "  00000000  003290A3  ROLI r1, r2, 5\n" +
+        "  00000004  00699083  ROL r1, r2, r3\n" +
+        "  00000008  00719083  ROR r1, r2, r3\n" +
+        "  0000000C  22F1      BTST r5, r4\n" +
+        "  0000000E  A2F1      BSET r5, r4\n" +
+        "  00000010  22F5      BCLR r5, r4\n" +
+        "  00000012  A2F5      BCHG r5, r4\n" +
+        "  00000014  00EA2883  BSET r1, r5, r4\n" +
+        "  00000018  007B89FB  EXTU r3, r1, 23, 8\n" +
+        "  0000001C  027B89FB  EXTS r3, r1, 23, 8\n" +
+        "  00000020  048B98FB  INS r1, r3, 23, 9\n" +
+        "  00000024  00012077  CASE r4, 2\n" +
+        // The table's halfwords end in 11, which as instructions would be the start of a 32-bit one.
+        "  00000028  0003      .half 0x0003\n" +
+        "  0000002A  0007      .half 0x0007\n" +
+        "  0000002C  0003      .half 0x0003\n" +
+        "  0000002E  0001      MV r0, r0\n"))
+
+@test
+a_case_whose_table_is_cut_short_by_the_end_of_the_section_ends_the_listing()
+    val t = dump_object("c.k48o", assembled(".text\nCASE r1, 3\n.half 3, 3\n"))
+
+    assert(t.contains("  00000000  00018877  CASE r1, 3\n  00000004  0003      .half 0x0003\n  00000006  0003      .half 0x0003\n"))
+
+@test
+a_cases_table_of_one_entry_and_the_next_instruction()
+    val t = dump_object("c.k48o", assembled(".text\nCASE r1, 0\n.half 3\nBREAK\n"))
+
+    assert(t.contains("  00000000  00000877  CASE r1, 0\n  00000004  0003      .half 0x0003\n  00000006  0008006F  BREAK\n"))
+
 @test
 undefined_and_absolute_symbols_and_odd_ends()
     val o = assembled(".globl ext, k\nk .equ 0x2A\n.text\nCALL ext\n.byte 1\n.data\n.word ext - 4\n")

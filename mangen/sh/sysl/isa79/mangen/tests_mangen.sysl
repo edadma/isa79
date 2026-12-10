@@ -117,8 +117,10 @@ the_catalogue_is_complete_and_its_names_are_letters_only()
         seen.push(e.suffix)
         if e.width == 32 then longs += 1 else shorts += 1
 
-    assert_eq(longs, 85)
-    assert_eq(shorts, 43)
+    // The earlier 85 and 43, and ROL, ROR, BSET, BCLR, BCHG, ROLI, BTST, EXTU, EXTS, INS and CASE in
+    // 32 bits, and BTST, BSET, BCLR and BCHG in 16.
+    assert_eq(longs, 85 + 11)
+    assert_eq(shorts, 43 + 4)
 
 @test
 the_fragment_names_every_macro()
@@ -260,6 +262,109 @@ movem_has_l_w_and_mask_fields()
     assert_eq(cells[2], Cell(14, 11, "rs", false, "rs", 0))
     assert_eq(cell_at(cells, 7), Cell(7, 7, "W", false, "W", 0))
 
+// The bit fields: bits 31:27 and the op field fixed, w − 1 in 24:20, pos in 19:15, then rs, rd and
+// major 30; EXTS sets bit 25 and INS bit 26.
+@test
+bit_fields_are_the_major_30_format()
+    for name in ["extulong", "extslong", "inslong"]
+        val cells = cells(find(name))
+
+        assert_covers(cells, 32)
+        for b in 27..31 do assert_eq(cell_at(cells, b), Cell(b, b, "0", true, "", 0))
+        assert_eq(cell_at(cells, 24), Cell(24, 20, "w-1", false, "w-1", 0))
+        assert_eq(cell_at(cells, 19), Cell(19, 15, "pos", false, "pos", 0))
+        assert_eq(cell_at(cells, 14), Cell(14, 11, "rs", false, "rs", 0))
+        assert_eq(cell_at(cells, 10), Cell(10, 7, "rd", false, "rd", 0))
+        // Major 30 is 11110.
+        assert_eq(cell_at(cells, 6), Cell(6, 6, "1", true, "", 0))
+        assert_eq(cell_at(cells, 3), Cell(3, 3, "1", true, "", 0))
+        assert_eq(cell_at(cells, 2), Cell(2, 2, "0", true, "", 0))
+
+    assert_eq(cell_at(cells(find("extulong")), 25), Cell(25, 25, "0", true, "", 0))
+    assert_eq(cell_at(cells(find("extulong")), 26), Cell(26, 26, "0", true, "", 0))
+    assert_eq(cell_at(cells(find("extslong")), 25), Cell(25, 25, "1", true, "", 0))
+    assert_eq(cell_at(cells(find("extslong")), 26), Cell(26, 26, "0", true, "", 0))
+    assert_eq(cell_at(cells(find("inslong")), 25), Cell(25, 25, "0", true, "", 0))
+    assert_eq(cell_at(cells(find("inslong")), 26), Cell(26, 26, "1", true, "", 0))
+
+// CASE: the 16-bit bound in bits 30:15 under a fixed 0 sign bit, rs, a fixed-zero rd, major 29.
+@test
+case_is_the_i_format_with_rd_and_the_bound_sign_fixed()
+    val cells = cells(find("caselong"))
+
+    assert_covers(cells, 32)
+    assert_eq(cell_at(cells, 31), Cell(31, 31, "0", true, "", 0))
+    assert_eq(cell_at(cells, 30), Cell(30, 15, "bound", false, "bound", 0))
+    assert_eq(cell_at(cells, 14), Cell(14, 11, "rs", false, "rs", 0))
+    for b in 7..10 do assert_eq(cell_at(cells, b), Cell(b, b, "0", true, "", 0))
+    // Major 29 is 11101.
+    assert_eq(cell_at(cells, 6), Cell(6, 6, "1", true, "", 0))
+    assert_eq(cell_at(cells, 3), Cell(3, 3, "0", true, "", 0))
+    assert_eq(cell_at(cells, 2), Cell(2, 2, "1", true, "", 0))
+
+// BTST has no destination: its rd field is fixed 0, and its function is 28.
+@test
+btst_long_has_a_fixed_zero_rd_and_function_28()
+    val cells = cells(find("btstlong"))
+
+    assert_covers(cells, 32)
+    assert_eq(cell_at(cells, 18), Cell(18, 15, "rt", false, "rt", 0))
+    assert_eq(cell_at(cells, 14), Cell(14, 11, "rs", false, "rs", 0))
+    for b in 7..10 do assert_eq(cell_at(cells, b), Cell(b, b, "0", true, "", 0))
+    // Function 28 is 11100 in bits 23:19.
+    assert_eq(cell_at(cells, 23), Cell(23, 23, "1", true, "", 0))
+    assert_eq(cell_at(cells, 21), Cell(21, 21, "1", true, "", 0))
+    assert_eq(cell_at(cells, 20), Cell(20, 20, "0", true, "", 0))
+    assert_eq(cell_at(cells, 19), Cell(19, 19, "0", true, "", 0))
+
+@test
+rotates_and_bit_operations_differ_from_add_in_the_function_field_only()
+    val add = cells(find("addlong"))
+
+    for p in [("rollong", 13), ("rorlong", 14), ("bsetlong", 29), ("bclrlong", 30), ("bchglong", 31)]
+        val cs = cells(find(p.0))
+
+        assert_covers(cs, 32)
+        // The function's five bits, 23:19.
+        for b in 19..23
+            assert_eq(cell_at(cs, b), Cell(b, b, if p.1 >> (b - 19) & 1 == 1 then "1" else "0", true, "", 0))
+        for b in 0..18 do assert_eq(cell_at(cs, b), cell_at(add, b))
+
+// ROLI is the shift format with kind 3 in bits 21:20.
+@test
+roli_is_shi_with_kind_3()
+    val cs = cells(find("rolilong"))
+    val sl = cells(find("sllilong"))
+
+    assert_eq(cell_at(cs, 21), Cell(21, 21, "1", true, "", 0))
+    assert_eq(cell_at(cs, 20), Cell(20, 20, "1", true, "", 0))
+    assert_eq(cell_at(sl, 21), Cell(21, 21, "0", true, "", 0))
+    assert_eq(cell_at(cs, 19), Cell(19, 15, "shamt", false, "shamt", 0))
+
+// The 16-bit bit operations: x picks BTST over BSET and BCLR over BCHG, op5 28 or 29.
+@test
+the_short_bit_operations_are_quadrant_1_op5_28_and_29()
+    for p in [("btstshort", 0, 28), ("bsetshort", 1, 28), ("bclrshort", 0, 29), ("bchgshort", 1, 29)]
+        val cs = cells(find(p.0))
+
+        assert_covers(cs, 16)
+        assert_eq(cell_at(cs, 15), Cell(15, 15, if p.1 == 1 then "1" else "0", true, "", 0))
+        assert_eq(cell_at(cs, 14), Cell(14, 11, "rs", false, "rs", 0))
+        assert_eq(cell_at(cs, 10), Cell(10, 7, "rd", false, "rd", 0))
+
+        for b in 2..6
+            assert_eq(cell_at(cs, b), Cell(b, b, if p.2 >> (b - 2) & 1 == 1 then "1" else "0", true, "", 0))
+
+        assert_eq(cell_at(cs, 1), Cell(1, 1, "0", true, "", 0))
+        assert_eq(cell_at(cs, 0), Cell(0, 0, "1", true, "", 0))
+
+@test
+the_new_examples_are_the_encoders()
+    assert_eq(find("extulong").example, "\\def exextulong {\\example{EXTU r3, r1, 23, 8}{007B89FB}{}}\n")
+    assert_eq(find("caselong").example, "\\def excaselong {\\example{CASE r4, 8}{00042077}{}}\n")
+    assert_eq(find("btstlong").example, "\\def exbtstlong {\\example{BTST r5, r4}{00E22803}{}}\n")
+    assert_eq(find("bsetshort").example, "\\def exbsetshort {\\example{BSET r5, r4}{A2F1}{BSET r5, r5, r4}}\n")
+
 // A system register operand is a 4-bit field named for it, in rt's place.
 @test
 system_register_is_a_field()
@@ -370,10 +475,10 @@ escape_covers_texish_specials()
     assert_eq(escape("SYSCALL #3"), "SYSCALL \\#3")
 
 private val MAJORS = ["OP", "ADDI", "SLTI", "SLTIU", "ANDI", "ORI", "XORI", "CMPI", "SHI", "LUI", "ADDPC", "LINK", "LB", "LBU",
-    "LH", "LHU", "LW", "LDX", "SB", "SH", "SW", "STX", "MOVEM", "Bcc", "DBNZ", "JAL", "JALR", "SYS", "COP", "—", "—", "—"]
+    "LH", "LHU", "LW", "LDX", "SB", "SH", "SW", "STX", "MOVEM", "Bcc", "DBNZ", "JAL", "JALR", "SYS", "COP", "CASE", "BF", "—"]
 
-private val OP_FUNCS = ["ADD", "ADDC", "SUB", "SUBC", "AND", "OR", "XOR", "SLL", "SRL", "SRA", "SLT", "SLTU", "CLZ", "—", "—", "—",
-    "MUL", "MULH", "MULHU", "—", "DIV", "DIVU", "REM", "REMU", "SEXTB", "SEXTH", "ZEXTB", "ZEXTH", "—", "—", "—", "—"]
+private val OP_FUNCS = ["ADD", "ADDC", "SUB", "SUBC", "AND", "OR", "XOR", "SLL", "SRL", "SRA", "SLT", "SLTU", "CLZ", "ROL", "ROR", "—",
+    "MUL", "MULH", "MULHU", "—", "DIV", "DIVU", "REM", "REMU", "SEXTB", "SEXTH", "ZEXTB", "ZEXTH", "BTST", "BSET", "BCLR", "BCHG"]
 
 private val SYS_FUNCS = ["SYSCALL", "BREAK", "ERET", "WAIT", "MFSR", "MTSR", "XSR", "TLBP", "TLBWI", "TLBWR", "—", "—", "—", "—", "—", "—",
     "SWAP", "CAS", "UNLK", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—", "—"]
@@ -419,7 +524,12 @@ the_quadrant_maps_are_isa_decode()
     assert_eq(slot_label(1, 24, 0), "LW [rs]+")
     assert_eq(slot_label(1, 24, 1), "LW -[rs]")
     assert_eq(slot_label(1, 27, 1), "SB -[rs]")
-    assert_eq(slot_label(1, 28, 0), "—")
+    assert_eq(slot_label(1, 28, 0), "BTST")
+    assert_eq(slot_label(1, 28, 1), "BSET")
+    assert_eq(slot_label(1, 29, 0), "BCLR")
+    assert_eq(slot_label(1, 29, 1), "BCHG")
+    assert_eq(slot_label(1, 30, 0), "—")
+    assert_eq(slot_label(1, 31, 1), "—")
     assert_eq(slot_label(2, 0, 0), "Bcc")
     assert_eq(slot_label(2, 9, 1), "J")
     assert_eq(slot_label(2, 17, 0), "LBU")

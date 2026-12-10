@@ -8,8 +8,9 @@ contents page are the director's to reconcile; report the number of pages your p
 
 ## Building
 
-Render from this directory with `texish manual.texish`. The manual needs texish 0.32.6 or later
-(`brew upgrade edadma/tap/texish`).
+Render from this directory with `texish manual.texish`. The manual needs texish 0.32.7 or later
+(`brew upgrade edadma/tap/texish`); the back-of-book index (`\index`, `\printindex`, in
+makeindex syntax) needs that version.
 
 `formats.texish` is generated and git-ignored. Regenerate it from the repo root with
 `sysl run -p mangen --bin k48mangen . -- manual/formats.texish`, under marshal. Look at your pages

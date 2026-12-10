@@ -25,7 +25,7 @@
 
 // Cross-references from the names a reader may look under to the term the manual uses. A mark that is
 // only a cross-reference has no page of its own.
-\index{flags|see{condition codes}}\index{MMU|see{memory management}}\index{TLB|seealso{translation lookaside buffer}}\index{translation lookaside buffer|seealso{TLB}}\index{kernel mode|see{supervisor state}}\index{user mode|see{user state}}\index{privileged mode|seealso{privilege states}}\index{endianness|seealso{byte order}}\index{ASID|seealso{address space identifier}}\index{traps|seealso{exceptions}}\index{bus error|seealso{BERR}}\index{system call|see{\tt{SYSCALL}}}\index{SR0-SR9|seealso{system registers}}
+\index{flags|see{condition codes}}\index{MMU|see{memory management}}\index{TLB|seealso{translation lookaside buffer}}\index{translation lookaside buffer|seealso{TLB}}\index{kernel mode|see{supervisor state}}\index{user mode|see{user state}}\index{privileged mode|seealso{privilege states}}\index{endianness|seealso{byte order}}\index{ASID|seealso{address space identifier}}\index{traps|seealso{exceptions}}\index{switch statement|see{\tt{CASE}}}\index{jump table|see{\tt{CASE}}}\index{dispatch table|seealso{\tt{CASE}}}\index{rotate|seealso{\tt{ROL}, \tt{ROR}}}\index{bit test|see{bit operations}}\index{bit field|seealso{\tt{EXTU}, \tt{EXTS}, \tt{INS}}}\index{bus error|seealso{BERR}}\index{system call|see{\tt{SYSCALL}}}\index{SR0-SR9|seealso{system registers}}
 {\font noto 8 regular\set baselineskip {10}\set parskip {0pt}\set parindent {0}
 \printindex}
 \vfill\eject

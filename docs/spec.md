@@ -868,29 +868,39 @@ Arguments past the fourth, and variadic arguments, go on the stack. Structs over
 The blocks of the transistor budget below, arranged by the pipeline stage that uses them:
 
 ```
-                  ┌──────────────────────── 48K ─────────────────────────┐
-  A23–A1  ◄───────┤  BUS INTERFACE ◄──── TLB: 32 entries, ASID tags      │
-  D15–D0  ◄──────►│  byte lanes,         (virtual → physical, 4 KB pages)│
-  AS R/W DTACK... │  16/32-bit assembly        ▲                         │
-                  │      │                     │ addresses               │
-                  │      ▼                     │                         │
-  FETCH           │  PREFETCH QUEUE ──► 16→32-bit ──► DECODE PLA         │
-                  │  12 halfwords,      expansion     hardwired control, │
-                  │  loop-mode replay                 ~250 terms,        │
-                  │      ▲                            no microcode       │
-                  │  PC, incrementer,                     │              │
-                  │  branch adder                         ▼              │
-  DECODE/READ     │                     REGISTER FILE 15 × 32            │
-                  │                     2 read ports, 1 write port       │
-                  │                        │          │      ▲           │
-                  │                        ▼          ▼      │ bypass    │
-  EXECUTE/MEMORY  │          ALU 32  │ BARREL SHIFTER │ MUL/DIV          │
-                  │      (Manchester carry, SLT, CLZ)   (Booth, 2 bits/  │
-                  │                                      cycle)          │
-                  │  FLAGS + MOVEM sequencer    SYSTEM REGISTERS         │
-                  │  (NZCV, CAS sequencing)     STATUS CAUSE EPC         │
-                  │                             BADVADDR ENTRYHI/LO ...  │
-                  └──────────────────────────────────────────────────────┘
+                         ┌──────────────────────────── 48K ─────────────────────────────┐
+  A23–A1 (23) ◄──────────┤  BUS INTERFACE ◄──── TLB: 32 entries, ASID tags ◄──────────┐ │
+  D15–D0 (16) ◄─────────►┤  byte lanes,         (virtual → physical, 4 KB pages)      │ │
+  AS UDS LDS R/W DTACK ──┤  16/32-bit assembly                                        │ │
+  BR BG BGACK ───────────┤                                                   address  │ │
+  LOCK SUP PRG WORD ─────┤  ▲ ┌                                                       │ │
+  coprocessor (2) ───────┤  │ │                                                       │ │
+                         │  │ │   ▼                                                   │ │
+  FETCH                  │  │ │   PREFETCH QUEUE ─► 16→32-bit ─► DECODE PLA           │ │
+                         │  │ │   12 halfwords,     expansion    hardwired control,   │ │
+                         │  │ │   loop-mode replay               ~250 terms,          │ │
+                         │  │ │   ▲                              no microcode         │ │
+                         │  │ │   PC, incrementer,                    │               │ │
+                         │  │ │   branch adder, ◄── flags, exceptions │               │ │
+                         │  │ │   CASE table dispatch                 ▼               │ │
+  DECODE/READ            │  │ └── load data ──────────► REGISTER FILE 15 × 32         │ │
+                         │  └──────── store data ───── 2 read ports, 1 write port     │ │
+                         │                             ◄► MFSR/MTSR                   │ │
+                         │                              │       │               ▲     │ │
+                         │                              ▼       ▼        bypass │     │ │
+  EXECUTE/MEMORY         │                          ALU 32 │ BARREL SHIFTER │ MUL/DIV │ │
+                         │        ALU: Manchester carry, SLT, CLZ, address add, ──────┘ │
+                         │             bit test/set/clear                               │
+                         │        SHIFTER: rotate, bit-field extract/insert             │
+                         │        MUL/DIV: Booth, 2 bits/cycle                          │
+                         │                                                              │
+                         │        FLAGS + MOVEM sequencer ◄── ALU SYSTEM REGISTERS      │
+                         │        (NZCV, CAS sequencing)          STATUS CAUSE EPC      │
+                         │        flags ──► PC (branch decisions) BADVADDR ENTRYHI/LO   │
+                         │                                                              │
+  IPL2–IPL0 ─────────────┤        EXCEPTION CONTROL ◄► SYSTEM REGISTERS, ──► PC         │
+  BERR HALT RESET ───────┤        priority, IPL compare, vectoring                      │
+                         └──────────────────────────────────────────────────────────────┘
 ```
 
 ## Transistor budget

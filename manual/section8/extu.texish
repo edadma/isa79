@@ -1,0 +1,20 @@
+\instruction{EXTU}{Extract Unsigned Bit Field}{
+  \operation{Destination \larrow{} the bit field of Source, extended with zeros}{rd \larrow{} zext(rs[pos + width \textendash{} 1:pos])}
+  \syntax{\form{EXTU rd, rs, pos, width}{32-bit form}}
+  \attributes{\longonly}
+  \description{Takes\index{bit field!extract}\index{bit field!position and width}\index{zero extension} the field of width bits, 1 to 32, whose lowest bit is bit pos, 0 to 31, of the
+   source register, extends it with zeros to 32 bits, and stores the result in the destination
+   register. N and Z are set according to the result. V and C are not affected. A field of width 32 at
+   position 0 is a move.\par\smallskip
+   The field must lie within the word: pos + width must not exceed 32.
+   \note{With rd = r0 the instruction writes no register but still sets N and Z from the field, so
+   \tt{EXTU r0, rs, n, 1} tests bit n of rs: Z = 1 when the bit is 0.}}
+  \exceptions{\tt{EXTU} can take this exception.\par\smallskip
+   \excillegal{pos + width above 32; a nonzero bit in bits 31:27.}}
+  \ccodes{*}{*}{\textendash{}}{\textendash{}}{\ccN\ccZ\ccnot{V}\ccnot{C}}
+  \formats{\fmtextulong}{}
+  \fields{\fieldrd
+   \field{rs}{Specifies the source register, r0\textendash{}r15.}
+   \field{pos}{Specifies the position of the lowest bit of the field, 0 to 31.}
+   \field{w-1}{Specifies the width of the field less 1, 0 to 31; the width is 1 to 32.}}
+  \examples{\exextulong}}

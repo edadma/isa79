@@ -46,9 +46,9 @@ immediates.
 10&\tt{ADDPC}&U&26&\tt{JALR}&I\cr
 11&\tt{LINK}&I&27&\tt{SYS} (traps, atomics, privileged)&R\cr
 12&\tt{LB}&I&28&\tt{COP} (coprocessor)&\textemdash{}\cr
-13&\tt{LBU}&I&29\textendash{}31&Reserved: illegal instruction&\textemdash{}\cr
-14&\tt{LH}&I&&&\cr
-15&\tt{LHU}&I&&&\cr
+13&\tt{LBU}&I&29&\tt{CASE}&I\cr
+14&\tt{LH}&I&30&\tt{BF} (\tt{EXTU}, \tt{EXTS}, \tt{INS})&I\cr
+15&\tt{LHU}&I&31&Reserved: illegal instruction&\textemdash{}\cr
 \noalign{\hrule height:0.6}
 }}}
 \caption{Table}{4-1}{Major Opcodes}\label{tab:majorops}
@@ -70,6 +70,8 @@ immediates.
 \centerline{\fmtluilong}\medskip
 \centerline{\sansbold{7.5}J FORMAT (JAL)}\smallskip
 \centerline{\fmtjallong}\medskip
+\centerline{\sansbold{7.5}BF FORMAT (EXTU)}\smallskip
+\centerline{\fmtextulong}\medskip
 \centerline{\sansbold{7.5}SYS FORMAT (MFSR)}\smallskip
 \centerline{\fmtmfsrlong}\medskip
 \centerline{\sansbold{7.5}SYSCALL}\smallskip
@@ -83,11 +85,16 @@ immediates.
 operation, and bits 31:24 must be zero. Major 17 (\tt{LDX}) and major 21 (\tt{STX}) use bits 23:22 for the
 addressing mode and bits 21:19 for the width. In each, rt, bits 18:15, is the third register, and a
 field that an operation does not use must be zero. The two-register operations, \tt{CLZ}, \tt{SEXTB}, \tt{SEXTH},
-\tt{ZEXTB} and \tt{ZEXTH}, require rt = 0.
+\tt{ZEXTB} and \tt{ZEXTH}, require rt = 0, and \tt{BTST} requires rd = 0.
 
-\italic{I format.}\index{I format}\index{immediate!17-bit}\index{JALR}\index{LINK}\index{SLLI}\index{SRLI}\index{SRAI} A register, a destination and a 17-bit signed immediate in bits 31:15. The
-immediate-operand ALU instructions, the loads, \tt{JALR} and \tt{LINK} use it. The shift \tt{SHI} divides the field:
-bits 19:15 are the amount, bits 21:20 the kind (0 \tt{SLLI}, 1 \tt{SRLI}, 2 \tt{SRAI}) and bits 31:22 are zero.
+\italic{I format.}\index{I format}\index{immediate!17-bit}\index{JALR}\index{LINK}\index{SLLI}\index{SRLI}\index{SRAI}\index{CASE}\index{ROLI} A register, a destination and a 17-bit signed immediate in bits 31:15. The
+immediate-operand ALU instructions, the loads, \tt{JALR}, \tt{LINK} and \tt{CASE} use it. The shift \tt{SHI} divides the field:
+bits 19:15 are the amount, bits 21:20 the kind (0 \tt{SLLI}, 1 \tt{SRLI}, 2 \tt{SRAI}, 3 \tt{ROLI}) and bits 31:22 are zero.
+In \tt{CASE} the field is the bound, which must not be negative, and rd must be zero.
+
+\italic{BF format.}\index{BF format}\index{bit field!format}\index{EXTU}\index{EXTS}\index{INS} Major 30, the bit-field instructions \tt{EXTU}, \tt{EXTS} and \tt{INS}. Bits 26:25 select the
+operation, bits 24:20 hold the width less 1 and bits 19:15 the position of the field's lowest bit; bits 31:27 must
+be zero. A field that does not lie within the word, that is, with the position plus the width above 32, is illegal.
 
 \italic{S format.}\index{S format}\index{rv field} The same as I, with the register that holds the value stored in bits 10:7, where
 the destination would be; this field is called rv.
@@ -152,6 +159,8 @@ and \tt{TST rs} is \tt{OR r0, rs, r0}. \tt{MV rd, rs} is \tt{ADD rd, rs, r0}.
 \mrow{SLL rd, rs, rt}{rd \larrow{} rs << rt[4:0]}{N Z C V}
 \mrow{SRL rd, rs, rt}{rd \larrow{} rs >> rt[4:0], zeros in}{N Z C V}
 \mrow{SRA rd, rs, rt}{rd \larrow{} rs >> rt[4:0], sign in}{N Z C V}
+\mrow{ROL rd, rs, rt}{rd \larrow{} rs rotated left by rt[4:0]}{N Z C V}
+\mrow{ROR rd, rs, rt}{rd \larrow{} rs rotated right by rt[4:0]}{N Z C V}
 \mrow{SLT rd, rs, rt}{rd \larrow{} 1 if rs < rt, signed; else 0}{N Z}
 \mrow{SLTU rd, rs, rt}{rd \larrow{} 1 if rs < rt, unsigned; else 0}{N Z}
 \mrow{CLZ rd, rs}{rd \larrow{} leading zero bits of rs (32 if rs = 0)}{N Z}
@@ -170,8 +179,10 @@ and \tt{TST rs} is \tt{OR r0, rs, r0}. \tt{MV rd, rs} is \tt{ADD rd, rs, r0}.
 }}{\tablenote{a}{\tt{ADDC} and \tt{SUBC} clear Z if the result is nonzero and leave it unchanged otherwise, so that Z tells whether a multi-word result is zero.}}
 \caption{Table}{4-2}{Register Arithmetic and Logical Instructions}\label{tab:regarith}
 
-The shifts use the low 5 bits of rt, set C to the last bit
-shifted out, or clear it for a shift of zero, and always clear V. A division by zero in \tt{DIV}, \tt{DIVU}, \tt{REM}
+The shifts and rotates use the low 5 bits of rt, set C to the last bit
+shifted out, or clear it for a shift or rotate of zero, and always clear V; a rotate count of 32 or more is taken
+modulo 32. The four bit operations, \tt{BTST}, \tt{BSET}, \tt{BCLR} and \tt{BCHG}, are also functions of major opcode 0 and
+are listed in Table \ref{tab:bitfield}. A division by zero in \tt{DIV}, \tt{DIVU}, \tt{REM}
 or \tt{REMU} raises the divide by zero exception before rd is written. \tt{DIV} of 0x80000000 by \textendash{}1 gives
 0x80000000 and sets V.
 
@@ -190,6 +201,7 @@ or \tt{REMU} raises the divide by zero exception before rd is written. \tt{DIV} 
 \mrow{SLLI rd, rs, amount}{rd \larrow{} rs << amount}{N Z C V}
 \mrow{SRLI rd, rs, amount}{rd \larrow{} rs >> amount, zeros in}{N Z C V}
 \mrow{SRAI rd, rs, amount}{rd \larrow{} rs >> amount, sign in}{N Z C V}
+\mrow{ROLI rd, rs, amount}{rd \larrow{} rs rotated left by amount}{N Z C V}
 \mrow{LUI rd, imm21}{rd \larrow{} imm21 << 11}{\nf}
 \mrow{ADDPC rd, imm21}{rd \larrow{} addr + (imm21 << 11)}{\nf}
 \noalign{\hrule height:0.6}
@@ -197,9 +209,30 @@ or \tt{REMU} raises the divide by zero exception before rd is written. \tt{DIV} 
 \caption{Table}{4-3}{Immediate Arithmetic and Logical Instructions}\label{tab:immarith}
 
 Every immediate is sign-extended, so that \tt{ANDI rd, rs, -4} aligns down. \tt{SLTIU} compares as unsigned
-after the sign extension. The shift amount of \tt{SLLI}, \tt{SRLI} and \tt{SRAI} is 0 through 31. A 32-bit constant
+after the sign extension. The shift or rotate amount of \tt{SLLI}, \tt{SRLI}, \tt{SRAI} and \tt{ROLI} is 0 through 31; a right rotate by n is \tt{ROLI} by (32 − n) modulo 32. A 32-bit constant
 is formed by \tt{LUI rd, c >> 11} followed by \tt{ORI rd, rd, c \& 0x7FF}. In \tt{ADDPC}, addr is the
 address of the instruction itself.
+
+Table \ref{tab:bitfield} lists the bit-field instructions of major opcode 30 and the bit operations, which are functions of
+major opcode 0. A field is width bits, 1 through 32, starting at bit pos, 0 through 31, and must lie within the word.
+\tt{INS} reads rd as well as rs. A bit operation takes its bit number from the low 5 bits of rt. The assembler also reads the
+two-register forms \tt{BSET rd, rs}, \tt{BCLR rd, rs} and \tt{BCHG rd, rs}, and \tt{BTST rd, rs} for the 16-bit encodings.
+
+\medskip
+\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\noalign{\hrule height:0.6}
+{\sansbold{7}MNEMONIC}&{\sansbold{7}OPERATION}&{\sansbold{7}FLAGS}\cr
+\noalign{\hrule height:0.6}
+\mrow{EXTU rd, rs, pos, width}{rd \larrow{} rs[pos + width − 1:pos], zero-extended}{N Z}
+\mrow{EXTS rd, rs, pos, width}{rd \larrow{} rs[pos + width − 1:pos], sign-extended}{N Z}
+\mrow{INS rd, rs, pos, width}{rd[pos + width − 1:pos] \larrow{} rs[width − 1:0]}{N Z}
+\mrow{BTST rs, rt}{test bit rt[4:0] of rs; rd must be 0}{Z\tabmark{a}}
+\mrow{BSET rd, rs, rt}{rd \larrow{} rs | (1 << rt[4:0])}{Z\tabmark{a}}
+\mrow{BCLR rd, rs, rt}{rd \larrow{} rs \& ~(1 << rt[4:0])}{Z\tabmark{a}}
+\mrow{BCHG rd, rs, rt}{rd \larrow{} rs ^ (1 << rt[4:0])}{Z\tabmark{a}}
+\noalign{\hrule height:0.6}
+}}{\tablenote{a}{Z is set if the bit was 0 before the operation, and cleared if it was 1; N, V and C are not affected.}}
+\caption{Table}{4-4}{Bit-Field and Bit Instructions}\label{tab:bitfield}\index{bit field|bold}\index{bit field!extract}\index{bit field!insert}\index{bit field!position and width}\index{bit operations|bold}\index{bit operations!test}\index{bit operations!set, clear and change}\index{bit number}\index{BTST}\index{BSET}\index{BCLR}\index{BCHG}\index{EXTU}\index{EXTS}\index{INS}\index{BF format}\index{flags}
 
 \para{4.3}{Load and Store Instructions}\label{para:loadstore}\index{load and store instructions|bold}\index{loads}\index{stores}\index{atomic operations}\index{locked bus sequence}\index{frame}\index{stack frame}\index{register list}\index{alignment}
 Table \ref{tab:loadstore} lists the instructions that move data between registers and memory, the register-list
@@ -240,7 +273,7 @@ forms and \tt{MOVEM} with write-back, where it is illegal.
 \mrow{CAS rd, rt, [rs]}{atomically: t \larrow{} [rs]; if t = rd then [rs] \larrow{} rt; rd \larrow{} t}{Z}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-4}{Load and Store Instructions}\label{tab:loadstore}
+\caption{Table}{4-5}{Load and Store Instructions}\label{tab:loadstore}
 
 In a \tt{MOVEM} list, n is the number of registers named. The list may include the program counter, only
 in a load; it is loaded last, so that \tt{MOVEM \{r9-r13, pc\}, [r15]+} restores registers and returns
@@ -266,16 +299,20 @@ bit 0 set raises the misaligned exception on the \tt{JALR}, and rd is not writte
 \mrow{DBNZ rd, target}{rd \larrow{} rd − 1; if rd ≠ 0: PC \larrow{} addr + 2 × off21}{\nf}
 \mrow{JAL rd, target}{rd \larrow{} addr + len; PC \larrow{} addr + 2 × off21}{\nf}
 \mrow{JALR rd, [rs + simm17]}{target \larrow{} rs + simm17; rd \larrow{} addr + len; PC \larrow{} target}{\nf}
+\mrow{CASE rs, bound}{if rs ≤ bound, unsigned: PC \larrow{} addr + 2 × sext(half[addr + 4 + 2 × rs]); else PC \larrow{} addr + 4 + 2 × (bound + 1)}{\nf}
 \mrow{J target}{\tt{JAL r0, target}}{\nf}
 \mrow{CALL target}{\tt{JAL r14, target}}{\nf}
 \mrow{JR rs}{\tt{JALR r0, [rs]}}{\nf}
 \mrow{RET}{\tt{JALR r0, [r14]}}{\nf}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-5}{Program Control Instructions}\label{tab:control}
+\caption{Table}{4-6}{Program Control Instructions}\label{tab:control}
 
 \tt{DBNZ} with rd = r0 is illegal. A count of 0 wraps to 0xFFFFFFFF and the loop runs 2³² times.
-In \tt{JALR}, a base of r0 gives the address of the instruction. The sixteen conditions of \tt{Bcc} are
+In \tt{JALR}, a base of r0 gives the address of the instruction. \tt{CASE} is the switch: a table of bound + 1 signed
+halfword offsets, counted from the address of the \tt{CASE}, follows it at addr + 4, and a selector above the bound,
+compared as unsigned, continues after the table. It takes a halfword data access in range, and always discards the
+instruction queue. The sixteen conditions of \tt{Bcc} are
 numbered as the 68000 numbers them and are listed in Table \ref{tab:conditions}; the condition is the field c of
 bits 10:7.
 
@@ -294,7 +331,7 @@ bits 10:7.
 7&\tt{BEQ}&Z = 1&15&\tt{BLE}&Signed ≤: Z = 1 or N ≠ V\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-6}{Branch Conditions}\label{tab:conditions}\index{branch conditions}\index{conditions!branch}\index{condition field}\index{\ttfamily BRA}\index{\ttfamily BRN}\index{\ttfamily BHI}\index{\ttfamily BLS}\index{\ttfamily BHS}\index{\ttfamily BLO}\index{\ttfamily BNE}\index{\ttfamily BEQ}\index{\ttfamily BVC}\index{\ttfamily BVS}\index{\ttfamily BPL}\index{\ttfamily BMI}\index{\ttfamily BGE}\index{\ttfamily BLT}\index{\ttfamily BGT}\index{\ttfamily BLE}\index{signed comparison}\index{unsigned comparison}\index{compatibility!68000}
+\caption{Table}{4-7}{Branch Conditions}\label{tab:conditions}\index{branch conditions}\index{conditions!branch}\index{condition field}\index{\ttfamily BRA}\index{\ttfamily BRN}\index{\ttfamily BHI}\index{\ttfamily BLS}\index{\ttfamily BHS}\index{\ttfamily BLO}\index{\ttfamily BNE}\index{\ttfamily BEQ}\index{\ttfamily BVC}\index{\ttfamily BVS}\index{\ttfamily BPL}\index{\ttfamily BMI}\index{\ttfamily BGE}\index{\ttfamily BLT}\index{\ttfamily BGT}\index{\ttfamily BLE}\index{signed comparison}\index{unsigned comparison}\index{compatibility!68000}
 
 \para{4.5}{System Control Instructions}\label{para:system}\index{system control instructions|bold}\index{privileged instructions}\index{privileged instruction exception}\index{major opcode 27}\index{COP}\index{system registers}\index{MFSR}\index{MTSR}\index{XSR}\index{instruction queue}\index{EPC}\index{CAUSE!L bit}\index{WAIT}\index{interrupts}\index{status stack}
 The instructions of Table \ref{tab:system} are functions of major opcode 27, except \tt{COP}. Those marked privileged
@@ -319,7 +356,7 @@ system register, sr, by the number or the name given in Table \ref{tab:sysregs}.
 \mrowp{COP bits}{Raise coprocessor exception}{\nf}{No}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-7}{System Control Instructions}\label{tab:system}
+\caption{Table}{4-8}{System Control Instructions}\label{tab:system}
 
 \tt{SYSCALL} carries a trap number n from 0 through 4095; plain \tt{SYSCALL} is \tt{SYSCALL \#0}. \tt{SYSCALL} and \tt{BREAK}
 leave EPC naming themselves, and set the L bit of CAUSE when they are 32 bits long. \tt{BREAK} has no
@@ -347,13 +384,13 @@ Quadrant 0 has two forms, selected by bit 15. Its \tt{uimm5} is bits 6:2, scaled
 \mrow{SW rd, [rs + uimm5*4]}{\tt{SW rd, [rs + uimm5×4]}}{0\textendash{}124 bytes}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-8}{Quadrant 0 Forms}\label{tab:quadzero}
+\caption{Table}{4-9}{Quadrant 0 Forms}\label{tab:quadzero}
 
 The halfword 0x0000, \tt{LW r0, [pc + 0]}, is illegal. Table \ref{tab:quadonereg} gives the two-register forms of
 quadrant 1, operation codes 0 through 5, and Table \ref{tab:quadonerest} the remaining forms of the quadrant, which
 include the immediates, the stack-based loads and stores, and the auto-modify forms. Operation code 6
-selects the one-register group of Table \ref{tab:quadonegroup} when x = 0 and is illegal when x = 1. Operation codes 7, 17
-and 28 through 31 are reserved.
+selects the one-register group of Table \ref{tab:quadonegroup} when x = 0 and is illegal when x = 1. Operation codes 7, 17,
+30 and 31 are reserved. In the bit-operation forms, operation codes 28 and 29, d holds the word and s the bit number.
 
 \medskip
 \centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -368,7 +405,7 @@ and 28 through 31 are reserved.
 5&\tt{SRL rd, rs}&\tt{SRA rd, rs}&\tt{SRL rd, rd, rs} / \tt{SRA rd, rd, rs}\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-9}{Quadrant 1 Two-Register Forms}\label{tab:quadonereg}
+\caption{Table}{4-10}{Quadrant 1 Two-Register Forms}\label{tab:quadonereg}
 
 \medskip
 \centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -388,9 +425,11 @@ and 28 through 31 are reserved.
 25&\tt{SW rd, [rs]+ / SW rd, -[rs]}&x = 0 / 1&\tt{STX SW}, mode 1 / mode 2\cr
 26&\tt{LBU rd, [rs]+ / LBU rd, -[rs]}&x = 0 / 1&\tt{LDX LBU}, mode 1 / mode 2\cr
 27&\tt{SB rd, [rs]+ / SB rd, -[rs]}&x = 0 / 1&\tt{STX SB}, mode 1 / mode 2\cr
+28&\tt{BTST rd, rs / BSET rd, rs}&x = 0 / 1&\tt{BTST rd, rs} / \tt{BSET rd, rd, rs}\cr
+29&\tt{BCLR rd, rs / BCHG rd, rs}&x = 0 / 1&\tt{BCLR rd, rd, rs} / \tt{BCHG rd, rd, rs}\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-10}{Quadrant 1 Immediate, Stack, Loop and Auto-Modify Forms}\label{tab:quadonerest}
+\caption{Table}{4-11}{Quadrant 1 Immediate, Stack, Loop and Auto-Modify Forms}\label{tab:quadonerest}
 
 \medskip
 \centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
@@ -407,7 +446,7 @@ and 28 through 31 are reserved.
 7\textendash{}15&Reserved&\textemdash{}\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption[Quadrant 1 One-Register Group]{Table}{4-11}{Quadrant 1 One-Register Group (op5 = 6, x = 0)}\label{tab:quadonegroup}
+\caption[Quadrant 1 One-Register Group]{Table}{4-12}{Quadrant 1 One-Register Group (op5 = 6, x = 0)}\label{tab:quadonegroup}
 
 In the one-register group the register is in d and the sub-operation in s. \tt{JR r0} and \tt{JALR r0}, which
 would jump to themselves, are illegal. In quadrant 2, Table \ref{tab:quadtwo}, every halfword is legal.
@@ -424,7 +463,7 @@ would jump to themselves, are illegal. In quadrant 2, Table \ref{tab:quadtwo}, e
 24\textendash{}31&\tt{SYSCALL \#n}&n = \{op5[2:0], x, s, d\}&\tt{SYSCALL \#n} (0\textendash{}4095)\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-12}{Quadrant 2 Forms}\label{tab:quadtwo}
+\caption{Table}{4-13}{Quadrant 2 Forms}\label{tab:quadtwo}
 
 The fields of \tt{SYSCALL \#n} lie where the 32-bit \tt{SYSCALL} keeps them: bits 15:7 of the halfword are bits
 15:7 of the instruction, and op5[2:0] becomes bits 18:16. Four pairs of forms expand to the same
@@ -442,5 +481,5 @@ writes the first, and a disassembler may show either.
 \mrow{LW, SW rd, [r15 + 0\textendash{}124]}{Quadrant 1 \tt{LW}, \tt{SW} (op5 18\textendash{}21, uimm6 < 32)}{\tt{LW}, \tt{SW rd, [r15 + uimm × 4]}}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-13}{Forms with the Same Expansion}\label{tab:sameexp}\index{instruction set|)}
+\caption{Table}{4-14}{Forms with the Same Expansion}\label{tab:sameexp}\index{instruction set|)}
 \vfill\eject

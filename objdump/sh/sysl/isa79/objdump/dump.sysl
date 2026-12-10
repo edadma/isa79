@@ -2,7 +2,7 @@ module sh.sysl.isa79.objdump
 
 import sysl.buf.{Buf, buf}
 import sysl.text.{parse_long_base, str_builder, StrBuilder}
-import isa.sh.sysl.isa79.isa.{decode, format, length}
+import isa.sh.sysl.isa79.isa.{Inst, decode, format, length}
 import obj.sh.sysl.isa79.obj.{ABSOLUTE, Archive, Object, SectionKind, UNDEFINED, kind_name, read, reloc_name}
 
 // What `k48objdump` prints (`docs/object-format.md` § Tools). Every address, offset and size is
@@ -27,9 +27,11 @@ private le16(b: []const u8, at: usize) -> u16 = u16(b[at]) | u16(b[at + 1]) << 8
 // The disassembly of `bytes`, whose first byte is at address `base`: one line per instruction, each
 // label at its address on a line of its own before it, each mark after its instruction. A halfword
 // that is no instruction is written `.half`, a 32-bit word that is none `.word`, and an odd byte at
-// the end `.byte`.
+// the end `.byte`, and the bound + 1 halfwords after a CASE are its table, each written `.half`.
 private disassemble(t: *StrBuilder, bytes: []const u8, base: u32, labels: Buf[Label], marks: Buf[Mark])
     var i = usize(0)
+    // The halfwords still to come of the table a CASE is followed by.
+    var table = 0
 
     while i < bytes.len
         val at = base +% u32.wrap(i)
@@ -48,7 +50,12 @@ private disassemble(t: *StrBuilder, bytes: []const u8, base: u32, labels: Buf[La
         else
             val first = le16(bytes, i)
 
-            if length(first) == 4 && i + 4 > bytes.len then
+            if table > 0 then
+                // An entry of the table that follows a CASE: a halfword of data, whatever its bits.
+                code = f"${first}%04X"
+                text = f".half 0x${first}%04X"
+                table -= 1
+            elif length(first) == 4 && i + 4 > bytes.len then
                 code = f"${first}%04X"
                 text = f".half 0x${first}%04X"
             elif length(first) == 4 then
@@ -58,7 +65,12 @@ private disassemble(t: *StrBuilder, bytes: []const u8, base: u32, labels: Buf[La
                 n = 4
                 code = f"${word}%08X"
                 text = decode(first, second) match
-                    Some(d) -> format(d)
+                    Some(d) ->
+                        d.inst() match
+                            Inst.Case(_, bound) -> table = int(bound) + 1
+                            _ -> ()
+
+                        format(d)
                     None -> f".word 0x${word}%08X"
             else
                 code = f"${first}%04X"

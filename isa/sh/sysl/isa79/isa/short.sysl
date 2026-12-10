@@ -46,6 +46,12 @@ expand(f: Form) -> Inst = f match
     SwAuto(mode, rd, rs) -> StoreAuto(Sw, mode, rd, rs)
     LbuAuto(mode, rd, rs) -> LoadAuto(Lbu, mode, rd, rs)
     SbAuto(mode, rd, rs) -> StoreAuto(Sb, mode, rd, rs)
+    BitReg(op, rd, rs) ->
+        op match
+            Btst -> Inst.Btst(rd, rs)
+            Bset -> Op(AluOp.Bset, rd, rd, rs)
+            Bclr -> Op(AluOp.Bclr, rd, rd, rs)
+            Bchg -> Op(AluOp.Bchg, rd, rd, rs)
     BccShort(c, off) -> Bcc(c, i21(off))
     JShort(off) -> Jal(R0, i21(off))
     LbuOff(rd, rs, uimm) -> Load(Lbu, rd, rs, i17(uimm))
@@ -94,6 +100,10 @@ private candidate(i: Inst) -> Option[Form] = i match
         if rs == rd then Some(RegReg(PairOp.Sub, rd, rt))
         elif rd == R0 then Some(RegReg(Cmp, rs, rt))
         else None
+    Op(Bset, rd, rs, rt) -> if rs == rd then Some(BitReg(BitOp.Bset, rd, rt)) else None
+    Op(Bclr, rd, rs, rt) -> if rs == rd then Some(BitReg(BitOp.Bclr, rd, rt)) else None
+    Op(Bchg, rd, rs, rt) -> if rs == rd then Some(BitReg(BitOp.Bchg, rd, rt)) else None
+    Btst(rs, rt) -> Some(BitReg(BitOp.Btst, rs, rt))
     Op(op, rd, rs, rt) ->
         pair(op) match
             Some(p) if rs == rd -> Some(RegReg(p, rd, rt))

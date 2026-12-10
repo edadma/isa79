@@ -107,6 +107,8 @@ enum AluOp: u8 derives Display
     Sra = 9
     Slt = 10
     Sltu = 11
+    Rol = 13
+    Ror = 14
     Mul = 16
     Mulh = 17
     Mulhu = 18
@@ -114,9 +116,32 @@ enum AluOp: u8 derives Display
     Divu = 21
     Rem = 22
     Remu = 23
+    Bset = 29
+    Bclr = 30
+    Bchg = 31
 
     num(self) -> u32 = u32(u8(self))
 end AluOp
+
+// A bit-field operation: the op field (bits 26:25) of major 30. Op 3 is illegal.
+enum BfOp: u8 derives Display
+    Extu = 0
+    Exts = 1
+    Ins = 2
+
+    num(self) -> u32 = u32(u8(self))
+end BfOp
+
+// A 16-bit bit operation, valued as quadrant 1's op5 − 28 and x: BTST, BSET (op5 28), BCLR, BCHG
+// (op5 29).
+enum BitOp: u8 derives Display
+    Btst = 0
+    Bset = 1
+    Bclr = 2
+    Bchg = 3
+
+    num(self) -> u32 = u32(u8(self))
+end BitOp
 
 // A two-register OP function (major 0, rt = 0), valued as its function code.
 enum UnaryOp: u8 derives Display
@@ -142,11 +167,12 @@ enum ImmOp: u8 derives Display
     num(self) -> u32 = u32(u8(self))
 end ImmOp
 
-// A shift by an immediate amount: SHI's kind field, 0–2 (3 is illegal).
+// A shift or rotate by an immediate amount: SHI's kind field. Only the first three have 16-bit forms.
 enum Shift: u8 derives Display
     Slli = 0
     Srli = 1
     Srai = 2
+    Roli = 3
 
     num(self) -> u32 = u32(u8(self))
 
@@ -203,8 +229,16 @@ enum Inst derives Eq, Display
     AluImm(op: ImmOp, rd: Reg, rs: Reg, imm: i17)
     // `CMPI rs, simm17` — major 7, rd = 0.
     Cmpi(rs: Reg, imm: i17)
-    // `SLLI SRLI SRAI rd, rs, shamt` — major 8.
+    // `SLLI SRLI SRAI ROLI rd, rs, shamt` — major 8.
     Shi(kind: Shift, rd: Reg, rs: Reg, shamt: u5)
+    // `BTST rs, rt` — major 0, function 28, rd = 0.
+    Btst(rs: Reg, rt: Reg)
+    // `EXTU EXTS INS rd, rs, pos, width` — major 30. `width` is 1–32; the encoding holds width − 1
+    // in five bits, so a width outside 1–32 has no encoding (`encode` keeps its low five bits of
+    // width − 1) and `pos + width` above 32 encodes but is illegal.
+    Bf(op: BfOp, rd: Reg, rs: Reg, pos: u5, width: u6)
+    // `CASE rs, bound` — major 29, rd = 0; a negative bound is illegal.
+    Case(rs: Reg, bound: i17)
     // `LUI rd, imm21` — major 9: rd ← imm << 11.
     Lui(rd: Reg, imm: u21)
     // `ADDPC rd, imm21` — major 10: rd ← addr + (imm << 11).
@@ -313,6 +347,8 @@ enum Form derives Eq, Display
     SwAuto(mode: Auto, rd: Reg, rs: Reg)
     LbuAuto(mode: Auto, rd: Reg, rs: Reg)
     SbAuto(mode: Auto, rd: Reg, rs: Reg)
+    // Quadrant 1, op5 28–29: `BTST BSET BCLR BCHG rd, rs` (bit rs of rd).
+    BitReg(op: BitOp, rd: Reg, rs: Reg)
     // Quadrant 2, op5 0–7: `Bcc simm8`.
     BccShort(c: Cond, off: i8)
     // Quadrant 2, op5 8–15: `J simm12`.

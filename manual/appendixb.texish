@@ -44,7 +44,7 @@ priority of the exceptions.
 4&Misaligned&0x8000_0080&A misaligned data access, or a \tt{JALR} to an odd address\cr
 5&Protection&0x8000_0080&User access to 0x8000_0000 up; any access to 0x8100_0000 up\cr
 6&Bus error&0x8000_0080&The bus error pin during the access\cr
-7&Illegal instruction&0x8000_0080&An unassigned encoding or a nonzero must-be-zero field\cr
+7&Illegal instruction&0x8000_0080&An unassigned encoding, a nonzero must-be-zero field, a bit field past bit 31 or a negative \tt{CASE} bound\cr
 8&Privileged instruction&0x8000_0080&A privileged instruction in user mode\cr
 9&System call&0x8000_0080&\tt{SYSCALL \#n}\cr
 10&Breakpoint&0x8000_0080&\tt{BREAK}\cr

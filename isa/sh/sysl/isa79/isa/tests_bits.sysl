@@ -41,6 +41,24 @@ shi_fields()
     long(Shi(Srai, R1, R2, 31), 0x002F_90A3)
 
 @test
+new_instruction_fields()
+    // ROLI r1, r2, 5: kind 3 << 20, shamt 5 << 15, major 8.
+    long(Shi(Roli, R1, R2, 5), 0x0032_90A3)
+    // ROL r1, r2, r3: func 13 << 19; ROR func 14.
+    long(Op(Rol, R1, R2, R3), 0x0069_9083)
+    long(Op(Ror, R1, R2, R3), 0x0071_9083)
+    // BTST r5, r4: func 28 << 19, rd 0, rs 5 << 11, rt 4 << 15.
+    long(Btst(R5, R4), 0x00E2_2803)
+    // BSET r5, r5, r4: func 29; BCLR func 30; BCHG func 31.
+    long(Op(Bset, R5, R5, R4), 0x00EA_2A83)
+    long(Op(Bclr, R5, R5, R4), 0x00F2_2A83)
+    long(Op(Bchg, R5, R5, R4), 0x00FA_2A83)
+    // EXTU r3, r1, 23, 8: major 30, w − 1 = 7 << 20, pos 23 << 15.
+    long(Bf(Extu, R3, R1, 23, 8), 0x007B_89FB)
+    // CASE r4, 8: major 29, simm17 8 << 15, rd 0, rs 4 << 11.
+    long(Case(R4, 8), 0x0004_2077)
+
+@test
 s_format()
     // SW r4, [r1 - 4]: rv 4 in 10:7, major 20.
     long(Store(Sw, R4, R1, -4), 0xFFFE_0A53)

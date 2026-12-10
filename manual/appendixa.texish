@@ -22,8 +22,9 @@ x.
 Table \ref{tab:majormap} gives the instruction for each value of the major opcode, bits 6:2 of a 32-bit instruction.
 The values run down each column of eight and then across, so that the value in a cell is its major
 opcode. Major opcode 0 (OP) selects the register operations of Table \ref{tab:opmap}, and major opcode 27 (SYS)
-the operations of Table \ref{tab:sysmap}. Major opcode 28 (\tt{COP}) raises the coprocessor exception, and the values 29
-through 31 are not assigned.
+the operations of Table \ref{tab:sysmap}. Major opcode 28 (\tt{COP}) raises the coprocessor exception, major opcode 29
+is \tt{CASE}, major opcode 30 (\tt{BF}) holds the bit-field instructions \tt{EXTU}, \tt{EXTS} and \tt{INS}, and the value
+31 is not assigned. In major opcode 8 (\tt{SHI}) the kind in bits 21:20 is 0 \tt{SLLI}, 1 \tt{SRLI}, 2 \tt{SRAI} or 3 \tt{ROLI}.
 
 \medskip
 \centerline{\picture width:\hsize height:116 {
@@ -35,7 +36,9 @@ through 31 are not assigned.
 \para{A.2}{Function Fields}\label{para:opfunc}\index{function field|bold}\index{R format}
 The R format carries a 13-bit function field in bits 31:19. Table \ref{tab:opmap} gives the operation selected by
 each function value of major opcode 0, and Table \ref{tab:sysmap} the operation selected by each function value of
-major opcode 27. A value that the tables show as a dash is not assigned.
+major opcode 27. A value that the tables show as a dash is not assigned. In major opcode 0 the values 15 and 19 are
+not assigned, and 13 and 14 (\tt{ROL}, \tt{ROR}) and 28 through 31 (\tt{BTST}, \tt{BSET}, \tt{BCLR}, \tt{BCHG}) are the
+rotates and bit operations. In major opcode 30 the operation in bits 26:25 is 0 \tt{EXTU}, 1 \tt{EXTS} or 2 \tt{INS}; the value 3 is not assigned.
 
 \medskip
 \centerline{\picture width:\hsize height:116 {
@@ -59,7 +62,7 @@ In a 16-bit instruction bits 6:2 hold op5, bit 15 holds x, and the remaining bit
 immediate values. Each of Tables \ref{tab:quadzeromap}, \ref{tab:quadonemap} and \ref{tab:quadtwomap} gives, for each value of op5, the instruction
 selected when x is 0 and when x is 1. Where the same instruction appears under both values, x is a bit
 of its immediate value. Op5 values 0 through 15 are in the left half of each table and 16 through 31
-in the right half.
+in the right half. In quadrant 1 the values 28 and 29 are the bit operations; the values 7, 17, 30 and 31 are not assigned.
 
 \medskip
 Quadrant 0, bits 1:0 = 00. Bit 15 selects the load or the store, and op5 is the scaled offset.\par\smallskip

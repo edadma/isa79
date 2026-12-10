@@ -1,0 +1,708 @@
+module sh.sysl.isa79.emu
+@tests
+
+// ROLI, ROL, ROR, the bit operations, the bit fields and CASE: each instruction's result and flags
+// at the edges `docs/isa.md` names, the 16-bit bit operations, the clocks of `docs/timing.md`, and
+// the encodings that raise illegal instruction. The exhaustive comparison against an independent
+// reference for ROL, ROR, ROLI, BSET, BCLR and BCHG is in `tests_alu.sysl`.
+
+import isa.sh.sysl.isa79.isa.{Inst, Form, Reg, AluOp, BfOp, BitOp, ImmOp, Shift, encode}
+
+// Runs `i` at `AT` with r1 = `a`, r2 = `b` and the flag nibble `f`; r3 starts as 0xDEAD_BEEF. The
+// instruction must complete.
+private exec_with(t: *Bench, i: Inst, a: u32, b: u32, f: u32)
+    t.m.r[1] = a
+    t.m.r[2] = b
+    t.m.r[3] = 0xDEAD_BEEF
+    set_flags(&t.m, f)
+    ex(&t.m, i)
+
+// ---- rotates ----
+
+@test
+rotate_by_zero_32_and_64_is_a_move_that_clears_c()
+    var t = blank()
+
+    bare(&t, code())
+
+    for n in 0..2
+        val count = u32(n) * 32
+        exec_with(&t, Inst.Op(AluOp.Rol, Reg.R3, Reg.R1, Reg.R2), 0x8000_0001, count, ST_C | ST_V)
+        assert_eq(t.m.r[3], 0x8000_0001)
+        assert_eq(flags(&t.m), ST_N)
+        exec_with(&t, Inst.Op(AluOp.Ror, Reg.R3, Reg.R1, Reg.R2), 0x8000_0001, count, ST_C | ST_V)
+        assert_eq(t.m.r[3], 0x8000_0001)
+        assert_eq(flags(&t.m), ST_N)
+
+    exec_with(&t, Inst.Shi(Shift.Roli, Reg.R3, Reg.R1, 0), 0, 0, ST_C | ST_V | ST_N)
+    assert_eq(t.m.r[3], 0)
+    assert_eq(flags(&t.m), ST_Z)
+
+@test
+rotate_by_31_and_33()
+    var t = blank()
+
+    bare(&t, code())
+    // ROL by 31 is ROR by 1: the low bit goes to bit 31, and C is the result's bit 0.
+    exec_with(&t, Inst.Op(AluOp.Rol, Reg.R3, Reg.R1, Reg.R2), 0x0000_0003, 31, 0)
+    assert_eq(t.m.r[3], 0x8000_0001)
+    assert_eq(flags(&t.m), ST_N | ST_C)
+    exec_with(&t, Inst.Op(AluOp.Ror, Reg.R3, Reg.R1, Reg.R2), 0x0000_0003, 31, 0)
+    assert_eq(t.m.r[3], 0x0000_0006)
+    assert_eq(flags(&t.m), 0)
+    // 33 is 1.
+    exec_with(&t, Inst.Op(AluOp.Rol, Reg.R3, Reg.R1, Reg.R2), 0x8000_0001, 33, 0)
+    assert_eq(t.m.r[3], 0x0000_0003)
+    assert_eq(flags(&t.m), ST_C)
+    exec_with(&t, Inst.Op(AluOp.Ror, Reg.R3, Reg.R1, Reg.R2), 0x8000_0001, 33, 0)
+    assert_eq(t.m.r[3], 0xC000_0000)
+    assert_eq(flags(&t.m), ST_N | ST_C)
+    // ROLI by 31.
+    exec_with(&t, Inst.Shi(Shift.Roli, Reg.R3, Reg.R1, 31), 0x0000_0003, 0, 0)
+    assert_eq(t.m.r[3], 0x8000_0001)
+    assert_eq(flags(&t.m), ST_N | ST_C)
+    // A count uses only the low five bits of rt: the high bits of the register are ignored.
+    exec_with(&t, Inst.Op(AluOp.Rol, Reg.R3, Reg.R1, Reg.R2), 0x0000_0001, 0xFFFF_FF04, 0)
+    assert_eq(t.m.r[3], 0x0000_0010)
+
+@test
+rotates_clear_v_and_keep_the_result_in_n_and_z()
+    var t = blank()
+
+    bare(&t, code())
+    exec_with(&t, Inst.Op(AluOp.Rol, Reg.R3, Reg.R1, Reg.R2), 0x8000_0000, 1, ST_V)
+    assert_eq(t.m.r[3], 1)
+    assert_eq(flags(&t.m), ST_C)
+    exec_with(&t, Inst.Op(AluOp.Rol, Reg.R3, Reg.R1, Reg.R2), 0, 5, ST_V | ST_C | ST_N)
+    assert_eq(t.m.r[3], 0)
+    assert_eq(flags(&t.m), ST_Z)
+
+@test
+rotate_into_r0_writes_nothing_but_sets_the_flags()
+    var t = blank()
+
+    bare(&t, code())
+    exec_with(&t, Inst.Op(AluOp.Ror, Reg.R0, Reg.R1, Reg.R2), 1, 1, 0)
+    assert_eq(t.m.r[0], 0)
+    assert_eq(flags(&t.m), ST_N | ST_C)
+
+// ---- bit operations ----
+
+@test
+btst_tests_a_bit_and_writes_no_register()
+    var t = blank()
+
+    bare(&t, code())
+    // Bit 31 set: Z clear.
+    exec_with(&t, Inst.Btst(Reg.R1, Reg.R2), 0x8000_0000, 31, 0)
+    assert_eq(flags(&t.m), 0)
+    // Bit 30 clear: Z set.
+    exec_with(&t, Inst.Btst(Reg.R1, Reg.R2), 0x8000_0000, 30, 0)
+    assert_eq(flags(&t.m), ST_Z)
+    // Bit 33 is bit 1.
+    exec_with(&t, Inst.Btst(Reg.R1, Reg.R2), 2, 33, 0)
+    assert_eq(flags(&t.m), 0)
+    exec_with(&t, Inst.Btst(Reg.R1, Reg.R2), 1, 33, 0)
+    assert_eq(flags(&t.m), ST_Z)
+    // N, C and V stay as they were, whichever way Z goes.
+    exec_with(&t, Inst.Btst(Reg.R1, Reg.R2), 0, 0, ST_N | ST_C | ST_V)
+    assert_eq(flags(&t.m), ST_N | ST_C | ST_V | ST_Z)
+    exec_with(&t, Inst.Btst(Reg.R1, Reg.R2), 1, 0, ST_N | ST_C | ST_V | ST_Z)
+    assert_eq(flags(&t.m), ST_N | ST_C | ST_V)
+    // No register changed: r1, r2 and r3 are as the helper left them.
+    assert_eq(t.m.r[1], 1)
+    assert_eq(t.m.r[2], 0)
+    assert_eq(t.m.r[3], 0xDEAD_BEEF)
+
+@test
+btst_of_r0_tests_zero()
+    var t = blank()
+
+    bare(&t, code())
+    exec_with(&t, Inst.Btst(Reg.R0, Reg.R2), 0, 7, 0)
+    assert_eq(flags(&t.m), ST_Z)
+
+@test
+bset_bclr_and_bchg_on_bit_31_and_bit_33()
+    var t = blank()
+
+    bare(&t, code())
+    exec_with(&t, Inst.Op(AluOp.Bset, Reg.R3, Reg.R1, Reg.R2), 0, 31, 0)
+    assert_eq(t.m.r[3], 0x8000_0000)
+    // Z is the old bit's complement, so setting a clear bit sets Z, though the result is not zero.
+    assert_eq(flags(&t.m), ST_Z)
+    exec_with(&t, Inst.Op(AluOp.Bset, Reg.R3, Reg.R1, Reg.R2), 0x8000_0000, 31, 0)
+    assert_eq(t.m.r[3], 0x8000_0000)
+    assert_eq(flags(&t.m), 0)
+    exec_with(&t, Inst.Op(AluOp.Bclr, Reg.R3, Reg.R1, Reg.R2), 0xFFFF_FFFF, 31, 0)
+    assert_eq(t.m.r[3], 0x7FFF_FFFF)
+    assert_eq(flags(&t.m), 0)
+    exec_with(&t, Inst.Op(AluOp.Bclr, Reg.R3, Reg.R1, Reg.R2), 0x7FFF_FFFF, 31, 0)
+    assert_eq(t.m.r[3], 0x7FFF_FFFF)
+    assert_eq(flags(&t.m), ST_Z)
+    exec_with(&t, Inst.Op(AluOp.Bchg, Reg.R3, Reg.R1, Reg.R2), 0x8000_0000, 31, 0)
+    assert_eq(t.m.r[3], 0)
+    assert_eq(flags(&t.m), 0)
+    exec_with(&t, Inst.Op(AluOp.Bchg, Reg.R3, Reg.R1, Reg.R2), 0, 31, 0)
+    assert_eq(t.m.r[3], 0x8000_0000)
+    assert_eq(flags(&t.m), ST_Z)
+    // Bit number 33 is bit 1; 32 is bit 0; 0xFFFF_FFE1 is bit 1 as well.
+    exec_with(&t, Inst.Op(AluOp.Bset, Reg.R3, Reg.R1, Reg.R2), 0, 33, 0)
+    assert_eq(t.m.r[3], 2)
+    exec_with(&t, Inst.Op(AluOp.Bset, Reg.R3, Reg.R1, Reg.R2), 0, 32, 0)
+    assert_eq(t.m.r[3], 1)
+    exec_with(&t, Inst.Op(AluOp.Bchg, Reg.R3, Reg.R1, Reg.R2), 0xF, 0xFFFF_FFE1, 0)
+    assert_eq(t.m.r[3], 0xD)
+
+@test
+bit_operations_leave_n_c_and_v()
+    var t = blank()
+
+    bare(&t, code())
+
+    for op in [AluOp.Bset, AluOp.Bclr, AluOp.Bchg]
+        exec_with(&t, Inst.Op(op, Reg.R3, Reg.R1, Reg.R2), 0, 5, ST_N | ST_C | ST_V)
+        assert_eq(flags(&t.m) & (ST_N | ST_C | ST_V), ST_N | ST_C | ST_V)
+        exec_with(&t, Inst.Op(op, Reg.R3, Reg.R1, Reg.R2), 0xFFFF_FFFF, 5, 0)
+        assert_eq(flags(&t.m) & (ST_N | ST_C | ST_V), 0)
+
+@test
+the_16_bit_bit_operations_act_on_their_first_register()
+    var t = blank()
+    var c = code()
+
+    // BSET r5, r4; BCLR r5, r4; BCHG r5, r4; BTST r5, r4, then BREAK.
+    c.form(Form.BitReg(BitOp.Bset, Reg.R5, Reg.R4))
+    c.form(Form.BitReg(BitOp.Bchg, Reg.R5, Reg.R4))
+    c.form(Form.BitReg(BitOp.Bclr, Reg.R5, Reg.R4))
+    c.form(Form.BitReg(BitOp.Btst, Reg.R5, Reg.R4))
+    c.long(Inst.Break)
+    bare(&t, c)
+    t.m.r[4] = 36
+    t.m.r[5] = 0x10
+    steps(&t.m, 1)
+    assert_eq(t.m.r[5], 0x10 | 1 << 4)
+    assert_eq(flags(&t.m), 0)
+    // The bit was set, so BCHG clears it and Z stays clear.
+    steps(&t.m, 1)
+    assert_eq(t.m.r[5], 0)
+    assert_eq(flags(&t.m), 0)
+    steps(&t.m, 1)
+    assert_eq(t.m.r[5], 0)
+    assert_eq(flags(&t.m), ST_Z)
+    // BTST of a clear bit: Z set, r5 untouched.
+    set_flags(&t.m, 0)
+    steps(&t.m, 1)
+    assert_eq(t.m.r[5], 0)
+    assert_eq(flags(&t.m), ST_Z)
+    assert_eq(t.m.r[4], 36)
+
+// ---- bit fields ----
+
+@test
+extu_takes_a_field_zero_extended()
+    var t = blank()
+
+    bare(&t, code())
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 23, 8), 0xABCD_EF01, 0, ST_C | ST_V)
+    assert_eq(t.m.r[3], 0x57)
+    assert_eq(flags(&t.m), ST_C | ST_V)
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 24, 8), 0xABCD_EF01, 0, 0)
+    assert_eq(t.m.r[3], 0xAB)
+    assert_eq(flags(&t.m), 0)
+    // Pos 0, width 32 is a move.
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 0, 32), 0x8000_0001, 0, 0)
+    assert_eq(t.m.r[3], 0x8000_0001)
+    assert_eq(flags(&t.m), ST_N)
+    // Pos 31, width 1.
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 31, 1), 0x8000_0000, 0, 0)
+    assert_eq(t.m.r[3], 1)
+    assert_eq(flags(&t.m), 0)
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 31, 1), 0x7FFF_FFFF, 0, 0)
+    assert_eq(t.m.r[3], 0)
+    assert_eq(flags(&t.m), ST_Z)
+    // A field that ends at bit 31 and one that starts at bit 0.
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 16, 16), 0xFFFE_0001, 0, 0)
+    assert_eq(t.m.r[3], 0xFFFE)
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 0, 16), 0xFFFE_8001, 0, 0)
+    assert_eq(t.m.r[3], 0x8001)
+    assert_eq(flags(&t.m), 0)
+
+@test
+exts_sign_extends_from_the_fields_top_bit()
+    var t = blank()
+
+    bare(&t, code())
+    // The field's top bit is bit 31 of the word.
+    exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 24, 8), 0x8000_0000, 0, 0)
+    assert_eq(t.m.r[3], 0xFFFF_FF80)
+    assert_eq(flags(&t.m), ST_N)
+    exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 24, 8), 0x7F00_0000, 0, 0)
+    assert_eq(t.m.r[3], 0x7F)
+    assert_eq(flags(&t.m), 0)
+    exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 24, 8), 0xABCD_EF01, 0, 0)
+    assert_eq(t.m.r[3], 0xFFFF_FFAB)
+    exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 23, 8), 0xABCD_EF01, 0, 0)
+    assert_eq(t.m.r[3], 0x57)
+    // Width 1 gives 0 or −1.
+    exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 5, 1), 0x20, 0, 0)
+    assert_eq(t.m.r[3], 0xFFFF_FFFF)
+    assert_eq(flags(&t.m), ST_N)
+    exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 5, 1), 0xFFFF_FFDF, 0, 0)
+    assert_eq(t.m.r[3], 0)
+    assert_eq(flags(&t.m), ST_Z)
+    // Width 32 at pos 0 is a move; width 1 at pos 31 is the sign.
+    exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 0, 32), 0x1234_5678, 0, 0)
+    assert_eq(t.m.r[3], 0x1234_5678)
+    exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 31, 1), 0x8000_0000, 0, 0)
+    assert_eq(t.m.r[3], 0xFFFF_FFFF)
+
+@test
+ins_merges_the_low_bits_of_rs_into_rd_and_keeps_the_rest()
+    var t = blank()
+
+    bare(&t, code())
+    // INS r3, r1, 8, 8: r3's other bits stay; N and Z describe the whole new r3.
+    t.m.r[1] = 0xFFFF_FFAB
+    t.m.r[3] = 0x1234_5678
+    set_flags(&t.m, ST_C | ST_V)
+    ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R1, 8, 8))
+    assert_eq(t.m.r[3], 0x1234_AB78)
+    assert_eq(t.m.r[1], 0xFFFF_FFAB)
+    assert_eq(flags(&t.m), ST_C | ST_V)
+    // The whole word, at pos 0 width 32.
+    t.m.r[3] = 0xFFFF_FFFF
+    ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R1, 0, 32))
+    assert_eq(t.m.r[3], 0xFFFF_FFAB)
+    // The top bit only: pos 31 width 1 takes the low bit of rs.
+    t.m.r[1] = 1
+    t.m.r[3] = 0x7FFF_FFFF
+    ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R1, 31, 1))
+    assert_eq(t.m.r[3], 0xFFFF_FFFF)
+    assert_eq(flags(&t.m) & (ST_N | ST_Z), ST_N)
+    t.m.r[1] = 2
+    ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R1, 31, 1))
+    assert_eq(t.m.r[3], 0x7FFF_FFFF)
+    assert_eq(flags(&t.m) & (ST_N | ST_Z), 0)
+    // The bottom bit.
+    t.m.r[1] = 0
+    t.m.r[3] = 0xFFFF_FFFF
+    ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R1, 0, 1))
+    assert_eq(t.m.r[3], 0xFFFF_FFFE)
+
+@test
+ins_from_r0_clears_a_field_and_the_flags_describe_the_new_word()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[3] = 0xFF00_FF00
+    ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R0, 8, 8))
+    assert_eq(t.m.r[3], 0xFF00_0000)
+    assert_eq(flags(&t.m) & (ST_N | ST_Z), ST_N)
+    t.m.r[3] = 0x0000_FF00
+    ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R0, 8, 8))
+    assert_eq(t.m.r[3], 0)
+    assert_eq(flags(&t.m) & (ST_N | ST_Z), ST_Z)
+
+@test
+ins_with_the_same_register_for_rd_and_rs()
+    var t = blank()
+
+    bare(&t, code())
+    // rs is the source of the field's value, rd the word: with both r3, the field gets r3's own low
+    // bits.
+    t.m.r[3] = 0x0000_00A5
+    ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R3, 8, 8))
+    assert_eq(t.m.r[3], 0x0000_A5A5)
+
+@test
+extu_into_r0_tests_a_bit_and_writes_nothing()
+    var t = blank()
+
+    bare(&t, code())
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R0, Reg.R1, 7, 1), 0x80, 0, ST_C | ST_V)
+    assert_eq(t.m.r[0], 0)
+    assert_eq(flags(&t.m), ST_C | ST_V)
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R0, Reg.R1, 6, 1), 0x80, 0, 0)
+    assert_eq(flags(&t.m), ST_Z)
+    exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R0, Reg.R1, 0, 32), 0x8000_0000, 0, 0)
+    assert_eq(flags(&t.m), ST_N)
+
+@test
+every_field_extracts_and_inserts_as_the_reference_says()
+    var t = blank()
+
+    bare(&t, code())
+
+    for pos in 0..31
+        for width in 1..(32 - pos)
+            val mask: u64 = (u64(1) << u64(width)) - 1
+            val word: u32 = 0xA5C3_9E71
+            val field = u32.wrap((u64(word) >> u64(pos)) & mask)
+            var signed = field
+
+            if field >> u32(width - 1) & 1 == 1 then signed = u32.wrap(u64(field) | ~mask)
+
+            exec_with(&t, Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, u5(pos), u6(width)), word, 0, 0)
+            assert_eq(t.m.r[3], field)
+            exec_with(&t, Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, u5(pos), u6(width)), word, 0, 0)
+            assert_eq(t.m.r[3], signed)
+
+            // INS of the same word's low bits into 0x5A5A_5A5A.
+            val into: u32 = 0x5A5A_5A5A
+            val merged = u32.wrap((u64(into) & ~(mask << u64(pos))) | ((u64(word) & mask) << u64(pos)))
+
+            t.m.r[1] = word
+            t.m.r[3] = into
+            ex(&t.m, Inst.Bf(BfOp.Ins, Reg.R3, Reg.R1, u5(pos), u6(width)))
+            assert_eq(t.m.r[3], merged)
+
+// ---- CASE ----
+
+// The table entry for selector `i` in the CASE tests: a halfword count from the CASE.
+private entry(i: int) -> int = 20 + 3 * i
+
+// A machine whose CASE at `AT` has a table of `n` entries, entry i being `entry(i)`.
+private case_table(t: *Bench, n: int)
+    bare(t, code())
+
+    for i in 0..<n do t.m.write16(CODE + 4 + 2 * u32(i), u32.wrap(entry(i)) & 0xFFFF)
+
+@test
+case_selects_an_entry_in_range()
+    var t = blank()
+
+    case_table(&t, 4)
+
+    for sel in 0..3
+        t.m.r[1] = u32(sel)
+        set_flags(&t.m, ST_N | ST_C)
+        ex(&t.m, Inst.Case(Reg.R1, 3))
+        assert_eq(t.m.pc, AT + 2 * u32(entry(sel)))
+        // Nothing but PC changes.
+        assert_eq(t.m.r[1], u32(sel))
+        assert_eq(flags(&t.m), ST_N | ST_C)
+
+@test
+case_with_selector_zero_and_bound_zero()
+    var t = blank()
+
+    case_table(&t, 1)
+    t.m.r[1] = 0
+    ex(&t.m, Inst.Case(Reg.R1, 0))
+    assert_eq(t.m.pc, AT + 2 * u32(entry(0)))
+    t.m.r[1] = 1
+    ex(&t.m, Inst.Case(Reg.R1, 0))
+    // The default code is directly after the one-entry table.
+    assert_eq(t.m.pc, AT + 6)
+
+@test
+case_at_the_bound_is_in_range_and_past_it_falls_through_the_table()
+    var t = blank()
+
+    case_table(&t, 8)
+    t.m.r[1] = 7
+    ex(&t.m, Inst.Case(Reg.R1, 7))
+    assert_eq(t.m.pc, AT + 2 * u32(entry(7)))
+    t.m.r[1] = 8
+    ex(&t.m, Inst.Case(Reg.R1, 7))
+    assert_eq(t.m.pc, AT + 4 + 2 * 8)
+    t.m.r[1] = 9
+    ex(&t.m, Inst.Case(Reg.R1, 7))
+    assert_eq(t.m.pc, AT + 4 + 2 * 8)
+
+@test
+case_compares_unsigned_so_a_negative_selector_is_out_of_range()
+    var t = blank()
+
+    case_table(&t, 4)
+
+    val selectors: [5]u32 = [0xFFFF_FFFF, 0x8000_0000, 0xFFFF_FFFC, 0x8000_0003, 0x1_0000]
+
+    for sel in selectors
+        t.m.r[1] = sel
+        ex(&t.m, Inst.Case(Reg.R1, 3))
+        assert_eq(t.m.pc, AT + 4 + 2 * 4)
+
+    // The largest bound still treats a negative selector as out of range.
+    t.m.r[1] = 0xFFFF_FFFF
+    ex(&t.m, Inst.Case(Reg.R1, 65535))
+    assert_eq(t.m.pc, AT + 4 + 2 * 65536)
+
+@test
+case_with_r0_always_selects_entry_zero()
+    var t = blank()
+
+    case_table(&t, 3)
+    ex(&t.m, Inst.Case(Reg.R0, 2))
+    assert_eq(t.m.pc, AT + 2 * u32(entry(0)))
+    ex(&t.m, Inst.Case(Reg.R0, 0))
+    assert_eq(t.m.pc, AT + 2 * u32(entry(0)))
+
+@test
+case_entries_are_signed_halfword_counts_from_the_case_itself()
+    var t = blank()
+
+    bare(&t, code())
+    // Backwards by 4 halfwords, 0 (the CASE itself), the largest and the smallest entries.
+    t.m.write16(CODE + 4, 0xFFFC)
+    t.m.write16(CODE + 6, 0)
+    t.m.write16(CODE + 8, 0x7FFF)
+    t.m.write16(CODE + 10, 0x8000)
+    t.m.r[1] = 0
+    ex(&t.m, Inst.Case(Reg.R1, 3))
+    assert_eq(t.m.pc, AT - 8)
+    t.m.r[1] = 1
+    ex(&t.m, Inst.Case(Reg.R1, 3))
+    assert_eq(t.m.pc, AT)
+    t.m.r[1] = 2
+    ex(&t.m, Inst.Case(Reg.R1, 3))
+    assert_eq(t.m.pc, AT + 65534)
+    t.m.r[1] = 3
+    ex(&t.m, Inst.Case(Reg.R1, 3))
+    assert_eq(t.m.pc, AT - 65536)
+
+@test
+case_reads_its_entry_as_one_data_cycle_and_reads_nothing_out_of_range()
+    var t = blank()
+
+    case_table(&t, 4)
+    t.m.r[1] = 2
+    ex(&t.m, Inst.Case(Reg.R1, 3))
+    assert_eq(t.m.stats.data, 1)
+    t.m.r[1] = 4
+    ex(&t.m, Inst.Case(Reg.R1, 3))
+    assert_eq(t.m.stats.data, 1)
+
+@test
+case_discards_the_instruction_queue_in_range_and_out()
+    var t = blank()
+
+    case_table(&t, 4)
+
+    for sel in [1, 9]
+        t.m.q_len = 5
+        t.m.r[1] = u32(sel)
+        ex(&t.m, Inst.Case(Reg.R1, 3))
+        assert_eq(t.m.q_len, 0)
+
+// A CASE whose table entry cannot be read faults with nothing changed: the same instruction restarts.
+private case_fault_leaves_everything(t: *Bench, want: u32)
+    t.m.r[1] = 0
+    t.m.r[4] = 0x1234
+    set_flags(&t.m, ST_N | ST_V)
+
+    val before = t.m.status
+    val data = t.m.stats.data
+    val result = t.m.execute(Inst.Case(Reg.R1, 5), WINDOW_END - 4, 4)
+
+    assert_eq(result is Err(_), true)
+    result match
+        Err(f) ->
+            assert_eq(f.code, want)
+            assert_eq(f.addr, WINDOW_END)
+        Ok(_) -> panic("the CASE completed")
+
+    assert_eq(t.m.status, before)
+    assert_eq(t.m.r[1], 0)
+    assert_eq(t.m.r[4], 0x1234)
+    assert_eq(t.m.stats.data, data)
+
+@test
+a_case_whose_table_read_is_unmapped_faults_with_the_entrys_address()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.pc = WINDOW_END - 4
+    case_fault_leaves_everything(&t, EXC_PROTECTION)
+    assert_eq(t.m.pc, WINDOW_END - 4)
+
+@test
+a_case_whose_table_read_gets_a_bus_error_faults_with_the_entrys_address()
+    var t = blank()
+
+    bare(&t, code())
+    // The entry is at physical 0x6000 — in range of the window, but the bus error pin is raised there.
+    t.m.berr_lo = 0x6000
+    t.m.berr_hi = 0x6002
+    t.m.r[1] = 0
+    set_flags(&t.m, ST_Z)
+
+    val result = t.m.execute(Inst.Case(Reg.R1, 5), WINDOW + 0x5FFC, 4)
+
+    result match
+        Err(f) ->
+            assert_eq(f.code, EXC_BUS_ERROR)
+            assert_eq(f.addr, WINDOW + 0x6000)
+        Ok(_) -> panic("the CASE completed")
+
+    assert_eq(flags(&t.m), ST_Z)
+
+@test
+an_out_of_range_case_cannot_fault_even_where_its_table_is_unreadable()
+    var t = blank()
+
+    bare(&t, code())
+    t.m.r[1] = 6
+    ex2(&t, WINDOW_END - 4)
+    assert_eq(t.m.pc, WINDOW_END - 4 + 4 + 2 * 6)
+
+// Executes `CASE r1, 5` at `at`; it must complete.
+private ex2(t: *Bench, at: u32) = assert_eq(t.m.execute(Inst.Case(Reg.R1, 5), at, 4), Ok(()))
+
+@test
+a_faulting_case_restarts_from_the_case_when_stepped()
+    var t = blank()
+    var c = code()
+
+    // The table entry's address raises the bus error pin; the fault is taken with EPC at the CASE
+    // and BADVADDR the entry's address, so that returning re-executes the CASE.
+    c.long(Inst.Case(Reg.R1, 0))
+    c.h.push(3)
+    c.long(Inst.Break)
+    bare(&t, c)
+    t.m.berr_lo = CODE + 4
+    t.m.berr_hi = CODE + 6
+    t.m.r[1] = 0
+    assert_eq(t.m.step(), Excepted(EXC_BUS_ERROR))
+    assert_eq(t.m.epc, AT)
+    assert_eq(t.m.badvaddr, AT + 4)
+    // With the pin released, the same CASE runs and takes its entry.
+    t.m.berr_lo = 0
+    t.m.berr_hi = 0
+    t.m.pc = t.m.epc
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.pc, AT + 6)
+
+// ---- instruction lengths, clocks and illegal encodings ----
+
+// Runs to the BREAK that ends every program here; answers the counters with the BREAK's own cost
+// taken off.
+private measure(m: *Machine) -> Stats
+    assert_eq(until_event(m), Excepted(EXC_BREAKPOINT))
+
+    var s = m.stats
+
+    s.fetched -= 2
+    s.long -= 1
+    s.clocks -= 8 + 2
+    s.exceptions -= 1
+    s
+
+@test
+case_takes_12_clocks_in_range_and_8_out_of_range()
+    var t = blank()
+    var c = code()
+
+    // CASE r1, 0; one entry whose target is the BREAK just after the table.
+    c.long(Inst.Case(Reg.R1, 0))
+    c.h.push(3)
+    c.long(Inst.Break)
+    bare(&t, c)
+    t.m.r[1] = 0
+
+    var s = measure(&t.m)
+
+    assert_eq(s.clocks, 12)
+    assert_eq(s.fetched, 2)
+    assert_eq(s.data, 1)
+
+    var u = blank()
+
+    bare(&u, c)
+    u.m.r[1] = 1
+
+    s = measure(&u.m)
+    assert_eq(s.clocks, 8)
+    assert_eq(s.fetched, 2)
+    assert_eq(s.data, 0)
+
+@test
+the_new_32_bit_instructions_take_8_clocks_and_the_16_bit_bit_operations_4()
+    var t = blank()
+    var c = code()
+
+    c.long(Inst.Shi(Shift.Roli, Reg.R1, Reg.R1, 5))
+    c.long(Inst.Op(AluOp.Rol, Reg.R1, Reg.R1, Reg.R2))
+    c.long(Inst.Op(AluOp.Ror, Reg.R1, Reg.R1, Reg.R2))
+    c.long(Inst.Btst(Reg.R1, Reg.R2))
+    c.long(Inst.Op(AluOp.Bset, Reg.R3, Reg.R1, Reg.R2))
+    c.long(Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 3, 4))
+    c.long(Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 3, 4))
+    c.long(Inst.Bf(BfOp.Ins, Reg.R3, Reg.R1, 3, 4))
+    c.form(Form.BitReg(BitOp.Btst, Reg.R1, Reg.R2))
+    c.form(Form.BitReg(BitOp.Bset, Reg.R1, Reg.R2))
+    c.form(Form.BitReg(BitOp.Bclr, Reg.R1, Reg.R2))
+    c.form(Form.BitReg(BitOp.Bchg, Reg.R1, Reg.R2))
+    c.long(Inst.Break)
+    bare(&t, c)
+
+    val s = measure(&t.m)
+
+    assert_eq(s.long, 8)
+    assert_eq(s.short, 4)
+    assert_eq(s.clocks, 8 * 8 + 4 * 4)
+    assert_eq(s.data, 0)
+
+@test
+a_loop_with_roli_replays_from_the_queue_at_2_clocks_each()
+    var t = blank()
+    var c = code()
+
+    c.long(Inst.AluImm(ImmOp.Addi, Reg.R1, Reg.R0, 5))
+    val top = c.pos()
+    c.long(Inst.Shi(Shift.Roli, Reg.R2, Reg.R2, 1))
+    c.form(Form.DbnzBack(Reg.R1, u6(c.pos() - top - 1)))
+    c.long(Inst.Break)
+    bare(&t, c)
+
+    val s = measure(&t.m)
+
+    // ADDI 8; the first pass ROLI 8 and DBNZ 4; four more passes of 2 + 2.
+    assert_eq(s.clocks, 8 + 12 + 4 * 4)
+    assert_eq(s.restarts, 4)
+    assert_eq(s.replayed, 4 * 3)
+
+// Every illegal encoding of the new instructions raises illegal instruction when issued.
+private illegal_when_issued(w: u32)
+    var t = blank()
+    var c = code()
+
+    c.h.push(u16.wrap(w))
+    c.h.push(u16.wrap(w >> 16))
+    bare(&t, c)
+    assert_eq(t.m.step(), Excepted(EXC_ILLEGAL))
+    assert_eq(t.m.epc, AT)
+
+@test
+illegal_encodings_of_the_new_instructions_raise_illegal_instruction()
+    // A bit field past bit 31, op 3, and bits 31:27 set.
+    illegal_when_issued(encode(Inst.Bf(BfOp.Extu, Reg.R1, Reg.R2, 24, 9)))
+    illegal_when_issued(encode(Inst.Bf(BfOp.Ins, Reg.R1, Reg.R2, 31, 2)))
+    illegal_when_issued(encode(Inst.Bf(BfOp.Extu, Reg.R1, Reg.R2, 1, 32)))
+    illegal_when_issued(encode(Inst.Bf(BfOp.Extu, Reg.R1, Reg.R2, 0, 8)) | 3 << 25)
+    illegal_when_issued(encode(Inst.Bf(BfOp.Extu, Reg.R1, Reg.R2, 0, 8)) | 1 << 27)
+    illegal_when_issued(encode(Inst.Bf(BfOp.Extu, Reg.R1, Reg.R2, 0, 8)) | 1 << 31)
+    // CASE with rd nonzero, and with a negative bound.
+    illegal_when_issued(encode(Inst.Case(Reg.R1, 3)) | 1 << 7)
+    illegal_when_issued(encode(Inst.Case(Reg.R1, -1)))
+    // BTST with rd nonzero.
+    illegal_when_issued(encode(Inst.Btst(Reg.R1, Reg.R2)) | 1 << 7)
+    // OP functions 15 and 19 stay unassigned.
+    illegal_when_issued(3 | 15 << 19)
+    illegal_when_issued(3 | 19 << 19)
+
+@test
+a_16_bit_bit_operation_expands_and_runs_like_its_32_bit_form()
+    var t = blank()
+    var c = code()
+
+    c.form(Form.BitReg(BitOp.Bset, Reg.R5, Reg.R4))
+    c.long(Inst.Op(AluOp.Bset, Reg.R6, Reg.R6, Reg.R4))
+    c.long(Inst.Break)
+    bare(&t, c)
+    t.m.r[4] = 31
+    t.m.r[6] = 0
+    steps(&t.m, 2)
+    assert_eq(t.m.r[5], 0x8000_0000)
+    assert_eq(t.m.r[6], 0x8000_0000)

@@ -7,7 +7,9 @@ module sh.sysl.isa79.isa
 // is 29–31 (0xFFFF among them); and each per-instruction case the reference names — auto-modify with
 // base r0, `DBNZ r0`, `LINK`/`UNLK` with r0 or r15, `CAS` with rd = r0, an unassigned system
 // register, `MOVEM` with PC in a store list, a load with writeback whose list holds the base, or
-// base r0 with writeback, SHI kind 3, and the 16-bit `JR r0` and `JALR r0`. A 16-bit form behaves
+// base r0 with writeback, a bit field past bit 31 or with op 3 or bits 31:27 set, `CASE` with a
+// nonzero rd or a negative bound, `BTST` with a nonzero rd, and the 16-bit `JR r0` and `JALR r0`.
+// A 16-bit form behaves
 // as its expansion in every respect, so one whose expansion is illegal is illegal too.
 
 // The length in bytes, 2 or 4, of the instruction whose first halfword is `h`: bits 1:0 = 11 make
@@ -46,6 +48,8 @@ private alu_op(func: u32) -> Option[AluOp] = func match
     9 -> Some(Sra)
     10 -> Some(Slt)
     11 -> Some(Sltu)
+    13 -> Some(Rol)
+    14 -> Some(Ror)
     16 -> Some(Mul)
     17 -> Some(Mulh)
     18 -> Some(Mulhu)
@@ -53,6 +57,9 @@ private alu_op(func: u32) -> Option[AluOp] = func match
     21 -> Some(Divu)
     22 -> Some(Rem)
     23 -> Some(Remu)
+    29 -> Some(Bset)
+    30 -> Some(Bclr)
+    31 -> Some(Bchg)
     _ -> None
 end alu_op
 
@@ -95,10 +102,13 @@ private shift_kind(n: u32) -> Option[Shift] = n match
     0 -> Some(Slli)
     1 -> Some(Srli)
     2 -> Some(Srai)
+    3 -> Some(Roli)
     _ -> None
 
 // Major 0. `func` is bits 23:19 and `t` the rt field; bits 31:24 are already known to be 0.
 private op_inst(func: u32, rd: Reg, rs: Reg, t: u32) -> Option[Inst]
+    // BTST has no destination, so its rd field must be 0.
+    if func == 28 then return if rd == R0 then Some(Btst(rs, reg(t))) else None
     alu_op(func) match
         Some(op) -> Some(Op(op, rd, rs, reg(t)))
         None ->
@@ -217,8 +227,23 @@ decode_inst(w: u32) -> Option[Inst]
         26 -> Some(Jalr(rd, rs, imm))
         27 -> if r_ok then sys_inst(func, d, s, t) else None
         28 -> Some(Cop(u25.wrap(w >> 7)))
+        29 -> if d == 0 && w >> 31 == 0 then Some(Case(rs, imm)) else None
+        30 -> bf_inst(w)
         _ -> None
 end decode_inst
+
+// Major 30, the bit fields: bits 31:27 must be 0, op 3 is unassigned, and the field must lie inside
+// the word.
+private bf_inst(w: u32) -> Option[Inst]
+    if w >> 27 != 0 then return None
+    val pos = w >> 15 & 31
+    val width = (w >> 20 & 31) + 1
+    if pos + width > 32 then return None
+    val op = w >> 25 & 3
+    if op == 3 then return None
+    val kind = if op == 0 then Extu elif op == 1 then Exts else Ins
+    Some(Bf(kind, reg(w >> 7 & 15), reg(w >> 11 & 15), u5(pos), u6(width)))
+end bf_inst
 
 // The 16-bit form whose halfword is `h`, or `None` when it is illegal or `h` is the first halfword
 // of a 32-bit instruction (bits 1:0 = 11).
@@ -255,6 +280,7 @@ decode_form(h16: u16) -> Option[Form]
             25 -> if s != 0 then Some(SwAuto(mode, rd, rs)) else None
             26 -> if s != 0 then Some(LbuAuto(mode, rd, rs)) else None
             27 -> if s != 0 then Some(SbAuto(mode, rd, rs)) else None
+            28 | 29 -> Some(BitReg(bit_op((op5 - 28) * 2 + x), rd, rs))
             _ -> None
 
     if q == 2 then
@@ -271,6 +297,10 @@ end decode_form
 private val PAIR_OPS: [12]PairOp = [Mv, Add, Sub, Cmp, And, Or, Xor, Addc, Subc, Sll, Srl, Sra]
 
 private pair_op(code: u32) -> PairOp = PAIR_OPS[code]
+
+private val BIT_OPS: [4]BitOp = [Btst, Bset, Bclr, Bchg]
+
+private bit_op(code: u32) -> BitOp = BIT_OPS[code]
 
 // The one-register group: sub-op `s`, register `d`. `JR r0` and `JALR r0` would jump to themselves,
 // and `UNLK` with r0 or r15 is illegal as its 32-bit expansion is.

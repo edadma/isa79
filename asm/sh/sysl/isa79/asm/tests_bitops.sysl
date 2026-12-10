@@ -1,0 +1,136 @@
+module sh.sysl.isa79.asm
+@tests
+
+import isa.sh.sysl.isa79.isa.{AluOp, BfOp, BitOp, Form, Inst, Reg, Shift, encode}
+
+// ROLI, ROL, ROR, the bit operations, the bit fields and CASE: the syntax of `docs/asm-syntax.md`,
+// the bytes it assembles to, the 16-bit forms, and what is refused.
+
+// The number of bytes `text` assembles to in its first section.
+private size_of(text: string) -> usize = assembled(text).sections[0].bytes.len()
+
+@test
+rotates_assemble()
+    assert_eq(text_hex("ROLI r1, r2, 5"), word_hex(encode(Inst.Shi(Shift.Roli, Reg.R1, Reg.R2, 5))))
+    assert_eq(text_hex("ROLI r1, r2, 5"), word_hex(0x0032_90A3))
+    assert_eq(text_hex("ROLI r1, r1, 5"), word_hex(encode(Inst.Shi(Shift.Roli, Reg.R1, Reg.R1, 5))))
+    assert_eq(text_hex("ROLI r1, r2, 0"), word_hex(encode(Inst.Shi(Shift.Roli, Reg.R1, Reg.R2, 0))))
+    assert_eq(text_hex("ROLI r1, r2, 31"), word_hex(encode(Inst.Shi(Shift.Roli, Reg.R1, Reg.R2, 31))))
+    assert_eq(text_hex("ROL r1, r2, r3"), word_hex(encode(Inst.Op(AluOp.Rol, Reg.R1, Reg.R2, Reg.R3))))
+    assert_eq(text_hex("ROR r1, r2, r3"), word_hex(encode(Inst.Op(AluOp.Ror, Reg.R1, Reg.R2, Reg.R3))))
+    assert_eq(text_hex("ror r1, r1, r3"), word_hex(encode(Inst.Op(AluOp.Ror, Reg.R1, Reg.R1, Reg.R3))))
+    assert_eq(text_hex("ROLI.W r1, r1, 5"), word_hex(encode(Inst.Shi(Shift.Roli, Reg.R1, Reg.R1, 5))))
+
+@test
+rotates_have_no_16_bit_or_two_operand_form()
+    assert_eq(size_of("ROL r1, r1, r2"), 4)
+    assert_eq(size_of("ROR r1, r1, r2"), 4)
+    assert_eq(size_of("ROLI r1, r1, 5"), 4)
+    assert_refused("ROL r1, r2", "ROL is written 'ROL rd, rs, rt'")
+    assert_refused("ROR r1, r2", "ROR is written 'ROR rd, rs, rt'")
+    assert_refused("ROLI r1, 5", "ROLI is written 'ROLI rd, rs, amount'")
+    assert_refused("ROLI r1, r2, 32", "a shift amount is 0 to 31, and this one is 32")
+    assert_refused("ROLI r1, r2, -1", "a shift amount is 0 to 31, and this one is -1")
+
+@test
+bit_operations_assemble_to_16_bits_when_the_word_is_the_destination()
+    assert_eq(text_hex("BTST r5, r4"), half_hex(encode(Form.BitReg(BitOp.Btst, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BSET r5, r4"), half_hex(encode(Form.BitReg(BitOp.Bset, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BCLR r5, r4"), half_hex(encode(Form.BitReg(BitOp.Bclr, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BCHG r5, r4"), half_hex(encode(Form.BitReg(BitOp.Bchg, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BSET r5, r5, r4"), half_hex(encode(Form.BitReg(BitOp.Bset, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BCLR r5, r5, r4"), half_hex(encode(Form.BitReg(BitOp.Bclr, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BCHG r5, r5, r4"), half_hex(encode(Form.BitReg(BitOp.Bchg, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("btst r0, r0"), half_hex(0x0071))
+
+@test
+bit_operations_with_another_destination_are_32_bits()
+    assert_eq(text_hex("BSET r1, r5, r4"), word_hex(encode(Inst.Op(AluOp.Bset, Reg.R1, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BCLR r1, r5, r4"), word_hex(encode(Inst.Op(AluOp.Bclr, Reg.R1, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BCHG r1, r5, r4"), word_hex(encode(Inst.Op(AluOp.Bchg, Reg.R1, Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BTST.W r5, r4"), word_hex(encode(Inst.Btst(Reg.R5, Reg.R4))))
+    assert_eq(text_hex("BTST.W r5, r4"), word_hex(0x00E2_2803))
+    assert_eq(text_hex("BSET.W r5, r4"), word_hex(encode(Inst.Op(AluOp.Bset, Reg.R5, Reg.R5, Reg.R4))))
+
+@test
+bit_operation_operands_are_refused_when_wrong()
+    assert_refused("BTST r5", "BTST is written 'BTST rs, rt'")
+    assert_refused("BTST r5, r4, r3", "BTST is written 'BTST rs, rt'")
+    assert_refused("BTST r5, 4", "expected a register")
+    assert_refused("BSET r5", "BSET is written 'BSET rd, rs, rt' or 'BSET rd, rs'")
+    assert_refused("BCHG r1, r2, 3", "expected a register")
+
+@test
+bit_fields_assemble()
+    assert_eq(text_hex("EXTU r3, r1, 23, 8"), word_hex(0x007B_89FB))
+    assert_eq(text_hex("EXTS r3, r1, 23, 8"), word_hex(encode(Inst.Bf(BfOp.Exts, Reg.R3, Reg.R1, 23, 8))))
+    assert_eq(text_hex("INS r1, r3, 23, 9"), word_hex(encode(Inst.Bf(BfOp.Ins, Reg.R1, Reg.R3, 23, 9))))
+    assert_eq(text_hex("EXTU r0, r1, 31, 1"), word_hex(encode(Inst.Bf(BfOp.Extu, Reg.R0, Reg.R1, 31, 1))))
+    assert_eq(text_hex("EXTU r2, r1, 0, 32"), word_hex(encode(Inst.Bf(BfOp.Extu, Reg.R2, Reg.R1, 0, 32))))
+    assert_eq(text_hex("ins r2, r0, 4, 4"), word_hex(encode(Inst.Bf(BfOp.Ins, Reg.R2, Reg.R0, 4, 4))))
+    assert_eq(text_hex("N .equ 8\nEXTU r3, r1, N * 2, N"), word_hex(encode(Inst.Bf(BfOp.Extu, Reg.R3, Reg.R1, 16, 8))))
+
+@test
+bit_fields_past_bit_31_are_refused()
+    assert_refused("EXTU r1, r2, 24, 9", "position + width is at most 32")
+    assert_refused("EXTS r1, r2, 31, 2", "ends at bit 32")
+    assert_refused("INS r1, r2, 1, 32", "a field must lie within bits 0 to 31")
+    assert_refused("EXTU r1, r2, 16, 17", "width 17 at position 16")
+    assert_refused("EXTU r1, r2, 32, 1", "a bit field's position is 0 to 31, and this one is 32")
+    assert_refused("EXTU r1, r2, 0, 33", "a bit field's width is 1 to 32, and this one is 33")
+    assert_refused("EXTU r1, r2, 0, 0", "a bit field's width is 1 to 32, and this one is 0")
+    assert_refused("EXTU r1, r2, -1, 4", "a bit field's position is 0 to 31, and this one is -1")
+    assert_refused("EXTU r1, r2, 3", "EXTU is written 'EXTU rd, rs, pos, width'")
+    assert_refused("x: INS r1, r2, x, 3", "a bit field's position must be a constant")
+    // The last fields that fit.
+    assert_eq(size_of("EXTU r1, r2, 31, 1"), 4)
+    assert_eq(size_of("EXTU r1, r2, 1, 31"), 4)
+
+@test
+case_assembles_with_its_table()
+    // The table's three entries are the halfword distances from the CASE to the labels after the
+    // table and a default of one NOP.W: the CASE is 4 bytes, the table 6, the default 4.
+    val text = "sw: CASE r4, 2\n.half (a0 - sw) / 2, (a1 - sw) / 2, (a2 - sw) / 2\nNOP.W\na0: NOP.W\na1: NOP.W\na2: NOP.W"
+    val b = assembled(text).sections[0].bytes
+    assert_eq(word_at(b, 0), 0x0001_2077)
+    assert_eq(b[4], u8(7))
+    assert_eq(b[6], u8(9))
+    assert_eq(b[8], u8(11))
+    assert_eq(b[5], u8(0))
+    assert_eq(b[7], u8(0))
+    assert_eq(b[9], u8(0))
+    assert_eq(b.len(), 4 + 6 + 4 * 4)
+
+@test
+case_table_entries_may_point_backwards()
+    // An entry is a signed halfword count: a backward target is negative.
+    val b = assembled("top: NOP.W\nsw: CASE r4, 0\n.half (top - sw) / 2").sections[0].bytes
+    assert_eq(b[8], u8(0xFE))
+    assert_eq(b[9], u8(0xFF))
+
+@test
+case_bound_edges()
+    assert_eq(text_hex("CASE r4, 0"), word_hex(0x0000_2077))
+    assert_eq(text_hex("CASE r0, 65535"), word_hex(0x7FFF_8077))
+    assert_eq(text_hex("CASE r15, 1"), word_hex(0x0000_F877))
+    assert_eq(text_hex("CASE.W r4, 8"), word_hex(0x0004_2077))
+    assert_eq(text_hex("N .equ 8\nCASE r4, N"), word_hex(0x0004_2077))
+
+@test
+case_is_always_32_bits_and_the_table_follows_it()
+    assert_eq(size_of("CASE r1, 1\n.half 0, 0\nNOP.W"), 4 + 4 + 4)
+
+@test
+case_bounds_outside_0_to_65535_are_refused()
+    assert_refused("CASE r4, 65536", "a CASE bound is 0 to 65535, and this one is 65536")
+    assert_refused("CASE r4, -1", "a CASE bound is 0 to 65535, and this one is -1")
+    assert_refused("CASE r4", "CASE is written 'CASE rs, bound'")
+    assert_refused("CASE 4, 3", "expected a register")
+    assert_refused("x: CASE r4, x", "a CASE bound must be a constant")
+
+@test
+case_table_follows_the_code_after_relaxation()
+    // The branch relaxes to 16 bits, which moves every later label; the table still points at them.
+    val b = assembled("sw: CASE r1, 1\n.half (t0 - sw) / 2, (t1 - sw) / 2\nBRA t0\nt0: NOP\nt1: NOP").sections[0].bytes
+    assert_eq(b[4], u8(5))
+    assert_eq(b[6], u8(6))

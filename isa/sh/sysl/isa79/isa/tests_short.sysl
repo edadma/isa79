@@ -43,9 +43,10 @@ every_halfword()
             None -> assert_eq(back, Some(f))
     // Counted from the tables: quadrant 0 is all 16,384 but 0x0000; quadrant 1 has op5 0–5 whole
     // (3,072), the one-register group's 108 (15 + 15 + 14 + 4 × 16), op5 8–16 whole (4,608), 18–21
-    // whole (2,048), DBNZ without d = 0 (960) and the four auto-modify slots without s = 0 (4 × 480);
-    // quadrant 2 is all 16,384: op5 0–23 (12,288) and SYSCALL #n in 24–31 (4,096).
-    assert_eq(legal_forms, 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920) + 12288 + 4096)
+    // whole (2,048), DBNZ without d = 0 (960), the four auto-modify slots without s = 0 (4 × 480)
+    // and the bit operations in op5 28–29 whole (1,024); quadrant 2 is all 16,384: op5 0–23
+    // (12,288) and SYSCALL #n in 24–31 (4,096).
+    assert_eq(legal_forms, 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920 + 1024) + 12288 + 4096)
     // 16 `ADD rd, r0`, 16 `CMP r0, rs`, 64 `LI r0`, and 2 × 16 × 32 `LW`/`SW rd, [r15 + 0–124]`.
     assert_eq(twins, 16 + 16 + 64 + 1024)
 end every_halfword
@@ -64,7 +65,7 @@ reserved_slots_are_illegal()
         val s = u32(rest) >> 4 & 15
         val x = u32(rest) >> 8
         val fields = x << 15 | s << 11 | d << 7
-        for op5 in [7, 17, 28, 29, 30, 31]
+        for op5 in [7, 17, 30, 31]
             assert_eq(decode_form(u16(fields | u32(op5) << 2 | 1)), None)
         // op5 6 with x = 1.
         assert_eq(decode_form(u16(0x8000 | s << 11 | d << 7 | 6 << 2 | 1)), None)
@@ -103,6 +104,41 @@ auto_modify_with_base_r0_is_illegal_in_16_bits()
         for x in 0..1
             for d in 0..15
                 assert_eq(decode_form(u16(x << 15 | d << 7 | op5 << 2 | 1)), None)
+
+// The bit operations: op5 28 (BTST x = 0, BSET x = 1) and 29 (BCLR, BCHG), `d` the word and `s` the
+// bit number.
+@test
+bit_operations_have_16_bit_forms()
+    assert_eq(decode_form(0x0000 | 28 << 2 | 1 | 5 << 7 | 4 << 11), Some(BitReg(BitOp.Btst, R5, R4)))
+    assert_eq(decode_form(u16(0x8000 | 28 << 2 | 1 | 5 << 7 | 4 << 11)), Some(BitReg(BitOp.Bset, R5, R4)))
+    assert_eq(decode_form(0x0000 | 29 << 2 | 1 | 5 << 7 | 4 << 11), Some(BitReg(BitOp.Bclr, R5, R4)))
+    assert_eq(decode_form(u16(0x8000 | 29 << 2 | 1 | 5 << 7 | 4 << 11)), Some(BitReg(BitOp.Bchg, R5, R4)))
+    assert_eq(encode(BitReg(BitOp.Bchg, R15, R15)), 0xFFF5)
+    assert_eq(encode(BitReg(BitOp.Btst, R0, R0)), 0x0071)
+    assert_eq(expand(BitReg(BitOp.Btst, R5, R4)), Btst(R5, R4))
+    assert_eq(expand(BitReg(BitOp.Bset, R5, R4)), Op(Bset, R5, R5, R4))
+    assert_eq(expand(BitReg(BitOp.Bclr, R5, R4)), Op(Bclr, R5, R5, R4))
+    assert_eq(expand(BitReg(BitOp.Bchg, R5, R4)), Op(Bchg, R5, R5, R4))
+    assert_eq(compress(Btst(R5, R4)), Some(BitReg(BitOp.Btst, R5, R4)))
+    assert_eq(compress(Op(Bset, R5, R5, R4)), Some(BitReg(BitOp.Bset, R5, R4)))
+    assert_eq(compress(Op(Bclr, R5, R5, R4)), Some(BitReg(BitOp.Bclr, R5, R4)))
+    assert_eq(compress(Op(Bchg, R5, R5, R4)), Some(BitReg(BitOp.Bchg, R5, R4)))
+    // r0 is a legal word register or bit number in every form.
+    assert_eq(compress(Op(Bset, R0, R0, R0)), Some(BitReg(BitOp.Bset, R0, R0)))
+
+// The new 32-bit instructions with no 16-bit form: ROL, ROR and ROLI (the 16-bit shift group has no
+// room for a fourth kind), the bit operations whose destination is not the word, and the bit fields.
+@test
+compress_refuses_the_new_instructions_that_have_no_form()
+    assert_eq(compress(Op(Rol, R1, R1, R2)), None)
+    assert_eq(compress(Op(Ror, R1, R1, R2)), None)
+    assert_eq(compress(Shi(Roli, R1, R1, 5)), None)
+    assert_eq(compress(Op(Bset, R1, R2, R3)), None)
+    assert_eq(compress(Op(Bclr, R1, R2, R3)), None)
+    assert_eq(compress(Op(Bchg, R1, R2, R3)), None)
+    assert_eq(compress(Bf(Extu, R1, R1, 0, 8)), None)
+    assert_eq(compress(Bf(Ins, R1, R2, 3, 4)), None)
+    assert_eq(compress(Case(R1, 4)), None)
 
 // A legal 32-bit instruction with no 16-bit form answers `None`.
 @test

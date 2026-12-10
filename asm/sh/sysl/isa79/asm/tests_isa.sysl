@@ -3,7 +3,7 @@ module sh.sysl.isa79.asm
 
 import sysl.buf.{Buf, buf}
 import sysl.text.str_builder
-import isa.sh.sysl.isa79.isa.{AluOp, Auto, Cond, Form, ImmOp, Inst, LoadWidth, Reg, Shift, StoreWidth, SysReg, UnaryOp,
+import isa.sh.sysl.isa79.isa.{AluOp, Auto, BfOp, Cond, Form, ImmOp, Inst, LoadWidth, Reg, Shift, StoreWidth, SysReg, UnaryOp,
     compress, cond, decode_form, encode, expand, format, legal, reg, sys_reg}
 
 // The assembler against the `isa` library: every kind of instruction, written as `format` writes it,
@@ -13,10 +13,11 @@ import isa.sh.sysl.isa79.isa.{AluOp, Auto, Cond, Form, ImmOp, Inst, LoadWidth, R
 
 private val ALU_OPS: []AluOp = [AluOp.Add, AluOp.Addc, AluOp.Sub, AluOp.Subc, AluOp.And, AluOp.Or, AluOp.Xor,
     AluOp.Sll, AluOp.Srl, AluOp.Sra, AluOp.Slt, AluOp.Sltu, AluOp.Mul, AluOp.Mulh, AluOp.Mulhu, AluOp.Div, AluOp.Divu,
-    AluOp.Rem, AluOp.Remu]
+    AluOp.Rem, AluOp.Remu, AluOp.Rol, AluOp.Ror, AluOp.Bset, AluOp.Bclr, AluOp.Bchg]
+private val BF_OPS: []BfOp = [BfOp.Extu, BfOp.Exts, BfOp.Ins]
 private val UNARY_OPS: []UnaryOp = [UnaryOp.Clz, UnaryOp.Sextb, UnaryOp.Sexth, UnaryOp.Zextb, UnaryOp.Zexth]
 private val IMM_OPS: []ImmOp = [ImmOp.Addi, ImmOp.Slti, ImmOp.Sltiu, ImmOp.Andi, ImmOp.Ori, ImmOp.Xori]
-private val SHIFTS: []Shift = [Shift.Slli, Shift.Srli, Shift.Srai]
+private val SHIFTS: []Shift = [Shift.Slli, Shift.Srli, Shift.Srai, Shift.Roli]
 private val LOADS: []LoadWidth = [LoadWidth.Lb, LoadWidth.Lbu, LoadWidth.Lh, LoadWidth.Lhu, LoadWidth.Lw]
 private val STORES: []StoreWidth = [StoreWidth.Sb, StoreWidth.Sh, StoreWidth.Sw]
 private val MODES: []Auto = [Auto.PostInc, Auto.PreDec]
@@ -75,6 +76,15 @@ private sample() -> Buf[Inst]
 
             out.push(Inst.Swap(ra, rb))
             out.push(Inst.Cas(ra, reg(5), rb))
+            out.push(Inst.Btst(ra, rb))
+
+            for op in BF_OPS
+                for p in [0, 1, 16, 31]
+                    for w in [1, 8, 32]
+                        out.push(Inst.Bf(op, ra, rb, u5.wrap(p), u6.wrap(w)))
+
+        for bound in [0, 1, 8, 255, 65535, -1]
+            out.push(Inst.Case(ra, i17.wrap(bound)))
 
         for k in IMM17
             out.push(Inst.Cmpi(ra, i17.wrap(k)))
@@ -243,7 +253,7 @@ every_legal_halfword_reassembles()
                 want.push(u8.wrap(e >> 8))
 
     // The counts `isa`'s own tests derive from the reference: every legal form, and the twins.
-    assert_eq(lines.len(), 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920) + 12288 + 4096)
+    assert_eq(lines.len(), 16383 + (3072 + 108 + 4608 + 2048 + 960 + 1920 + 1024) + 12288 + 4096)
     assert_eq(lines.len() - same, 16 + 16 + 64 + 1024)
     check_lines(lines, lens, want)
 end every_legal_halfword_reassembles
