@@ -74,10 +74,12 @@ display/k48display bars.bin
 
 `manual/manual.texish` is a sample of *The 48K 32-Bit Microprocessor Programmer's Reference
 Manual*, set as a 1979 manual would have been: cover, title and notice pages, preface, contents,
-the opening of Section 2, the ADD page, and a colophon. Its instruction formats and examples are
-not typed in: `mangen/` (`k48mangen out.texish`) reads them off the `isa` library's encoder into
-`manual/formats.texish`, which the manual includes. It is typeset with
-[texish](https://github.com/edadma/texish) 0.32.2 or later:
+eight sections with a page for every instruction, Appendices A to E (opcode maps, exception
+vectors, pin assignments, a quick reference card, and the Bitty load format with its ASCII table),
+and a colophon. Its instruction formats and examples are not typed in: `mangen/`
+(`k48mangen out.texish`) reads them off the `isa` library's encoder into `manual/formats.texish`,
+which the manual includes. It is typeset with [texish](https://github.com/edadma/texish) 0.32.6 or
+later:
 
 ```
 sysl run -p mangen --bin k48mangen . -- manual/formats.texish

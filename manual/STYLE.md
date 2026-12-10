@@ -3,12 +3,12 @@
 The manual is one document in many files. `manual.texish` holds the type and frame macros, the cover,
 title, notice, preface, contents and colophon, and `\include`s one file per part, in order:
 `section1.texish` to `section8.texish`, then `appendixa.texish`, `appendixb.texish`,
-`appendixc.texish`, `appendixd.texish`. **You write one of those files and touch no other.** The page numbers on the
+`appendixc.texish`, `appendixd.texish`, `appendixe.texish`. **You write one of those files and touch no other.** The page numbers on the
 contents page are the director's to reconcile; report the number of pages your part runs to instead.
 
 ## Building
 
-Render from this directory with `texish manual.texish`. The manual needs texish 0.32.5 or later
+Render from this directory with `texish manual.texish`. The manual needs texish 0.32.6 or later
 (`brew upgrade edadma/tap/texish`).
 
 `formats.texish` is generated and git-ignored. Regenerate it from the repo root with
