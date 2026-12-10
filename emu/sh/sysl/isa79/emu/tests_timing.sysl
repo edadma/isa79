@@ -181,6 +181,37 @@ an_exception_entry_costs_one_execute()
     assert_eq(t.m.stats.clocks, 8 + 2)
     assert_eq(t.m.stats.fetched, 2)
 
+@test
+a_divide_by_zero_costs_its_fetch_and_entry_not_the_divider()
+    var t = blank()
+    var c = code()
+
+    c.form(Li(Reg.R1, 7))
+    c.form(Li(Reg.R2, 0))
+    c.long(Op(AluOp.Divu, Reg.R3, Reg.R1, Reg.R2))
+    bare(&t, c)
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Ran)
+    assert_eq(t.m.step(), Excepted(EXC_DIVIDE))
+    // Two 16-bit LIs, then the DIVU's two halfwords and entry; never DIV_CLOCKS.
+    assert_eq(t.m.stats.clocks, 4 + 4 + 8 + 2)
+    assert_eq(t.m.stats.data, 0)
+
+@test
+an_interrupt_costs_two_clocks_and_no_bus_cycles()
+    var t = blank()
+    var c = code()
+
+    c.form(Li(Reg.R1, 7))
+    bare(&t, c)
+    t.m.status = t.m.status & ~(u32(7) << MASK_SHIFT) | ST_IE
+    t.m.set_irq(4, true)
+    assert_eq(t.m.step(), Interrupted)
+    // Taken before the LI is fetched: no instruction is charged, only entry.
+    assert_eq(t.m.stats.clocks, 2)
+    assert_eq(t.m.stats.fetched, 0)
+    assert_eq(t.m.stats.data, 0)
+
 // ---- the spec's loops (`docs/spec.md` § Measurements, § Round 2 listings, § Round 3) ----
 
 // What one iteration of a loop costs in steady state: the counters of a run with `more` more

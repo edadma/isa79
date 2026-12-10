@@ -61,7 +61,7 @@ cycles, and **E** its execute time:
 | MUL, MULH, MULHU | 18 (spec.md: 2 bits per cycle with Booth recoding) |
 | DIV, DIVU, REM, REMU | 34 (spec.md: 1 bit per cycle, "about 8.5 bus cycles") |
 | MULH/MULHU directly after a MUL of the same rs and rt; REM/REMU directly after a DIV/DIVU of the same signedness, rs and rt, the DIV having written neither | 2 — the paired result is ready, and its one cycle fits in the microcycle |
-| An exception or interrupt entry | 2, added to whatever the faulting instruction was charged |
+| An exception or interrupt entry | 2, with no bus cycles (see below) |
 
 A bus cycle is 4 clocks (the 68000's bus shape, 500 ns at 8 MHz). The reading behind the formula:
 
@@ -73,6 +73,16 @@ A bus cycle is 4 clocks (the 68000's bus shape, 500 ns at 8 MHz). The reading be
   data access its bus cycles; every other instruction half a bus cycle; nothing for overlap").
 - **A long multiply or divide hides its own fetch but nothing else.** The unit is not overlapped
   with later instructions.
+- **A faulting instruction is charged what reached the bus, and no execute.** It never completes,
+  so it costs 4 × F for the halfwords it fetched plus 4 × D for the data cycles that finished before
+  the fault (none for a single access; the earlier words of a MOVEM), and E is 0. A divide by zero
+  is detected before the divider starts, so it does not cost the 34. Entry then adds its 2.
+- **Exception entry is 2 clocks and no bus cycles.** Entry only moves registers inside the chip:
+  the status stack shifts, EPC and CAUSE (and BADVADDR and ENTRYHI's VPN, for the codes that write them) are loaded, and the PC takes the vector. It
+  reads no vector table and pushes nothing to memory; the handler's own saves are its instructions.
+- **An interrupt is taken between instructions**, before the next one is fetched, so it charges no
+  instruction at all: just the 2 clocks of entry. A trace exception follows the traced instruction,
+  which is charged in full, and adds 2.
 
 What the estimate leaves out, each of which would make the real chip slower or faster:
 
