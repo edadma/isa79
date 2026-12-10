@@ -27,9 +27,11 @@ counters.
 - `obj/` — the `.k48o` object and `.k48a` archive, read and written, and the relocation arithmetic
   ([docs/object-format.md](docs/object-format.md)).
 - `asm/` — the assembler, `k48as in.s [-o out.k48o]`: picks 16-bit forms itself and relaxes branches.
-- `ld/` — the linker, `k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input…`:
+- `ld/` — the linker, `k48ld [-T map | --bare [--load]] [-o prog.bin] [--base ADDR] [--entry SYM] input…`:
   objects and archive members to a flat image placed by a memory map (hosted at `k48emu`'s base by
-  default, the kernel layout with `--bare`), with `prog.map` and `prog.sym` beside it.
+  default, the kernel layout with `--bare`), with `prog.map` and `prog.sym` beside it, and with
+  `--bare --load` the image in the Bitty load format, `prog.k48l`, which `k48emu` and
+  `k48display` load by content ([docs/object-format.md](docs/object-format.md) § The load format).
 - `ar/` — the archiver, `k48ar c|t|x lib.k48a [file…]`.
 - `objdump/` — `k48objdump file.k48o|lib.k48a…`, and `k48objdump --image prog.bin --syms prog.sym`
   for a linked image.
@@ -42,7 +44,7 @@ counters.
   or 640 × 400 mono, a 512-colour palette, a vertical-blank interrupt, a timer, a keyboard and a
   mouse, all on a device page at physical 0xFF_0000. `k48emu --bare` runs it, and
   `--snapshot-at FRAME:file.png` writes its screen as a PNG.
-- `display/` — `k48display prog.bin [--fast] [--zoom N]`: the machine in a window (SDL3), in real
+- `display/` — `k48display prog.bin|prog.k48l [--fast] [--zoom N]`: the machine in a window (SDL3), in real
   time at 8 MHz, with the host's keyboard and mouse.
 - `demo/` — `bars.s`, colour bars and then a monochrome checkerboard; `mcheck/` runs it and test
   programs for the vertical blank, keyboard and mouse on the emulator and checks their screens and

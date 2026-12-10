@@ -7,7 +7,7 @@ import obj.sh.sysl.isa79.obj.{read, read_archive}
 
 // The `k48ld` command (`docs/object-format.md` § Tools).
 
-val LD_USAGE = "usage: k48ld [-T map | --bare] [-o prog.bin] [--base ADDR] [--entry SYM] input.k48o|lib.k48a…"
+val LD_USAGE = "usage: k48ld [-T map | --bare [--load]] [-o prog.bin] [--base ADDR] [--entry SYM] input.k48o|lib.k48a…"
 
 // What the command line asked for.
 struct LdArgs
@@ -17,6 +17,8 @@ struct LdArgs
     base: Option[u32]
     entry: Option[string]
     inputs: Buf[string]
+    // `--load`: also write the image as load records.
+    load: bool = false
 
 private address(s: string) -> Option[u32]
     val parsed = if s.starts_with("0x") || s.starts_with("0X") then parse_long_base(s[2..].replace_all("_", ""), 16) else parse_long_base(s.replace_all("_", ""), 10)
@@ -54,6 +56,9 @@ parse_ld_args(args: []const string) -> Result[LdArgs, string]
         elif w == "--bare"
             a.bare = true
             i += 1
+        elif w == "--load"
+            a.load = true
+            i += 1
         elif w.starts_with("-")
             return Err(s"unknown option '${w}'")
         else
@@ -62,6 +67,7 @@ parse_ld_args(args: []const string) -> Result[LdArgs, string]
 
     if a.inputs.len() == 0 then return Err("no input files")
     if a.bare && a.map_file.is_some() then return Err("--bare and -T both name a map")
+    if a.load && !a.bare then return Err("--load needs --bare: a hosted image has no fixed physical address")
 
     Ok(a)
 end parse_ld_args
@@ -141,6 +147,13 @@ run_ld(args: []const string, err: *Writer) -> int
             return 1
 
     val (map_name, sym_name) = output_names(a.output)
+    val load = if a.load then load_text_of(l, load_program_name(a.output)) else Ok("")
+
+    val load_records = load match
+        Ok(t) -> t
+        Err(msg) ->
+            err.write(s"k48ld: ${msg}\n".bytes)
+            return 1
 
     write_bytes(a.output, l.image.view()) match
         Ok(_) -> ()
@@ -159,6 +172,13 @@ run_ld(args: []const string, err: *Writer) -> int
         Err(e) ->
             err.write(s"k48ld: cannot write '${sym_name}': ${e}\n".bytes)
             return 1
+
+    if a.load
+        write_text(load_name(a.output), load_records) match
+            Ok(_) -> ()
+            Err(e) ->
+                err.write(s"k48ld: cannot write '${load_name(a.output)}': ${e}\n".bytes)
+                return 1
 
     0
 end run_ld
