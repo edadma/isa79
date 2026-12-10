@@ -8,7 +8,7 @@
 
 \opener{8}{Instruction Descriptions}\label{sec:instructions}
 
-\para{8.1}{Introduction}\label{para:descintro}\index{instruction descriptions}\index{instruction set}\index{instruction pages}\index{operation entry}\index{assembler syntax}\index{attributes entry}\index{condition codes}\index{instruction format}\index{instruction fields}\index{examples}\index{Bcc}\index{forms, 16-bit}\index{N flag}\index{Z flag}\index{V flag}\index{C flag}
+\para{8.1}{Introduction}\label{para:descintro}\index{instruction descriptions|bold}\index{instruction set}\index{instruction pages}\index{operation entry}\index{assembler syntax}\index{attributes entry}\index{condition codes}\index{instruction format}\index{instruction fields}\index{examples}\index{Bcc}\index{forms!16-bit}\index{N flag}\index{Z flag}\index{V flag}\index{C flag}
 This section describes every instruction of the 48K, one to a page, in alphabetical order of
 mnemonic. The 48K has 63 instructions. \tt{Bcc}, the conditional branch, is described once for all of its
 sixteen conditions. Each instruction is described in the 32-bit encoding that defines it; where it
@@ -61,7 +61,7 @@ Figure \ref{fig:descformat} shows the entries of a page, marked on the page of \
 }}
 \caption{Figure}{8-1}{Instruction Description Format}\label{fig:descformat}
 
-\para{8.2}{Notation}\label{para:notation}\index{notation}\index{symbols}\index{rd field}\index{rs field}\index{rt field}\index{destination register}\index{source registers}\index{immediate operands}\index{sign extension}\index{zero extension}\index{shift amount}\index{pc, in assembler}\index{ADDPC}\index{CLZ}\index{bit numbering}\index{bitwise operations}\index{remainder}
+\para{8.2}{Notation}\label{para:notation}\index{notation|bold}\index{symbols}\index{rd field}\index{rs field}\index{rt field}\index{destination register}\index{source registers}\index{immediate operands}\index{sign extension}\index{zero extension}\index{shift amount}\index{pc!in assembler}\index{ADDPC}\index{CLZ}\index{bit numbering}\index{bitwise operations}\index{remainder}
 Table \ref{tab:notation} gives the symbols used in the operation formulas and the register and field names.
 
 \medskip
@@ -103,7 +103,7 @@ U&Undefined.\cr
 }}}
 \caption{Table}{8-2}{Condition Code Entries}\label{tab:ccentries}\index{condition codes}\index{undefined flags}\index{flags}
 
-The 16-bit forms\index{forms, 16-bit}\index{forms, 16-bit, expansion}\index{suffix, .W}\index{ADD}\index{assembler} are described under the 32-bit instruction each one expands to. A 16-bit form is
+The 16-bit forms\index{forms!16-bit}\index{forms!16-bit!expansion}\index{suffix!.W}\index{ADD}\index{assembler} are described under the 32-bit instruction each one expands to. A 16-bit form is
 exactly equivalent to that instruction in every respect, condition codes included. Where a form names
 two registers, as in \tt{ADD rd, rs}, the first is both the destination and the first source. The
 assembler chooses a 16-bit form whenever the instruction has one and the operands allow it, and the

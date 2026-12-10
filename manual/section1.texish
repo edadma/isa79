@@ -5,7 +5,7 @@
 
 \opener{1}{Introduction}\label{sec:intro}
 
-\para{1.1}{General Description}\label{para:description}\index{general registers}\index{program counter}\index{status register}\index{virtual address}\index{physical address}\index{memory management}\index{translation lookaside buffer}\index{TLB}\index{page size}\index{address space identifier}\index{ASID}\index{refill}\index{privilege states}\index{supervisor state}\index{user state}\index{precise exceptions}\index{demand-paged virtual memory}\index{instruction length}\index{forms, 16-bit}\index{load and store architecture}\index{MOVEM}\index{SWAP}\index{CAS}\index{bus cycle}\index{halfword}\index{power supply}\index{package, 64-pin}
+\para{1.1}{General Description}\label{para:description}\index{general registers}\index{program counter}\index{status register}\index{virtual address}\index{physical address}\index{memory management}\index{translation lookaside buffer}\index{TLB}\index{page size}\index{address space identifier}\index{ASID}\index{refill}\index{privilege states}\index{supervisor state}\index{user state}\index{precise exceptions}\index{demand-paged virtual memory}\index{instruction length}\index{forms!16-bit}\index{load and store architecture}\index{MOVEM}\index{SWAP}\index{CAS}\index{bus cycle}\index{halfword}\index{power supply}\index{package!64-pin}
 The 48K is a 32-bit microprocessor for systems programmed in C and run under a multiuser operating
 system. Its programmer's model is a set of sixteen 32-bit general registers, a 32-bit program counter
 and a 32-bit status register. Its virtual address is 32 bits wide; its external bus carries a 16-bit
@@ -33,7 +33,7 @@ shifter or the multiplier and divider, whose results return to the register file
 pass through the translation lookaside buffer on their way to the bus interface.
 
 \para{1.2}{Features}
-\smallskip\label{para:features}\index{features}\index{r0}\index{register move}\index{alignment}\index{little-endian}\index{byte order}\index{postincrement}\index{predecrement}\index{MOVEM}\index{LINK}\index{UNLK}\index{DBNZ}\index{multiply}\index{divide}\index{condition codes}\index{SWAP}\index{CAS}\index{locked bus sequence}\index{interrupt levels}\index{interrupt mask}\index{status stack}\index{instruction queue}\index{loop mode}\index{direct memory access}\index{bus request}\index{bus grant}\index{LOCK}\index{coprocessor}\index{clock}\index{bus cycle}
+\smallskip\label{para:features}\index{features|bold}\index{r0}\index{register move}\index{alignment}\index{little-endian}\index{byte order}\index{postincrement}\index{predecrement}\index{MOVEM}\index{LINK}\index{UNLK}\index{DBNZ}\index{multiply}\index{divide}\index{condition codes}\index{SWAP}\index{CAS}\index{locked bus sequence}\index{interrupts!levels}\index{interrupts!mask}\index{status stack}\index{instruction queue}\index{loop mode}\index{direct memory access}\index{bus request}\index{bus grant}\index{LOCK}\index{coprocessor}\index{clock}\index{bus cycle}
 \def item {\par\noindent\llap{\hbox to:0.25in{\textbullet\hfil}}\ignorespaces}
 \def bullets b {{\set leftskip {0.3in}\set parskip {0pt}\b\par}}
 \bullets{
@@ -116,7 +116,7 @@ access, and a LOCK signal for indivisible sequences
 }}
 \caption{Figure}{1-1}{Block Diagram}\label{fig:blockdiagram}
 
-\para{1.3}{Design Rules}\label{para:designrules}\index{design rules}\index{bus cycle}\index{forms, 16-bit}\index{MOVEM}\index{LINK}\index{UNLK}\index{DBNZ}\index{instruction queue}\index{loop mode}\index{condition codes}\index{multiple-word arithmetic}\index{precise exceptions}\index{demand-paged virtual memory}\index{privileged instructions}\index{ERET}\index{WAIT}\index{system registers}\index{virtualization}\index{N flag}\index{Z flag}
+\para{1.3}{Design Rules}\label{para:designrules}\index{design rules|bold}\index{bus cycle}\index{forms!16-bit}\index{MOVEM}\index{LINK}\index{UNLK}\index{DBNZ}\index{instruction queue}\index{loop mode}\index{condition codes}\index{multiple-word arithmetic}\index{precise exceptions}\index{demand-paged virtual memory}\index{privileged instructions}\index{ERET}\index{WAIT}\index{system registers}\index{virtualization}\index{N flag}\index{Z flag}
 The 48K was designed to run programs written in C under a Unix-like operating system, and every part
 of it answers to that use. Four aims governed the design.
 
@@ -146,7 +146,7 @@ system register, and \tt{ERET}, \tt{WAIT} and the translation buffer instruction
 the user state. No instruction run in the user state reveals what state the processor is in.
 \note{A virtual address that the chip does not implement always faults; it is never ignored.}
 
-\para{1.4}{Signal Description}\label{para:signals}\index{signals}\index{pins}\index{bus signals}
+\para{1.4}{Signal Description}\label{para:signals}\index{signals|bold}\index{pins}\index{bus signals}
 The signals of the 48K are shown grouped by function in Figure \ref{fig:signals}. The arrows show the direction of
 each signal group with respect to the processor. The signal names and the numbers of the pins that carry
 them are listed in Appendix \ref{app:pins}. An active-low signal is asserted at its low level; the signal R/W is
@@ -184,25 +184,25 @@ high for a read. Every output marked three-state floats while another device hol
 }}
 \caption{Figure}{1-2}{Input and Output Signals}\label{fig:signals}
 
-\para{1.4.1}{Address Bus}\label{para:addressbus}\index{address bus}\index{A23-A1}\index{physical address}\index{three-state outputs}
+\para{1.4.1}{Address Bus}\label{para:addressbus}\index{address bus|bold}\index{A23-A1}\index{physical address}\index{three-state outputs}
 The address bus, A23 through A1, carries the physical address of a transfer on twenty-three three-state outputs. The
 bus moves a halfword at a time, so address bit 0 does not leave the chip: it selects between the
 byte strobes. Addresses on the pins are always physical; the translation of a virtual address is
 done on the chip and nothing outside it need know about it.
 
-\para{1.4.2}{Byte Strobes (UDS, LDS)}\label{para:bytestrobes}\index{UDS}\index{LDS}\index{byte strobes}\index{byte access}\index{halfword}\index{upper data strobe}\index{lower data strobe}
+\para{1.4.2}{Byte Strobes (UDS, LDS)}\label{para:bytestrobes}\index{UDS|bold}\index{LDS}\index{byte strobes}\index{byte access}\index{halfword}\index{upper data strobe}\index{lower data strobe}
 The upper data strobe and lower data strobe are three-state outputs that tell memory which half of the
 data bus carries data. A halfword or word access asserts both strobes. A byte access at an even
 address asserts LDS, and the byte travels on D7\textendash{}D0; a byte access at an odd address
 asserts UDS, and the byte travels on D15\textendash{}D8. A word is transferred as two halfword cycles,
 the lower address first. The strobes allow a memory board to decode its bank enables directly.
 
-\para{1.4.3}{Data Bus}\label{para:databus}\index{data bus}\index{D15-D0}\index{byte access}
+\para{1.4.3}{Data Bus}\label{para:databus}\index{data bus|bold}\index{D15-D0}\index{byte access}
 The data bus, D15 through D0, is a 16-bit bidirectional path with three-state outputs. A byte write drives the byte on
 both halves of the bus, so that memory needs no steering; only the strobe tells which half is
 written. A byte read takes the byte from the strobed half.
 
-\para{1.4.4}{Asynchronous Bus Control (AS, R/W, DTACK)}\label{para:buscontrol}\index{AS}\index{address strobe}\index{R/W}\index{read/write signal}\index{DTACK}\index{data transfer acknowledge}\index{asynchronous bus}\index{bus cycle}\index{wait states}\index{clock period}
+\para{1.4.4}{Asynchronous Bus Control (AS, R/W, DTACK)}\label{para:buscontrol}\index{AS|bold}\index{address strobe}\index{R/W}\index{read/write signal}\index{DTACK}\index{data transfer acknowledge}\index{asynchronous bus}\index{bus cycle}\index{wait states}\index{clock period}
 The address strobe AS is an output that tells the system that the address and the status signals are
 valid. The read/write signal R/W is an output that gives the direction of the transfer: high for a
 read, low for a write. The data transfer acknowledge DTACK is an input with which the addressed
@@ -269,7 +269,7 @@ cycle.
 }}}
 \caption{Figure}{1-4}{Read Cycle with One Wait State}\label{fig:waitstate}
 
-\para{1.4.5}{Interrupt Request}\label{para:interruptrequest}\index{IPL2-IPL0}\index{interrupt request}\index{interrupts}\index{interrupt levels}\index{interrupt mask}\index{level 7}\index{CAUSE}\index{interrupt acknowledge}\index{priority encoder}\index{STATUS}
+\para{1.4.5}{Interrupt Request}\label{para:interruptrequest}\index{IPL2-IPL0|bold}\index{interrupts!request}\index{interrupts}\index{interrupts!levels}\index{interrupts!mask}\index{level 7}\index{CAUSE}\index{interrupts!acknowledge}\index{priority encoder}\index{STATUS}
 The three interrupt level inputs, IPL2 through IPL0, carry an encoded level from 0, no request, to 7, the highest; the
 levels are inverted on the pins. The processor samples the inputs each clock period and accepts a
 level when two successive samples agree. A level above the interrupt mask in STATUS is taken between
@@ -279,7 +279,7 @@ every interrupt enters at one vector. A device removes its request when its hand
 device's status register. A system with several devices on one level encodes them with a priority
 encoder.
 
-\para{1.4.6}{Bus Arbitration (BR, BG, BGACK)}\label{para:arbitration}\index{BR}\index{BG}\index{BGACK}\index{bus arbitration}\index{bus request}\index{bus grant}\index{bus grant acknowledge}\index{bus master}\index{direct memory access}\index{locked bus sequence}
+\para{1.4.6}{Bus Arbitration (BR, BG, BGACK)}\label{para:arbitration}\index{BR|bold}\index{BG}\index{BGACK}\index{bus arbitration}\index{bus request}\index{bus grant}\index{bus grant acknowledge}\index{bus master}\index{direct memory access}\index{locked bus sequence}
 A device that is to become bus master, a direct memory access controller or a second processor,
 asserts the bus request BR. The processor answers with the bus grant BG as soon as any locked sequence
 has ended. The device waits for AS to be negated, asserts the bus grant acknowledge BGACK, and drives
@@ -297,18 +297,18 @@ chain of requesters to share one grant without a race. Figure \ref{fig:arbitrati
 }}}
 \caption[Bus Arbitration]{Figure}{1-5}{Bus Arbitration (hatching: not specified; the time axis is not to scale)}\label{fig:arbitration}
 
-\para{1.4.7}{System Control (RESET, HALT, BERR)}\label{para:systemcontrol}\index{RESET}\index{HALT}\index{BERR}\index{bus error}\index{reset}\index{power-up}\index{DTACK}\index{system control signals}
+\para{1.4.7}{System Control (RESET, HALT, BERR)}\label{para:systemcontrol}\index{RESET|bold}\index{HALT}\index{BERR}\index{bus error}\index{reset}\index{power-up}\index{DTACK}\index{system control signals}
 RESET and HALT are inputs. Asserted together they reset the processor, as paragraph \ref{para:reset} describes; the
 system holds them for the power-up time given in the data sheet. HALT asserted alone stops the processor
 at the end of the current bus cycle, or at the end of a locked sequence, with the bus idle and still
 driven; a front panel may use it to step bus cycles. The bus error input BERR, asserted in place of
 DTACK, ends the cycle and raises the bus error exception, code 6.
-\para{1.4.8}{Processor Status (SUP, PRG)}\label{para:processorstatus}\index{SUP}\index{PRG}\index{processor status signals}\index{supervisor state}\index{instruction fetch}
+\para{1.4.8}{Processor Status (SUP, PRG)}\label{para:processorstatus}\index{SUP|bold}\index{PRG}\index{processor status signals}\index{supervisor state}\index{instruction fetch}
 SUP is high when the access is made in the supervisor state, and PRG is high when the access is an
 instruction fetch. Both are valid with the address. External logic can use SUP to keep user programs
 out of a region of the address space, and PRG to refuse an instruction fetch from a device.
 
-\para{1.4.9}{Locked and Word Access (LOCK, WORD)}\label{para:lockword}\index{LOCK}\index{WORD}\index{locked bus sequence}\index{word access}\index{SWAP}\index{CAS}\index{MOVEM}\index{BERR}\index{LW}\index{SW}
+\para{1.4.9}{Locked and Word Access (LOCK, WORD)}\label{para:lockword}\index{LOCK|bold}\index{WORD}\index{locked bus sequence}\index{word access}\index{SWAP}\index{CAS}\index{MOVEM}\index{BERR}\index{LW}\index{SW}
 LOCK is asserted from the address of the first transfer of a \tt{SWAP} or \tt{CAS} instruction to the end of the
 last; each transfer inside the sequence is an ordinary bus cycle. The processor does not grant the
 bus while LOCK is asserted, so no other master can enter the sequence. LOCK is valid with the first
@@ -338,7 +338,7 @@ first and negated when the last ends. A \tt{CAS} that fails ends after the two r
 }}}
 \caption{Figure}{1-6}{Locked Sequence of a \tt{CAS} Instruction That Stores}\label{fig:lockedcas}
 
-\para{1.4.10}{Clock, Power and Reserved Pins}\label{para:clockpower}\index{CLK}\index{clock}\index{power supply}\index{ground pins}\index{reserved pins}\index{coprocessor}\index{coprocessor interface}
+\para{1.4.10}{Clock, Power and Reserved Pins}\label{para:clockpower}\index{CLK|bold}\index{clock}\index{power supply}\index{ground pins}\index{reserved pins}\index{coprocessor}\index{coprocessor interface}
 CLK is a single TTL-level input at 8 megahertz, from which the processor makes its own internal
 phases. Two pins carry the +5 volt supply and two the ground. Two pins are reserved for the
 interface to a coprocessor that will answer the coprocessor instructions of paragraph \ref{para:causes}; on this

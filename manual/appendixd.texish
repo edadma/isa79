@@ -15,7 +15,7 @@ its format, its opcode bits and the flags it affects; the instruction formats; t
 addressing forms; the branch conditions; and the exception vectors. It decides nothing. Where the
 card and a section differ, the section governs.
 
-\para{D.1}{Arrangement of the Card}\label{para:cardarr}\index{quick reference card}\index{reference card}
+\para{D.1}{Arrangement of the Card}\label{para:cardarr}\index{quick reference card|bold}\index{reference card}
 The card is printed on the three pages that follow, each turned a quarter turn, so that the manual
 is read with its top edge to the right. Side 1 (Figure \ref{fig:cardone}) lists the instructions in the order of Section \ref{sec:summary}. Side 2
 (Figure \ref{fig:cardtwo}) gives the 32-bit instruction formats, the opcode maps and the 16-bit forms. Side 3
@@ -328,7 +328,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 24\textendash{}31&\tt{SYSCALL \#n}&n = \{op5[2:0], x, s, d\}\cr
 \noalign{\hrule height:0.5}
 }
-}}\caption{Figure}{D-2}{Card Side 2: Formats, Opcode Maps and 16-Bit Forms}\label{fig:cardtwo}\index{quick reference card}\index{instruction formats}\index{opcode map}\index{forms, 16-bit}\index{quadrants}\index{R format}\index{I format}\index{S format}\index{M format}\index{B format}\index{U format}\index{J format}\index{SYS format}}
+}}\caption{Figure}{D-2}{Card Side 2: Formats, Opcode Maps and 16-Bit Forms}\label{fig:cardtwo}\index{quick reference card}\index{instruction formats}\index{opcode map}\index{forms!16-bit}\index{quadrants}\index{R format}\index{I format}\index{S format}\index{M format}\index{B format}\index{U format}\index{J format}\index{SYS format}}
 \vfill\eject
 
 // ===== Side 3: registers, addressing and exceptions =========================================
@@ -435,5 +435,5 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \qf{12 Trace}{Completing an instruction that began with T = 1.}
 \qf{13 Coprocessor}{Major opcode 28.}
 \qnote{On entry: EPC is loaded; the STATUS stack is pushed; CAUSE is written (and BADVADDR for codes 1 through 6 and 9); the queue is discarded and the vector is fetched. Priority, first wins: reset, interrupt, trace, fetch faults, decode (illegal, coprocessor, privileged, system call, breakpoint), execute (misaligned \tt{JALR}, divide by zero), data access. Reset starts at 0x8000_0000 with S = 1, E = 0, T = 0, mask 7.}
-}}\caption[Card Side 3: Registers, Addressing, Exceptions]{Figure}{D-3}{Card Side 3: Registers, Addressing and Exceptions}\label{fig:cardthree}\index{quick reference card}\index{general registers}\index{system registers}\index{status register}\index{STATUS}\index{addressing modes}\index{branch conditions}\index{exceptions}\index{exception vectors}\index{exception codes}\index{vector addresses}}
+}}\caption[Card Side 3: Registers, Addressing, Exceptions]{Figure}{D-3}{Card Side 3: Registers, Addressing and Exceptions}\label{fig:cardthree}\index{quick reference card}\index{general registers}\index{system registers}\index{status register}\index{STATUS}\index{addressing modes}\index{branch conditions}\index{exceptions}\index{exceptions!vectors}\index{exception codes}\index{vector addresses}}
 \vfill\eject

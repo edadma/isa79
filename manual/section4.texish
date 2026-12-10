@@ -2,8 +2,8 @@
 
 // A row of a summary table: the assembler syntax in typewriter, then the operation and the flags;
 // \mrowp adds the privilege column of the system control table.
-\def mrow a b c {\index{\nth{\seq{\a}}{1}}\tt{\a}&\b&\c\cr}
-\def mrowp a b c d {\index{\nth{\seq{\a}}{1}}\tt{\a}&\b&\c&\d\cr}
+\def mrow a b c {\index{\ttfamily\nth{\split{\nth{\seq{\a}}{1}}{,}}{1}}\tt{\a}&\b&\c\cr}
+\def mrowp a b c d {\index{\ttfamily\nth{\split{\nth{\seq{\a}}{1}}{,}}{1}}\tt{\a}&\b&\c&\d\cr}
 \def nf {\textemdash{}}
 
 // ==========================================================================================
@@ -13,9 +13,9 @@
 \section{4}{Instruction Set Summary}
 \def footline {\footrule{\thepage}}
 
-\opener{4}{Instruction Set Summary}\label{sec:summary}
+\opener{4}{Instruction Set Summary}\label{sec:summary}\index{instruction set|(}
 
-\para{4.1}{Instruction Formats}\label{para:formats}\index{instruction formats}\index{major opcodes}\index{opcode, major}\index{formats, instruction}\index{rd field}\index{rs field}\index{rt field}\index{illegal instruction exception}\index{immediate operands}\index{sign extension}\index{must-be-zero fields}\index{OP}\index{LDX}\index{STX}\index{SHI}\index{SYS}\index{COP}\index{reserved opcodes}\index{major opcode 28}
+\para{4.1}{Instruction Formats}\label{para:formats}\index{instruction formats|bold}\index{major opcodes}\index{opcode!major}\index{formats!instruction}\index{rd field}\index{rs field}\index{rt field}\index{illegal instruction exception}\index{immediate operands}\index{sign extension}\index{must-be-zero fields}\index{OP}\index{LDX}\index{STX}\index{SHI}\index{SYS}\index{COP}\index{reserved opcodes}\index{major opcode 28}
 An instruction is 32 bits or 16 bits long, as paragraph \ref{para:instrlength} describes. Every 32-bit instruction has
 one of the formats of Figure \ref{fig:formats}, named for the way it uses its fields: R, I, S, M, B, U and J, and
 two special cases of R, the SYS format and the coprocessor instruction. All of them put the major
@@ -85,7 +85,7 @@ addressing mode and bits 21:19 for the width. In each, rt, bits 18:15, is the th
 field that an operation does not use must be zero. The two-register operations, \tt{CLZ}, \tt{SEXTB}, \tt{SEXTH},
 \tt{ZEXTB} and \tt{ZEXTH}, require rt = 0.
 
-\italic{I format.}\index{I format}\index{immediate, 17-bit}\index{JALR}\index{LINK}\index{SLLI}\index{SRLI}\index{SRAI} A register, a destination and a 17-bit signed immediate in bits 31:15. The
+\italic{I format.}\index{I format}\index{immediate!17-bit}\index{JALR}\index{LINK}\index{SLLI}\index{SRLI}\index{SRAI} A register, a destination and a 17-bit signed immediate in bits 31:15. The
 immediate-operand ALU instructions, the loads, \tt{JALR} and \tt{LINK} use it. The shift \tt{SHI} divides the field:
 bits 19:15 are the amount, bits 21:20 the kind (0 \tt{SLLI}, 1 \tt{SRLI}, 2 \tt{SRAI}) and bits 31:22 are zero.
 
@@ -112,7 +112,7 @@ where the three register fields would be: rd holds bits 3:0, rs bits 7:4 and rt 
 \italic{Coprocessor.}\index{coprocessor}\index{coprocessor instruction}\index{coprocessor exception} Every major 28 instruction raises the coprocessor exception. Bits 31:7 are free
 for a coprocessor to define.
 
-The 16-bit forms\index{forms, 16-bit}\index{formats, 16-bit}\index{quadrants}\index{op5 field}\index{immediate, 6-bit} of Figure \ref{fig:shortformats} all have the layout of bits 15:0 shown there: a register d in bits
+The 16-bit forms\index{forms!16-bit}\index{formats!16-bit}\index{quadrants}\index{op5 field}\index{immediate!6-bit} of Figure \ref{fig:shortformats} all have the layout of bits 15:0 shown there: a register d in bits
 10:7 and a second register s in bits 14:11, an operation code of five bits, op5, in bits 6:2, and the
 quadrant, bits 1:0, which is 00, 01 or 10. Bit 15, x, selects between a pair of operations or forms
 part of an immediate. A 6-bit immediate is written \tt{\{op5[0], x, s\}}: bit 5 is the low bit of op5,
@@ -130,7 +130,7 @@ bit 4 is bit 15, and bits 3:0 are bits 14:11. Paragraph 4.6 lists every form.
 \caption{Figure}{4-2}{16-Bit Formats}\label{fig:shortformats}
 \vfill\eject
 
-\para{4.2}{Arithmetic and Logical Instructions}\label{para:arithmetic}\index{arithmetic instructions}\index{logical instructions}\index{flags}\index{N flag}\index{Z flag}\index{V flag}\index{C flag}\index{CMP}\index{TST}\index{MV}\index{assembler aliases}\index{compare}\index{test}\index{register move}\index{r0}
+\para{4.2}{Arithmetic and Logical Instructions}\label{para:arithmetic}\index{arithmetic instructions|bold}\index{logical instructions}\index{flags}\index{N flag}\index{Z flag}\index{V flag}\index{C flag}\index{CMP}\index{TST}\index{MV}\index{assembler aliases}\index{compare}\index{test}\index{register move}\index{r0}
 The arithmetic and logical instructions work on 32-bit registers. Table \ref{tab:regarith} lists the register forms,
 all of major opcode 0, and Table \ref{tab:immarith} the forms with an immediate. N, Z, C and V are the flags of the
 status register; a flag column that names N and Z only leaves C and V unchanged, and a dash means no
@@ -201,7 +201,7 @@ after the sign extension. The shift amount of \tt{SLLI}, \tt{SRLI} and \tt{SRAI}
 is formed by \tt{LUI rd, c >> 11} followed by \tt{ORI rd, rd, c \& 0x7FF}. In \tt{ADDPC}, addr is the
 address of the instruction itself.
 
-\para{4.3}{Load and Store Instructions}\label{para:loadstore}\index{load and store instructions}\index{loads}\index{stores}\index{atomic operations}\index{locked bus sequence}\index{frame}\index{stack frame}\index{register list}\index{alignment}
+\para{4.3}{Load and Store Instructions}\label{para:loadstore}\index{load and store instructions|bold}\index{loads}\index{stores}\index{atomic operations}\index{locked bus sequence}\index{frame}\index{stack frame}\index{register list}\index{alignment}
 Table \ref{tab:loadstore} lists the instructions that move data between registers and memory, the register-list
 instruction \tt{MOVEM}, the frame instructions \tt{LINK} and \tt{UNLK}, and the atomic instructions \tt{SWAP} and \tt{CAS}. The
 addressing forms are described in paragraphs \ref{para:regindirect} through \ref{para:pcrelative}. A halfword must be at an even address
@@ -251,7 +251,7 @@ bus sequence. \tt{CAS} sets Z to 1 if it stored and to 0 if not, and leaves N, C
 illegal for it. \tt{LDX} and \tt{STX}, the register-indexed and auto-modify forms, are majors 17 and 21; \tt{SWAP},
 \tt{CAS} and \tt{UNLK} are functions of major 27.
 
-\para{4.4}{Program Control Instructions}\label{para:control}\index{program control instructions}\index{branches}\index{jumps}\index{subroutine call}\index{loop instruction}\index{Bcc}\index{DBNZ}\index{JAL}\index{JALR}\index{J}\index{misaligned exception}\index{delayed branch, none}\index{branch displacement}
+\para{4.4}{Program Control Instructions}\label{para:control}\index{program control instructions|bold}\index{branches}\index{jumps}\index{subroutine call}\index{loop instruction}\index{Bcc}\index{DBNZ}\index{JAL}\index{JALR}\index{J}\index{misaligned exception}\index{delayed branch!none}\index{branch displacement}
 The branches, the loop instruction and the jumps change the program counter, as Table \ref{tab:control} shows. None
 changes the flags, and none is delayed. A branch, \tt{DBNZ} or \tt{JAL} offset counts halfwords from the address
 of the instruction itself; the assembler writes the offset as a distance in bytes. A \tt{JALR} target with
@@ -294,9 +294,9 @@ bits 10:7.
 7&\tt{BEQ}&Z = 1&15&\tt{BLE}&Signed ≤: Z = 1 or N ≠ V\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-6}{Branch Conditions}\label{tab:conditions}\index{branch conditions}\index{conditions, branch}\index{condition field}\index{BRA}\index{BRN}\index{BHI}\index{BLS}\index{BHS}\index{BLO}\index{BNE}\index{BEQ}\index{BVC}\index{BVS}\index{BPL}\index{BMI}\index{BGE}\index{BLT}\index{BGT}\index{BLE}\index{signed comparison}\index{unsigned comparison}\index{compatibility, 68000}
+\caption{Table}{4-6}{Branch Conditions}\label{tab:conditions}\index{branch conditions}\index{conditions!branch}\index{condition field}\index{\ttfamily BRA}\index{\ttfamily BRN}\index{\ttfamily BHI}\index{\ttfamily BLS}\index{\ttfamily BHS}\index{\ttfamily BLO}\index{\ttfamily BNE}\index{\ttfamily BEQ}\index{\ttfamily BVC}\index{\ttfamily BVS}\index{\ttfamily BPL}\index{\ttfamily BMI}\index{\ttfamily BGE}\index{\ttfamily BLT}\index{\ttfamily BGT}\index{\ttfamily BLE}\index{signed comparison}\index{unsigned comparison}\index{compatibility!68000}
 
-\para{4.5}{System Control Instructions}\label{para:system}\index{system control instructions}\index{privileged instructions}\index{privileged instruction exception}\index{major opcode 27}\index{COP}\index{system registers}\index{MFSR}\index{MTSR}\index{XSR}\index{instruction queue}\index{EPC}\index{CAUSE, L bit}\index{WAIT}\index{interrupts}\index{status stack}
+\para{4.5}{System Control Instructions}\label{para:system}\index{system control instructions|bold}\index{privileged instructions}\index{privileged instruction exception}\index{major opcode 27}\index{COP}\index{system registers}\index{MFSR}\index{MTSR}\index{XSR}\index{instruction queue}\index{EPC}\index{CAUSE!L bit}\index{WAIT}\index{interrupts}\index{status stack}
 The instructions of Table \ref{tab:system} are functions of major opcode 27, except \tt{COP}. Those marked privileged
 raise the privileged instruction exception when executed in the user state. \tt{MFSR}, \tt{MTSR} and \tt{XSR} name a
 system register, sr, by the number or the name given in Table \ref{tab:sysregs}.
@@ -329,7 +329,7 @@ discard the instruction queue, so that a change of mode, address space identifie
 in force from the next instruction.
 \note{A write by \tt{MTSR} or \tt{XSR} to a read-only register changes nothing and is not an error.}
 
-\para{4.6}{The 16-Bit Forms}\label{para:short}\index{forms, 16-bit}\index{forms, 16-bit, expansion}\index{quadrants}\index{quadrant 0}\index{quadrant 1}\index{quadrant 2}\index{assembler aliases}\index{uimm5}
+\para{4.6}{The 16-Bit Forms}\label{para:short}\index{forms!16-bit|bold}\index{forms!16-bit!expansion}\index{quadrants}\index{quadrant 0}\index{quadrant 1}\index{quadrant 2}\index{assembler aliases}\index{uimm5}
 Every 16-bit form expands to exactly one 32-bit instruction, given in the last column of the tables
 that follow, and behaves as that instruction does, flags included. The forms are grouped by the
 quadrant of paragraph \ref{para:instrlength}. In these tables d and s name the register fields, bits 10:7 and 14:11, rd
@@ -442,5 +442,5 @@ writes the first, and a disassembler may show either.
 \mrow{LW, SW rd, [r15 + 0\textendash{}124]}{Quadrant 1 \tt{LW}, \tt{SW} (op5 18\textendash{}21, uimm6 < 32)}{\tt{LW}, \tt{SW rd, [r15 + uimm × 4]}}
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{4-13}{Forms with the Same Expansion}\label{tab:sameexp}
+\caption{Table}{4-13}{Forms with the Same Expansion}\label{tab:sameexp}\index{instruction set|)}
 \vfill\eject

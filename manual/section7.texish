@@ -9,13 +9,13 @@
 \section{7}{Instruction Execution Times}
 \def footline {\footrule{\thepage}}
 
-\opener{7}{Instruction Execution Times}\label{sec:timing}
+\opener{7}{Instruction Execution Times}\label{sec:timing}\index{execution times|(}
 
 This section gives the time every instruction takes. Paragraph 7.1 defines the bus cycle and the
 unit in which the times are counted, paragraph \ref{para:loopmode} describes loop mode, and paragraph \ref{para:exectimes} gives
 the times in tables, with the rules for reading them.
 
-\para{7.1}{Bus Cycles and the Instruction Queue}\label{para:buscycles}\index{bus cycle}\index{bus cycles}\index{timing}\index{execution times}\index{clock}\index{clock period}\index{clocks}\index{DTACK}\index{wait states}\index{fetch cycles}\index{data cycles}\index{instruction queue}\index{queue, instruction}\index{instruction fetch}\index{halfword}\index{MOVEM}\index{LINK}\index{UNLK}\index{SWAP}\index{CAS}\index{J}\index{JAL}\index{JALR}\index{ERET}\index{MTSR}\index{XSR}\index{taken branches}\index{execute time}\index{loop mode}
+\para{7.1}{Bus Cycles and the Instruction Queue}\label{para:buscycles}\index{bus cycle|bold}\index{bus cycles}\index{timing}\index{execution times}\index{clock}\index{clock period}\index{clocks}\index{DTACK}\index{wait states}\index{fetch cycles}\index{data cycles}\index{instruction queue}\index{queue!instruction}\index{instruction fetch}\index{halfword}\index{MOVEM}\index{LINK}\index{UNLK}\index{SWAP}\index{CAS}\index{J}\index{JAL}\index{JALR}\index{ERET}\index{MTSR}\index{XSR}\index{taken branches}\index{execute time}\index{loop mode}
 The processor has a 16-bit data bus. A transfer of one halfword or one byte is a \italic{bus cycle},
 and a bus cycle takes 4 clocks when the device answers DTACK in time. At the clock rate of 8 MHz a
 clock is 125 ns and a bus cycle 500 ns. A device that does not answer in time adds whole clocks
@@ -100,7 +100,7 @@ overlaps its own fetch, so that a straight run of instructions of this kind cost
 bus cycle and no more. The execute stage of a load, a store and the other instructions that
 access data is the data access itself, which is already counted in 4 × D, so E is 0.
 
-\para{7.2}{Loop Mode}\label{para:loopmode}\index{loop mode}\index{instruction queue}\index{replayed instructions}\index{Bcc}\index{DBNZ}\index{bus cycles}\index{quadrant 0}\index{forms, 16-bit}\index{timing}
+\para{7.2}{Loop Mode}\label{para:loopmode}\index{loop mode|bold}\index{instruction queue}\index{replayed instructions}\index{Bcc}\index{DBNZ}\index{bus cycles}\index{quadrant 0}\index{forms!16-bit}\index{timing}
 A taken \tt{Bcc} or \tt{DBNZ} to a lower address that the queue holds restarts from the queue. The halfwords
 the queue holds from the target onward are issued again, and the first halfword past them is
 fetched. A halfword issued again from the queue is \italic{replayed}: it costs no bus cycle, so
@@ -139,7 +139,7 @@ Kernel wakeup scan&7&9&4.5&2\cr
 The wakeup scan's load of a word at an offset from a register is a 16-bit instruction: the
 5-bit word offset of quadrant 0 reaches bytes 0 through 124.
 
-\para{7.3}{Execution Times}\label{para:exectimes}\index{execution times}\index{timing}\index{taken branches}\index{loop mode}\index{assembler aliases}\index{MV}\index{CMP}\index{LI}\index{TST}\index{J}\index{JR}\index{CALL}\index{RET}\index{ADD}\index{SUB}\index{ADDI}\index{OR}\index{JAL}\index{JALR}\index{indexed addressing}\index{auto-modify addressing}
+\para{7.3}{Execution Times}\label{para:exectimes}\index{execution times|bold}\index{timing}\index{taken branches}\index{loop mode}\index{assembler aliases}\index{MV}\index{CMP}\index{\ttfamily LI}\index{TST}\index{J}\index{JR}\index{\ttfamily CALL}\index{\ttfamily RET}\index{ADD}\index{SUB}\index{ADDI}\index{OR}\index{JAL}\index{JALR}\index{indexed addressing}\index{auto-modify addressing}
 Tables \ref{tab:timesarith} to \ref{tab:timessys} give the time of every instruction. Each row names the instructions that share a
 time. The columns are:
 
@@ -276,7 +276,7 @@ TLB miss in supervisor mode, nested in a system call&33&130&522&65.25\cr
 Write of 13 bytes, its nested miss included&155&374&1,524&190.5\cr
 \noalign{\hrule height:0.6}
 }}}
-\caption{Table}{7-7}{Exception Paths}\label{tab:excpaths}\index{exceptions, timing}\index{exception paths}\index{interrupt latency}\index{exceptions}
+\caption{Table}{7-7}{Exception Paths}\label{tab:excpaths}\index{exceptions!timing}\index{exceptions!paths}\index{interrupts!latency}\index{exceptions}
 
 The refill takes 14 instructions, of which 12 are 32-bit, and 4 of them move data. The faulting
 instruction's own fetch is not in the figure; it is fetched again after the \tt{ERET}. The general
@@ -290,6 +290,6 @@ pushes and pops are 64 of the 66 data cycles. A \tt{SYSCALL}'s own fetch comes o
 max(8, 0) + 8 = 16 clocks, 2 µs at 8 MHz. The 16-bit \tt{LW r1, [r2 + 4]} takes 1+2 and
 12 clocks. \tt{MOVEM \{r9-r13, pc\}, [r15]+} moves 6 words, so it is 2+12 bus cycles and takes
 8 + 48 = 56 clocks, 7 µs. A 16-bit \tt{ADD} followed by a 32-bit \tt{ADDI} take 4 + 8 = 12
-clocks.
+clocks.\index{execution times|)}
 
 \vfill\eject
