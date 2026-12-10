@@ -7,7 +7,6 @@
 \def qrow p q r s {\p&\q&\r&\s\cr}
 
 \section{7}{Instruction Execution Times}
-\def headline {}
 \def footline {\footrule{\folio}}
 
 \opener{7}{Instruction Execution Times}
@@ -79,8 +78,6 @@ An instruction with no data access has an E of 2 clocks, the length of the 68000
 overlaps its own fetch, so that a straight run of instructions of this kind costs 4 clocks for each
 bus cycle and no more. The execute stage of a load, a store and the other instructions that
 access data is the data access itself, which is already counted in 4 × D, so E is 0.
-
-\def headline {\headrule}
 
 \para{7.2}{Loop Mode}
 A taken Bcc or DBNZ to a lower address that the queue holds restarts from the queue. The halfwords
@@ -275,5 +272,3 @@ max(8, 0) + 8 = 16 clocks, 2 µs at 8 MHz. The 16-bit \tt{LW r1, [r2 + 4]} takes
 clocks.
 
 \vfill\eject
-
-\def headline {\headrule}
