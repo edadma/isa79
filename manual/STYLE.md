@@ -58,6 +58,8 @@ In `manual.texish`:
 
 - `\section{n}{Name}` names the section for the running head and folio and restarts page numbering at
   1; the folio is `n-page`. Appendices use a letter for `n` (`\section{A}{Opcode Map}` gives A-1).
+  It also puts the part's edge index tab on every one of its pages (the index tab key page after the
+  contents shows them all); a section file draws no tab itself.
 - `\opener{n}{Name}` draws the section opener, "SECTION n" and the name between rules. It always
   prints the word SECTION, also for an appendix.
 - `\para{n.m}{Title}`, `\caption{kind}{n}{Title}`, `\tt{text}` (typewriter), `\italic{text}`,

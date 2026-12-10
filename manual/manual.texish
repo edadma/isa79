@@ -38,12 +38,30 @@
 \def secname {}
 \def folio {\secno-\the\pageno}
 \def frontfolio {\roman{\the\pageno}}
-\def headrule {\vbox{\hbox to:\hsize{\hfil\sansbold{7.5}\secname}\vskip 3pt\hrule height:0.6}}
+\def headrule {\setbox headtext \hbox{\sansbold{7.5}\secname}\set headdepth {\dp headtext}\vbox{\hbox to:\hsize{\hfil\copy headtext\thumbtab{\calc{headdepth + 3.6pt}}}\vskip 3pt\hrule height:0.6}}
 \def footrule f {\vbox{\hrule height:0.6\vskip 3pt\hbox to:\hsize{\sansbold{7.5}\doctitle\hfil\sansbold{10}\f}}}
 \def nohead {\def headline {}\def footline {}}
+
+// Edge index tabs. Every page of a section carries a black tab bled off the outer edge, the section
+// number or appendix letter reversed out of it; the tabs step down the edge one slot per part, the
+// eleven slots dividing the text block's height. The running head draws the tab, hung from the end
+// of its line in a box of no size, so it moves nothing on the page.
+\set tabkeys {1 2 3 4 5 6 7 8 A B C}
+\set tabgap {4pt}
+\set tabshow {0.42in}
+\set tabbleed {0.125in}
+\def tabheight {\calc{vsize / 11 - tabgap}}
+// The black tab for key k, standing on its baseline: the part on the page and the bleed beyond it,
+// the key centred on the part that shows.
+\def tabface k {\vrule width:\calc{tabshow + tabbleed} height:\tabheight depth:0pt\kern\calc{-(tabshow + tabbleed)}\vbox to:\tabheight{\vss\hbox to:\tabshow{\hss\textcolor{white}{\sansbold{15}\k}\hss}\vss}}
+// Hang the tab for key k at its slot from a point at the text block's right edge, d above the head's
+// foot: the slot is measured from the body's top edge, headsep below the head.
+\def tabat k d {\rlap{\kern\calc{paperwidth - hoffset - hsize - tabshow}\smash{\lower\calc{\d + headsep + \indexof{\seq{\tabkeys}}{\k} * vsize / 11 - tabgap / 2}\hbox{\tabface{\k}}}}}
+\def thumbtab d {\if {\indexof{\seq{\tabkeys}}{\secno}}\tabat{\secno}{\d}\fi}
+
 // A section's first page carries its opener and no running head; every later page has one, however
-// far the opener's text runs.
-\def bodyhead {\if {\= {\the\pageno} {1}}\else\headrule\fi}
+// far the opener's text runs. Both carry the section's tab.
+\def bodyhead {\if {\= {\the\pageno} {1}}\hbox to:\hsize{\hfil\thumbtab{0pt}}\else\headrule\fi}
 \def section n name {\global\def secno {\n}\global\def secname {\upcase{\name}}\global\set pageno {1}\global\def headline {\bodyhead}}
 
 // ===== Headings ===========================================================================
@@ -376,6 +394,30 @@ Computer Co.
 \tocfig{B-2}{Exception Codes}{B-1}
 \tocfig{C-1}{Pins 1 through 32}{C-2}
 \tocfig{C-2}{Pins 33 through 64}{C-3}
+\par}
+\vfill\eject
+
+// ==========================================================================================
+// Index tab key: every tab in its place at the edge, each part's name in its slot beside it
+// ==========================================================================================
+
+\def headline {\vbox{\hbox to:\hsize{\hfil\sansbold{7.5}INDEX TAB KEY\for\k{\seq{\tabkeys}}{\tabat{\k}{\calc{headkeydepth + 3.6pt}}}}\vskip 3pt\hrule height:0.6}}
+\setbox headtext \hbox{\sansbold{7.5}INDEX TAB KEY}
+\set headkeydepth {\dp headtext}
+// One slot of the text block, the part's name set against its tab and led out to it by a rule.
+\def tabkeyrow kind name {\vbox to:\calc{vsize / 11}{\vss\hbox to:\hsize{\sansbold{8.5}\kind\tocleader\kern 6pt\sansbold{11}\upcase{\name}\rlap{\kern 6pt\raise 3.5pt\hbox{\vrule width:\calc{paperwidth - hoffset - hsize - tabshow - 6pt} height:0.6 depth:0pt}}}\vss}}
+{\set baselineskip {0pt}\set lineskip {0pt}\set lineskiplimit {0pt}\set topskip {0pt}
+\tabkeyrow{SECTION 1}{Introduction}
+\tabkeyrow{SECTION 2}{Programmer's Model}
+\tabkeyrow{SECTION 3}{Data Organization and Addressing}
+\tabkeyrow{SECTION 4}{Instruction Set Summary}
+\tabkeyrow{SECTION 5}{Exception Processing}
+\tabkeyrow{SECTION 6}{Memory Management}
+\tabkeyrow{SECTION 7}{Instruction Execution Times}
+\tabkeyrow{SECTION 8}{Instruction Descriptions}
+\tabkeyrow{APPENDIX A}{Opcode Map}
+\tabkeyrow{APPENDIX B}{Exception Vectors}
+\tabkeyrow{APPENDIX C}{Pin Assignments}
 \par}
 \vfill\eject
 
