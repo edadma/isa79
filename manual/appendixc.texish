@@ -20,7 +20,7 @@ master holds the bus. Pins 20 and 21 are reserved for a coprocessor interface an
 \centerline{\picture width:\hsize height:390 {
   \stroke{black}\nofill\linewidth{0.6}
   \line{170 0 170 384}\line{290 0 290 384}\line{170 0 290 0}
-  \line{170 384 220 384}\line{240 384 290 384}\line{220 384 225 376}\line{240 384 235 376}\line{225 376 235 376}
+  \line{170 384 222 384}\line{238 384 290 384}\arc{230 384 8 180 360}
   \pl{1}{D4}\pl{2}{D3}\pl{3}{D2}\pl{4}{D1}\pl{5}{D0}\pl{6}{AS}\pl{7}{UDS}\pl{8}{LDS}
   \pl{9}{R/W}\pl{10}{DTACK}\pl{11}{BG}\pl{12}{BGACK}\pl{13}{BR}\pl{14}{VCC}\pl{15}{CLK}\pl{16}{GND}
   \pl{17}{HALT}\pl{18}{RESET}\pl{19}{LOCK}\pl{20}{NC}\pl{21}{NC}\pl{22}{BERR}\pl{23}{IPL2}\pl{24}{IPL1}
