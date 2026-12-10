@@ -1,0 +1,232 @@
+module sh.sysl.isa79.ld
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.io.{bytes_reader, bytes_writer}
+import sysl.text.from_utf8_lossy
+import emu.sh.sysl.isa79.emu.{Options, run_image}
+
+// Two of `docs/spec.md` § Round 4's measured figures, reproduced with the instructions themselves:
+// each function is assembled, linked with a driver that calls it, run on the emulator in-process, and
+// charged its clocks as the driver's total less a baseline driver that makes no call. The figures
+// are the spec's "48K + adopted" column: hash 134 clocks, pte_set 104.
+
+// The clocks `--stats` reports for the hosted run of `l`, and the status it exits with.
+private struct Measured
+    clocks: int
+    status: int
+
+private measure(l: Linked) -> Measured
+    var out = bytes_writer()
+    var err = bytes_writer()
+    var input = bytes_reader([])
+    val opts = Options("t.bin", Some(l.base), None, false, false, true, true, 1_000_000, buf())
+    val status = run_image(l.image.view(), opts, &out, &err, &input)
+    val text = from_utf8_lossy(err.view())
+
+    // The report's line is `clocks        196 (estimated; …`: the digits after the word.
+    val b = text.bytes
+    val key = "clocks "
+
+    for i in 0..<b.len
+        if text[i..].starts_with(key) && (i == 0 || b[i - 1] == u8('\n')) then
+            var k = i + key.bytes.len
+
+            while b[k] == u8(' ') do k += 1
+
+            var n = 0
+
+            while b[k] >= u8('0') && b[k] <= u8('9')
+                n = n * 10 + int(b[k] - u8('0'))
+                k += 1
+
+            return Measured(n, status)
+
+    panic(s"no clocks line in:\n${text}")
+
+// The hosted program made of `parts`, entered at `_start`, run.
+private measured(parts: []const string) -> Measured
+    var inputs: Buf[Input] = buf()
+
+    for i in 0..<parts.len do inputs.push(obj_input(s"part${i}.s", parts[i]))
+
+    val l = linked_by(inputs.view(), hosted_map(HOSTED_BASE), LinkOptions(None, Some("_start")))
+
+    measure(l)
+
+// ---- hash, with ROLI ----
+
+val HASH = """
+        .globl hash
+hash:   MV r2, r1
+        LI r1, 0
+        BRA 2f
+1:      ROLI r1, r1, 5
+        XOR r1, r3
+2:      LBU r3, [r2]+
+        BNE 1b
+        JR r14
+"""
+
+val HASH_DRIVER = """
+        .globl _start
+_start: LA r9, s
+        MV r1, r9
+        CALL hash
+        MV r2, r1
+        LI r1, 0
+        SYSCALL
+        .data
+s:      .asciz "nextword"
+"""
+
+val HASH_BASELINE = """
+        .globl _start
+_start: LA r9, s
+        MV r2, r1
+        LI r1, 0
+        SYSCALL
+        .data
+s:      .asciz "nextword"
+"""
+
+// The same hash as it was written without ROLI: the shift pair and an OR.
+val HASH_BEFORE = """
+        .globl hash
+hash:   MV r2, r1
+        LI r1, 0
+        BRA 2f
+1:      MV r4, r1
+        SLLI r1, 5
+        SRLI r4, 27
+        OR r1, r4
+        XOR r1, r3
+2:      LBU r3, [r2]+
+        BNE 1b
+        JR r14
+"""
+
+// The hash of `s` by the definition: rotate left by 5, xor in each byte.
+private reference_hash(s: string) -> u32
+    var h: u32 = 0
+
+    for c in s.bytes do h = (h << 5 | h >> 27) ^ u32(c)
+
+    h
+
+@test
+hash_with_roli_costs_134_clocks()
+    val with = measured([HASH, HASH_DRIVER])
+    val base = measured([HASH_BASELINE])
+
+    assert_eq(with.clocks - base.clocks, 134)
+    // It computes the hash: the status is the low byte of it.
+    assert_eq(with.status, int(reference_hash("nextword") & 0xFF))
+
+@test
+hash_without_roli_costs_184_clocks_and_computes_the_same()
+    val before = measured([HASH_BEFORE, HASH_DRIVER])
+    val with = measured([HASH, HASH_DRIVER])
+    val base = measured([HASH_BASELINE])
+
+    assert_eq(before.clocks - base.clocks, 184)
+    assert_eq(before.status, with.status)
+
+// ---- pte_set, with EXTU, INS and BSET ----
+
+// pte_set(struct pte *p, unsigned pfn, unsigned prot): the entry's pfn is bits 0-19, prot 20-22,
+// valid 23, mod 24, ref 25. It stores the new pfn and prot with valid set and mod and ref clear, and
+// returns 1 when the old entry was valid and modified.
+val PTE_SET = """
+        .globl pte_set
+pte_set: LW r4, [r1]
+        EXTU r6, r4, 24, 1
+        BEQ 1f
+        EXTU r6, r4, 23, 1
+1:      INS r4, r2, 0, 20
+        INS r4, r3, 20, 3
+        LI r7, 23
+        BSET r4, r7
+        INS r4, r0, 24, 1
+        INS r4, r0, 25, 1
+        SW r4, [r1]
+        MV r1, r6
+        JR r14
+"""
+
+// The driver's entry word is `entry`; the call's result and the stored entry are checked against the
+// values pte_set must give, the status being 42 plus the result when the entry is right, 1 plus it
+// when not.
+private pte_driver(entry: string) -> string = s"""
+        .globl _start
+_start: LA r9, pte
+        LI r10, 0x54321
+        LI r11, 3
+        MV r1, r9
+        MV r2, r10
+        MV r3, r11
+        CALL pte_set
+        MV r8, r1
+        LW r4, [r9]
+        LI r5, 0xFCB54321
+        LI r2, 1
+        CMP r4, r5
+        BNE 1f
+        LI r2, 42
+1:      ADD r2, r8
+        LI r1, 0
+        SYSCALL
+        .data
+        .align 4
+pte:    .word ${entry}
+"""
+
+// The baseline is held to the same path through the driver's check: its entry is already the word
+// pte_set must leave, so the `LI r2, 42` after the comparison runs in the baseline as it does with
+// the call. (With the entry unchanged the comparison fails and that 32-bit LI is skipped, which would
+// add its 8 clocks to the function's.)
+val PTE_BASELINE = """
+        .globl _start
+_start: LA r9, pte
+        LI r10, 0x54321
+        LI r11, 3
+        MV r8, r1
+        LW r4, [r9]
+        LI r5, 0xFCB54321
+        LI r2, 1
+        CMP r4, r5
+        BNE 1f
+        LI r2, 42
+1:      ADD r2, r8
+        LI r1, 0
+        SYSCALL
+        .data
+        .align 4
+pte:    .word 0xFCB54321
+"""
+
+// Valid and referenced, not modified: the call returns 0.
+val PTE_CLEAN = "0xFE000000 | (1 << 25) | (1 << 23) | (5 << 20) | 0x12345"
+
+// Valid, modified and referenced: the call returns 1.
+val PTE_DIRTY = "0xFE000000 | (1 << 25) | (1 << 24) | (1 << 23) | (5 << 20) | 0x12345"
+
+// Modified but not valid: the call returns 0, and the new entry is valid all the same.
+val PTE_DIRTY_INVALID = "0xFE000000 | (1 << 25) | (1 << 24) | (5 << 20) | 0x12345"
+
+@test
+pte_set_with_ext_ins_and_bset_costs_104_clocks()
+    val with = measured([PTE_SET, pte_driver(PTE_CLEAN)])
+    val base = measured([PTE_BASELINE])
+
+    assert_eq(with.clocks - base.clocks, 104)
+    // The entry came out as 0xFCB54321 and the call returned 0.
+    assert_eq(with.status, 42)
+
+@test
+pte_set_returns_1_for_a_valid_modified_entry_and_stores_the_same_entry()
+    assert_eq(measured([PTE_SET, pte_driver(PTE_DIRTY)]).status, 43)
+
+@test
+pte_set_returns_0_for_a_modified_entry_that_is_not_valid()
+    assert_eq(measured([PTE_SET, pte_driver(PTE_DIRTY_INVALID)]).status, 42)
