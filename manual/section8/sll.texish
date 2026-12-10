@@ -1,5 +1,5 @@
 \regop{SLL}{Shift Left Logical}
-  {Destination \larrow{} Source1 shifted left by Source2}{rs << rt[4:0]}
+  {Destination \larrow{} Source\textsub{1} shifted left by Source\textsub{2}}{rs << rt[4:0]}
   {Shifts the first source operand left by the number of bits given in the low 5 bits of the
    second source operand, 0 to 31, filling the vacated low bits with zeros, and stores the result in
    the destination register. N and Z are set according to the result. C is the last bit shifted

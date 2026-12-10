@@ -1,5 +1,5 @@
 \regop{MUL}{Multiply}
-  {Destination \larrow{} low 32 bits of Source1 × Source2}{(rs × rt)[31:0]}
+  {Destination \larrow{} low 32 bits of Source\textsub{1} × Source\textsub{2}}{(rs × rt)[31:0]}
   {Multiplies the source operands and stores the low 32 bits of the product in the destination
    register. The low 32 bits are the same whether the operands are taken as signed or unsigned
    numbers. N and Z are set according to the stored result. V and C are not affected, and no

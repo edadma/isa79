@@ -29,7 +29,7 @@
 \def sansblack s {\font noto \s black\sffamily}
 \def tt t {\mono{\t}}
 \def doctitle {48K 32-BIT MICROPROCESSOR PROGRAMMER'S REFERENCE MANUAL}
-\def larrow {←}
+\def larrow {$\leftarrow$}
 
 // ===== Running heads and feet =============================================================
 // Each is ONE line: a newline would set a space against the edge.
