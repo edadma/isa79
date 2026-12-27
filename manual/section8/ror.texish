@@ -1,5 +1,5 @@
 \regop{ROR}{Rotate Right}
-  {Destination \larrow{} Source\textsub{1} rotated right by Source\textsub{2}}{rs rotated right by rt[4:0]}
+  {Destination \larrow{} Source\textsubscript{1} rotated right by Source\textsubscript{2}}{rs rotated right by rt[4:0]}
   {Rotates\index{rotate} the first source operand right by the number of bits given in the low 5 bits of the
    second source operand, and stores the result in the destination register. Each bit shifted out
    of bit 0 re-enters at bit 31. A count of 32 or more is taken modulo 32, and a count of 0, 32, 64

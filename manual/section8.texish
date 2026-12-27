@@ -24,14 +24,14 @@ Figure \ref{fig:descformat} shows the entries of a page, marked on the page of \
 \set tearx {5.5in}
 \def calloutarrow {\raise 0.5pt\hbox{\picture width:5 height:4 {\nostroke\fill{black}\polygon{0 0 5 2 0 4}}}}
 \def callout t {\hbox to:\calloutw{\sansreg{6}\t\hskip 4pt\leaders\hbox{\vrule width:1 height:2.8 depth:-2.3}{0pt plus 1fil}\calloutarrow\hskip 8pt}}
-\def samplerow body {\vtop{\set hsize {\calc{hsize + 8pt}}\set leftskip {\calc{labelw + 8pt}}\set parskip {0pt}
+\def samplerow body {\vtop{\set hsize = {hsize + 8pt}\set leftskip = {labelw + 8pt}\set parskip {0pt}
   \def entry label {\noindent\llap{\hbox to:\labelw{\sansbold{9}\label\hfil}}\ignorespaces}\body}}
-\def tear h {\curveto{\calc{tearx - 10} \calc{\h * 0.8} \calc{tearx + 12} \calc{\h * 0.6} \calc{tearx - 2} \calc{\h * 0.45}}\curveto{\calc{tearx - 12} \calc{\h * 0.3} \calc{tearx + 8} \calc{\h * 0.15} \calc{tearx + 3} 0}}
+\def tear h= {\curveto{(tearx - 10, h * 0.8) (tearx + 12, h * 0.6) (tearx - 2, h * 0.45)}\curveto{(tearx - 12, h * 0.3) (tearx + 8, h * 0.15) (tearx + 3, 0)}}
 
 \setbox descsample \vbox{\halign{#&#\cr
-\callout{INSTRUCTION MNEMONIC AND NAME}&\samplerow{\hbox to:\calc{hsize - 8pt}{\hskip 8pt\sansbold{20}ADD\hskip 1.2in\sansbold{13}Add\hfil}\vskip 3pt\hrule height:2}\cr
+\callout{INSTRUCTION MNEMONIC AND NAME}&\samplerow{\hbox to:{hsize - 8pt}{\hskip 8pt\sansbold{20}ADD\hskip 1.2in\sansbold{13}Add\hfil}\vskip 3pt\hrule height:2}\cr
 \noalign{\vskip 4pt}
-\callout{OPERATION, IN WORDS AND AS A FORMULA}&\samplerow{\operation{Destination \larrow{} Source\textsub{1} + Source\textsub{2}}{rd \larrow{} rs + rt}}\cr
+\callout{OPERATION, IN WORDS AND AS A FORMULA}&\samplerow{\operation{Destination \larrow{} Source\textsubscript{1} + Source\textsubscript{2}}{rd \larrow{} rs + rt}}\cr
 \noalign{\vskip 7pt}
 \callout{EACH FORM THE ASSEMBLER READS}&\samplerow{\syntax{\form{ADD rd, rs, rt}{32-bit form}\form{ADD rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs}}\form{MV rd, rs}{16-bit form: \tt{rd \larrow{} rs + r0}}}}\cr
 \noalign{\vskip 7pt}
@@ -48,16 +48,16 @@ Figure \ref{fig:descformat} shows the entries of a page, marked on the page of \
 \callout{ASSEMBLED EXAMPLES, IN HEXADECIMAL}&\samplerow{\examples{\exaddlong}}\cr
 \noalign{\vskip 8pt}}}
 \set sampleht {\ht descsample}\set sampledp {\dp descsample}
-\set sampleh {\calc{sampleht + sampledp}}
+\set sampleh = {sampleht + sampledp}
 
 \medskip
 \centerline{\picture width:\hsize height:\sampleh {
   \group{
-    \clip{\path{\moveto{0 0}\lineto{0 \sampleh}\lineto{\tearx \sampleh}\tear{\sampleh}\close}}
-    \at anchor:northwest {0 \sampleh}{\box descsample}}
+    \clip{\path{\moveto{0 0}\lineto{0 \sampleh}\lineto{\tearx \sampleh}\tear{sampleh}\close}}
+    \at anchor:above-left {0 \sampleh}{\box descsample}}
   \stroke{black}\nofill\linewidth{0.6}
-  \line{\calloutw 0 \calloutw \sampleh}\line{\calloutw 0 \calc{tearx + 3} 0}
-  \path{\moveto{\tearx \sampleh}\tear{\sampleh}}
+  \line{\calloutw 0 \calloutw \sampleh}\line{(calloutw, 0) (tearx + 3, 0)}
+  \path{\moveto{\tearx \sampleh}\tear{sampleh}}
 }}
 \caption{Figure}{8-1}{Instruction Description Format}\label{fig:descformat}
 
@@ -65,7 +65,7 @@ Figure \ref{fig:descformat} shows the entries of a page, marked on the page of \
 Table \ref{tab:notation} gives the symbols used in the operation formulas and the register and field names.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\widetable{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}SYMBOL}&{\sansbold{7.5}MEANING}&{\sansbold{7.5}NOTE}\cr
 \noalign{\hrule height:0.6}

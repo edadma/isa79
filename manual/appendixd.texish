@@ -37,7 +37,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \def qfont {\font noto 5.8 regular\set baselineskip {6.9}}
 \def qh t {{\sansbold{4.6}\t}}
 \def qc {\vrule\strut\hskip 2pt}
-\def qbits n {\calc{floor(\n / 16) % 2}\calc{floor(\n / 8) % 2}\calc{floor(\n / 4) % 2}\calc{floor(\n / 2) % 2}\calc{\n % 2}}
+\def qbits n= {\the{floor(n / 16) % 2}\the{floor(n / 8) % 2}\the{floor(n / 4) % 2}\the{floor(n / 2) % 2}\the{n % 2}}
 \def qaff {\textbullet{}}
 \def qclr {0}
 \def qkeep {\textendash{}}
@@ -51,9 +51,9 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 \def qcas {\qkeep&\qaff&\qkeep&\qkeep}
 \def qrest {R&R&R&R}
 \def qstat {‡&‡&‡&‡}
-\def qr m f mj fn op fl {\tt{\m}&\f&\tt{\qbits{\mj}}&\tt{\qbits{\fn}}&\op&\fl\cr}
-\def qi m f mj op fl {\tt{\m}&\f&\tt{\qbits{\mj}}&\textendash{}&\op&\fl\cr}
-\def qx m f mj fx op fl {\tt{\m}&\f&\tt{\qbits{\mj}}&\tt{\fx}&\op&\fl\cr}
+\def qr m f mj fn op fl {\tt{\m}&\f&\tt{\qbits{mj}}&\tt{\qbits{fn}}&\op&\fl\cr}
+\def qi m f mj op fl {\tt{\m}&\f&\tt{\qbits{mj}}&\textendash{}&\op&\fl\cr}
+\def qx m f mj fx op fl {\tt{\m}&\f&\tt{\qbits{mj}}&\tt{\fx}&\op&\fl\cr}
 \def qtitle t {\par\vskip 3pt\noindent{\sansbold{6}\t}\par\vskip 1pt\hrule height:0.5\vskip 1pt}
 \def qsub t {\par\vskip 2pt\noindent{\sansbold{5}\t}\par\vskip 0.5pt}
 \def qf f t {\par\noindent{\sansbold{5}\f}\hskip 3pt\t\par}
@@ -218,7 +218,7 @@ marks the flags that \tt{ERET} restores from the status register stack, and the 
 
 // Bit diagrams at the size of the card: the cells of Section 4's figures, drawn narrower, with
 // smaller labels. The macros of manual.texish are restated here with the sizes changed.
-\def qsmall {\set cw {6.1}\def fieldlabel n {{\sansreg{4.4}\n}}\def bitnum k {\at anchor:south {\calc{(bitw - 1 - \k) * cw + cw / 2} 19}{{\sansreg{4}\k}}}\def bitfixed b v {\rect{\calc{(bitw - 1 - \b) * cw} 0 \cw 16}\at anchor:center {\calc{(bitw - 1 - \b) * cw + cw / 2} 8}{{\sansbold{5.2}\v}}\bitnum{\b}}\def bitfield hi lo name {\rect{\calc{(bitw - 1 - \hi) * cw} 0 \calc{(\hi - \lo + 1) * cw} 16}\if {\< {\calc{\hi - \lo}} {2}}\at anchor:north {\calc{(bitw - 1 - \hi + (\hi - \lo + 1) / 2) * cw} -2}{{\sansreg{4.4}\name}}\else\at anchor:center {\calc{(bitw - \hi - 1 + (\hi - \lo + 1) / 2) * cw} 8}{\fieldlabel{\name}}\fi\for\bk{\range{\lo}{\hi}}{\bitnum{\bk}}}}
+\def qsmall {\keep\set cw {6.1}\keep\def fieldlabel n {{\sansreg{4.4}\n}}\keep\def bitnum k= {\at anchor:below {((bitw - 1 - k) * cw + cw / 2, 19)}{{\sansreg{4}\k}}}\keep\def bitfixed b= v {\rect{((bitw - 1 - b) * cw, 0) cw 16}\at anchor:center {((bitw - 1 - b) * cw + cw / 2, 8)}{{\sansbold{5.2}\v}}\bitnum{b}}\keep\def bitfield hi= lo= name {\rect{((bitw - 1 - hi) * cw, 0) {cw * (hi - lo + 1)} 16}\if {hi - lo < 2}\at anchor:above {((bitw - 1 - hi + (hi - lo + 1) / 2) * cw, -2)}{{\sansreg{4.4}\name}}\else\at anchor:center {((bitw - hi - 1 + (hi - lo + 1) / 2) * cw, 8)}{\fieldlabel{\name}}\fi\for\bk{\range{\lo}{\hi}}{\bitnum{bk}}}}
 \def qdia t d {\par\vskip 1.5pt\noindent{\sansbold{4.6}\t}\par\vskip 0.5pt{\qsmall\noindent\d}\par}
 
 \cardside{2}{FORMATS, OPCODE MAPS, 16-BIT FORMS}{\hbox{\vtop{\hsize 198pt

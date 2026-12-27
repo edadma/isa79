@@ -15,16 +15,16 @@ physical byte k. Addresses 0x8100_0000 through 0xFFFF_FFFF always raise the prot
 address bits the processor does not implement are never silently ignored.
 
 \medskip
-\def lab x y t {\at anchor:west {\x \y}{{\sansreg{6.5}\t}}}
+\def lab x y t {\at anchor:left {\x \y}{{\sansreg{6.5}\t}}}
 \centerline{\picture width:\hsize height:150 {
   \stroke{black}\nofill\linewidth{0.6}
   \rect{150 100 140 40}
   \rect{150 55 140 45}
   \rect{150 10 140 45}
-  \at anchor:east {144 140}{{\sansreg{6.5}0xFFFF_FFFF}}
-  \at anchor:east {144 100}{{\sansreg{6.5}0x8100_0000}}
-  \at anchor:east {144 55}{{\sansreg{6.5}0x8000_0000}}
-  \at anchor:east {144 10}{{\sansreg{6.5}0x0000_0000}}
+  \at anchor:right {144 140}{{\sansreg{6.5}0xFFFF_FFFF}}
+  \at anchor:right {144 100}{{\sansreg{6.5}0x8100_0000}}
+  \at anchor:right {144 55}{{\sansreg{6.5}0x8000_0000}}
+  \at anchor:right {144 10}{{\sansreg{6.5}0x0000_0000}}
   \at anchor:center {220 120}{{\sansreg{6.5}ALWAYS RAISES PROTECTION}}
   \at anchor:center {220 78}{{\sansreg{6.5}KERNEL WINDOW}}
   \at anchor:center {220 32}{{\sansreg{6.5}TRANSLATED BY THE TLB}}

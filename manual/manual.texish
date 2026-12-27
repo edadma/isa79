@@ -15,12 +15,28 @@
 \use{base}
 \use{document}
 \use{timing}
-\def timinglabelfont {\sffamily}
-\geometry paper:letter left:1.1in right:1.1in top:1in bottom:1in headsep:0.3in footskip:0.45in
+// The timing diagrams of Sections 1 and 7: every label column alike, a letter of a wave half a period.
+\set timinglabelwidth {62pt}
+\set timinglabelsep {6pt}
+\set timingrowheight {10pt}
+\set timingrowgap {9pt}
+\set timingstep {0.5}
+\set timingrule {0.8pt}
+\set timingslope {3pt}
+\set timingfill {white}
+\set timinghatchgap {3pt}
+\set timingheadsize {4pt}
+\def timinglabelstyle {\sffamily\fontsize{8pt}}
+\def timingvaluestyle {\ttfamily\fontsize{7pt}}
+\def timingperiodstyle {\fontsize{7pt}}
+\def timingarrowstyle {\fontsize{7pt}}
+\geometry paper:letter left:1.1in right:1.1in top:1in bottom:1in headsep:0.3in footskip:43.4pt
 \set parindent {0}
 \set parskip {6pt plus 1pt}
-\set baselineskip {12.5}
+\set baselineskip {12}
 \set raggedbottom {1}
+// Code and hexadecimal addresses are never broken, so a line before one may be loose.
+\set hbadness {3500}
 \font noto 10 regular
 
 \include{formats.texish}
@@ -37,16 +53,19 @@
 // NOTE and CAUTION: the word centred in bold sans between two rules, the text beneath it. The box is a
 // \vbox, so it never breaks across a page, and its measure is the line less the left skip in force, so
 // on an instruction page it stands in the text column.
-\def notebox head t {\par\medskip\set notew {\calc{hsize - leftskip}}\hbox to:\hsize{\kern\calc{leftskip}\vbox{\set hsize {\notew}\set leftskip {0pt}\hrule height:0.6\vskip 3pt\centerline{\sansbold{8.5}\head}\vskip 2pt\noindent\hskip 1.5em\t\par\vskip 3pt\hrule height:0.6}}\medskip}
+\def notebox head t {\par\medskip\set notew = {hsize - leftskip}\hbox to:\hsize{\hskip {leftskip}\vbox{\set hsize {\notew}\set leftskip {0pt}\hrule height:0.6\vskip 3pt\centerline{\sansbold{8.5}\head}\vskip 2pt\noindent\hskip 1.5em\t\par\vskip 3pt\hrule height:0.6}}\medskip}
 \def note t {\notebox{NOTE}{\t}}
 \def caution t {\notebox{CAUTION}{\t}}
+
+// A table a little wider than the text block, centred, so that it stands out into both margins alike.
+\def widetable t {\hbox to:\hsize{\hss\t\hss}}
 
 // Table footnotes. \tabmark{a} is the raised marker in a cell. \notedtable{table}{notes} builds the
 // table's box (the \vbox of the \halign), measures it, and sets the notes under it in a box of the
 // table's own width, the two centred together; each note is \tablenote{a}{text}, in small type with its
 // marker hung at the left. The letters are written out, a first, so they restart in every table.
 \def tabmark m {\raise 2.5pt\hbox{\font noto 6 regular\m}}
-\def tablenote m t {\par\vskip 3pt\hbox to:\hsize{\font noto 7 regular\set baselineskip {9}\hbox to:1.2em{\tabmark{\m}\hfil}\vtop{\set hsize {\calc{hsize - 1.2em}}\noindent\t\par}}}
+\def tablenote m t {\par\vskip 3pt\hbox to:\hsize{\font noto 7 regular\set baselineskip {9}\hbox to:1.2em{\tabmark{\m}\hfil}\vtop{\set hsize = {hsize - 1.2em}\noindent\t\par}}}
 \def notedtable tbl notes {\setbox tablebox \vbox{\tbl}\centerline{\vbox{\copy tablebox\set hsize {\wd tablebox}\notes}}}
 
 // ===== Running heads and feet =============================================================
@@ -55,9 +74,9 @@
 \def secno {}
 \def secname {}
 \def thepage {\roman{\the\pageno}}
-\def headrule {\setbox headtext \hbox{\sansbold{7.5}\secname}\set headdepth {\dp headtext}\vbox{\hbox to:\hsize{\hfil\copy headtext\thumbtab{\calc{headdepth + 3.6pt}}}\vskip 3pt\hrule height:0.6}}
+\def headrule {\setbox headtext \hbox{\sansbold{7.5}\secname}\set headdepth {\dp headtext}\vbox{\hbox to:\hsize{\hfil\copy headtext\thumbtab{headdepth + 3.6pt}}\vskip 3pt\hrule height:0.6}}
 \def footrule f {\vbox{\hrule height:0.6\vskip 3pt\hbox to:\hsize{\sansbold{7.5}\doctitle\hfil\sansbold{10}\f}}}
-\def nohead {\def headline {}\def footline {}}
+\def nohead {\keep\def headline {}\keep\def footline {}}
 
 // Edge index tabs. Every page of a section carries a black tab bled off the outer edge, the section
 // number or appendix letter reversed out of it; the tabs step down the edge one slot per part, the
@@ -68,19 +87,19 @@
 \set tabgap {4pt}
 \set tabshow {0.42in}
 \set tabbleed {0.125in}
-\def tabheight {\calc{vsize / tabcount - tabgap}}
+\def tabheight {\the{vsize / tabcount - tabgap}}
 // The black tab for key k, standing on its baseline: the part on the page and the bleed beyond it,
 // the key centred on the part that shows.
-\def tabface k {\vrule width:\calc{tabshow + tabbleed} height:\tabheight depth:0pt\kern\calc{-(tabshow + tabbleed)}\vbox to:\tabheight{\vss\hbox to:\tabshow{\hss\textcolor{white}{\sansbold{15}\k}\hss}\vss}}
+\def tabface k {\vrule width:{tabshow + tabbleed} height:\tabheight depth:0pt\kern {-(tabshow + tabbleed)}\vbox to:\tabheight{\vss\hbox to:\tabshow{\hss\textcolor{white}{\sansbold{15}\k}\hss}\vss}}
 // Hang the tab for key k at its slot from a point at the text block's right edge, d above the head's
 // foot: the slot is measured from the body's top edge, headsep below the head.
 \def tabbox k {\hbox{\tabface{\k}}}
-\def tabat k d {\rlap{\kern\calc{paperwidth - hoffset - hsize - tabshow}\smash{\lower\calc{\d + headsep + \indexof{\seq{\tabkeys}}{\k} * vsize / tabcount - tabgap / 2}\tabbox{\k}}}}
-\def thumbtab d {\if {\indexof{\seq{\tabkeys}}{\secno}}\tabat{\secno}{\d}\fi}
+\def tabat k d= {\rlap{\kern {paperwidth - hoffset - hsize - tabshow}\smash{\lower {d + headsep + indexof(\seq{\tabkeys}, k) * vsize / tabcount - tabgap / 2}\tabbox{\k}}}}
+\def thumbtab d= {\if {indexof(\seq{\tabkeys}, secno)}\tabat{\secno}{d}\fi}
 
 // A section's first page carries its opener and no running head; every later page has one, however
 // far the opener's text runs. Both carry the section's tab.
-\def bodyhead {\if {\= {\the\pageno} {1}}\hbox to:\hsize{\hfil\thumbtab{0pt}}\else\headrule\fi}
+\def bodyhead {\if {pageno = 1}\hbox to:\hsize{\hfil\thumbtab{0pt}}\else\headrule\fi}
 \def section n name {\global\def secno {\n}\global\def secname {\upcase{\name}}\global\set pageno {1}\global\def thepage {\secno-\the\pageno}\global\def headline {\bodyhead}}
 
 // ===== Headings ===========================================================================
@@ -88,18 +107,18 @@
 // A paragraph heading in the period's decimal numbering: "2.1 INTRODUCTION". It makes its number
 // the one a following \label binds, and files itself into the contents list "toc" at the level its
 // number's depth gives (2 for 6.3, 3 for 1.4.1), so the entry learns the page the heading lands on.
-\def para n t {\set currentlabel {\n}\set currentlabeltype {Paragraph}\set currentlabelname {\t}\par\medskip\noindent{\sansbold{10}\hbox to:0.45in{\n\hfil}\addcontentsline{toc}{\size{\split{\n}{.}}}{\n}{\t}\upcase{\t}}\par\nobreak\noindent}
+\def para n t {\keep\set currentlabel {\n}\keep\set currentlabeltype {Paragraph}\keep\set currentlabelname {\t}\par\medskip\noindent{\sansbold{10}\hbox to:0.45in{\n\hfil}\addcontentsline{toc}{\size{\split{\n}{.}}}{\n}{\t}\upcase{\t}}\par\nobreak\noindent}
 
 // A section or appendix opener: the kind and number, then the name, centred between rules. The
 // number is the one a following \label binds, and the opener files a level-1 entry into "toc".
-\def openerof kind n t {\set currentlabel {\n}\set currentlabeltype {\kind}\set currentlabelname {\t}\hrule height:2\vskip 16pt\centerline{\sansbold{13}\kind{} \n}\addcontentsline{toc}{1}{\n}{\t}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule height:0.6\vskip 14pt}
+\def openerof kind n t {\keep\set currentlabel {\n}\keep\set currentlabeltype {\kind}\keep\set currentlabelname {\t}\hrule height:2\vskip 16pt\centerline{\sansbold{13}\kind{} \n}\addcontentsline{toc}{1}{\n}{\t}\vskip 6pt\centerline{\sansbold{17}\upcase{\t}}\vskip 12pt\hrule height:0.6\vskip 14pt}
 \def opener n t {\openerof{SECTION}{\n}{\t}}
 \def appendixopener n t {\openerof{APPENDIX}{\n}{\t}}
 
 // A caption, "Figure 6-1. Address Map": the kind (Figure or Table), the number and the title. The
 // number is the one a following \label binds, and the caption files itself into "lof" (a figure) or
 // "lot" (a table) under the optional short title, or the title when none is given.
-\def caption [short:] kind n t {\set currentlabel {\n}\set currentlabeltype {\kind}\set currentlabelname {\t}\par\nobreak\smallskip\centerline{\sansbold{8.5}\kind{} \n. \t\addcontentsline{\if {\= {\kind} {Figure}}lof\else lot\fi}{1}{\n}{\if {\short}\short\else\t\fi}}\medskip}
+\def caption [short:] kind n t {\keep\set currentlabel {\n}\keep\set currentlabeltype {\kind}\keep\set currentlabelname {\t}\par\nobreak\smallskip\centerline{\sansbold{8.5}\kind{} \n. \t\addcontentsline{\if {kind = "Figure"}lof\else lot\fi}{1}{\n}{\if {given(short)}\short\else\t\fi}}\medskip}
 
 // ===== Instruction formats ================================================================
 // formats.texish defines each format as \bitformat{width}{cells}; the cells are \bitfield{hi}{lo}
@@ -108,14 +127,14 @@
 \set cw {11}
 \set bitw {32}
 \def fieldlabel n {{\sansreg{7}\n}}
-\def bitnum k {\at anchor:south {\calc{(bitw - 1 - \k) * cw + cw / 2} 19}{{\sansreg{5.5}\k}}}
-\def bitfixed b v {\rect{\calc{(bitw - 1 - \b) * cw} 0 \cw 16}\at anchor:center {\calc{(bitw - 1 - \b) * cw + cw / 2} 8}{{\sansbold{8}\v}}\bitnum{\b}}
-\def bitfield hi lo name {\rect{\calc{(bitw - 1 - \hi) * cw} 0 \calc{(\hi - \lo + 1) * cw} 16}\if {\< {\calc{\hi - \lo}} {2}}\at anchor:north {\calc{(bitw - 1 - \hi + (\hi - \lo + 1) / 2) * cw} -2}{{\sansreg{5.5}\name}}\else\at anchor:center {\calc{(bitw - \hi - 1 + (\hi - \lo + 1) / 2) * cw} 8}{\fieldlabel{\name}}\fi\for\bk{\range{\lo}{\hi}}{\bitnum{\bk}}}
-\def bitformat w cells {\set bitw {\w}\picture width:\calc{\w * cw} height:26 {\stroke{black}\nofill\linewidth{0.6}\cells}}
+\def bitnum k= {\at anchor:below {((bitw - 1 - k) * cw + cw / 2, 19)}{{\sansreg{5.5}\k}}}
+\def bitfixed b= v {\rect{((bitw - 1 - b) * cw, 0) cw 16}\at anchor:center {((bitw - 1 - b) * cw + cw / 2, 8)}{{\sansbold{8}\v}}\bitnum{b}}
+\def bitfield hi= lo= name {\rect{((bitw - 1 - hi) * cw, 0) {cw * (hi - lo + 1)} 16}\if {hi - lo < 2}\at anchor:above {((bitw - 1 - hi + (hi - lo + 1) / 2) * cw, -2)}{{\sansreg{5.5}\name}}\else\at anchor:center {((bitw - hi - 1 + (hi - lo + 1) / 2) * cw, 8)}{\fieldlabel{\name}}\fi\for\bk{\range{\lo}{\hi}}{\bitnum{bk}}}
+\def bitformat w= cells {\set bitw {\w}\picture width:{w * cw} height:26 cut:8 {\stroke{black}\nofill\linewidth{0.6}\cells}}
 
 // A worked example from formats.texish, as one row of the examples table: the assembly, its
 // encoding, and the instruction a 16-bit form stands for.
-\def example asm hex exp {\tt{\asm}&\tt{\hex}&\if {\exp}\tt{\exp}\else\textemdash\fi\cr}
+\def example asm hex exp {\tt{\asm}&\tt{\hex}&\if {given(exp)}\tt{\exp}\else\textemdash\fi\cr}
 
 // A ruled table cell template: a rule, the entry with 6pt either side, a strut in every column.
 \def ruled {\vrule\strut\hskip 6pt}
@@ -126,8 +145,8 @@
 // 1, so the B's top, middle and bottom strokes are the first, third and fifth bars whole, and
 // the second and fourth bars are the stem and the bowls. The lower bowl is the wider. The
 // counters wind against the outline, so they are holes in it; the stripes are a clip.
-\def bittylogo s {\picture width:\calc{\s * 11.75 / 14} height:\s {
-  \scale{\calc{\s / 14} \calc{\s / 14}}
+\def bittylogo s= {\picture width:{s * 11.75 / 14} height:\s {
+  \scale{{s / 14} {s / 14}}
   \nostroke\fill{black}
   \clip{
     \moveto{0 0}\lineto{12 0}\lineto{12 2}\lineto{0 2}\close
@@ -157,25 +176,25 @@
 // ==========================================================================================
 
 \nohead
-\picture width:\hsize height:9in {
+\picture width:\hsize height:9in cut:1.1in {
   \nostroke\fill{#C4511F}
   \rect{-1.1in 3.55in 8.5in 2.6in}
-  \at anchor:west {-0.06in 4.85in}{{\textcolor{white}{\sansblack{150}48K}}}
-  \at anchor:east {6.3in 5.45in}{{\textcolor{white}{\sansbold{22}32-BIT}}}
-  \at anchor:east {6.3in 4.95in}{{\textcolor{white}{\sansbold{22}MICRO-}}}
-  \at anchor:east {6.3in 4.45in}{{\textcolor{white}{\sansbold{22}PROCESSOR}}}
+  \at anchor:left {-0.06in 4.85in}{{\textcolor{white}{\sansblack{150}48K}}}
+  \at anchor:right {6.3in 5.45in}{{\textcolor{white}{\sansbold{22}32-BIT}}}
+  \at anchor:right {6.3in 4.95in}{{\textcolor{white}{\sansbold{22}MICRO-}}}
+  \at anchor:right {6.3in 4.45in}{{\textcolor{white}{\sansbold{22}PROCESSOR}}}
   \fill{black}
   \rect{0in 8.55in 6.3in 0.08in}
-  \at anchor:west {0in 8.2in}{{\sansbold{11}THE BITTY COMPUTER CO.}}
-  \at anchor:east {6.3in 8.2in}{{\sansbold{11}MICROPROCESSOR PRODUCTS}}
-  \at anchor:west {0in 2.75in}{{\sansbold{30}PROGRAMMER'S}}
-  \at anchor:west {0in 2.25in}{{\sansbold{30}REFERENCE MANUAL}}
+  \at anchor:left {0in 8.2in}{{\sansbold{11}THE BITTY COMPUTER CO.}}
+  \at anchor:right {6.3in 8.2in}{{\sansbold{11}MICROPROCESSOR PRODUCTS}}
+  \at anchor:left {0in 2.75in}{{\sansbold{30}PROGRAMMER'S}}
+  \at anchor:left {0in 2.25in}{{\sansbold{30}REFERENCE MANUAL}}
   \rect{0in 1.85in 6.3in 0.03in}
-  \at anchor:west {0in 1.55in}{{\sansreg{12}16-Bit Data Bus\hskip 0.6em\textbullet\hskip 0.6em 32-Bit Architecture\hskip 0.6em\textbullet\hskip 0.6em Virtual Memory}}
-  \at anchor:west {0in 0.26in}{{\bittylogo{0.42in}}}
-  \at anchor:west {0.55in 0.33in}{{\sansbold{13}THE BITTY COMPUTER CO.}}
-  \at anchor:west {0.55in 0.12in}{{\sansreg{8}Microprocessor Products Division}}
-  \at anchor:east {6.3in 0.12in}{{\sansbold{9}BC48-PRM-01}}
+  \at anchor:left {0in 1.55in}{{\sansreg{12}16-Bit Data Bus\hskip 0.6em\textbullet\hskip 0.6em 32-Bit Architecture\hskip 0.6em\textbullet\hskip 0.6em Virtual Memory}}
+  \at anchor:left {0in 0.26in}{{\bittylogo{0.42in}}}
+  \at anchor:left {0.55in 0.33in}{{\sansbold{13}THE BITTY COMPUTER CO.}}
+  \at anchor:left {0.55in 0.12in}{{\sansreg{8}Microprocessor Products Division}}
+  \at anchor:right {6.3in 0.12in}{{\sansbold{9}BC48-PRM-01}}
 }
 \vfill\eject
 
@@ -291,17 +310,17 @@ Computer Co.
 // format{level}{number}{title}{page}, the page being the folio as printed. The contents list breaks
 // its page before the section named by tocbreakat and carries on under a "Continued" heading.
 \set tocbreakat {7}
-\def tocsec n t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\if {\indexof{\seq{1 2 3 4 5 6 7 8 9}}{\n}}Section\else Appendix\fi{} \n. \t}}\hfil\hbox to:0.4in{\hfil\sansbold{9.5}\pg}\par}
+\def tocsec n t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\if {indexof(\seq{1 2 3 4 5 6 7 8 9}, n)}Section\else Appendix\fi{} \n. \t}}\hfil\hbox to:0.4in{\hfil\sansbold{9.5}\pg}\par}
 \def tocpara n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
 \def tocfig n t pg {\par\noindent\hskip 0.3in\hbox to:0.95in{\n\hfil}\t\tocleader\hbox to:0.4in{\hfil\pg}\par}
 \def tocbreak {\par\vfill\eject\vskip 0.3in\centerline{\sansbold{11}TABLE OF CONTENTS (Continued)}\vskip 12pt\tochead{Paragraph Number}{Page Number}}
 \def tocindex t pg {\par\vskip 7pt\noindent{\sansbold{9.5}\upcase{\t}}\hfil\hbox to:0.4in{\hfil\llap{\sansbold{9.5}\pg}}\par}
-\def tocline lv n t pg {\if {\= {\lv}{1}}\if {\= {\n}{\tocbreakat}}\tocbreak\fi\if {\= {\n}{Index}}\tocindex{\t}{\pg}\else\tocsec{\n}{\t}{\if {\= {\n}{C}}\pg\else\if {\= {\n}{D}}\pg\fi\fi}\fi\else\if {\= {\lv}{2}}\tocpara{\n}{\t}{\pg}\fi\fi}
+\def tocline lv n t pg {\if {lv = 1}\if {n = tocbreakat}\tocbreak\fi\if {n = "Index"}\tocindex{\t}{\pg}\else\tocsec{\n}{\t}{\if {n = "C"}\pg\else\if {n = "D"}\pg\fi\fi}\fi\else\if {lv = 2}\tocpara{\n}{\t}{\pg}\fi\fi}
 \def figline lv n t pg {\tocfig{\n}{\t}{\pg}}
 // The list of tables breaks the same way, before the table named by lotbreakat.
 \set lotbreakat {7-1}
 \def lotbreak {\par\vfill\eject\vskip 0.3in\centerline{\sansbold{11}LIST OF TABLES (Continued)}\vskip 12pt\tochead{Table Number}{Page Number}\vskip 6pt}
-\def lotline lv n t pg {\if {\= {\n}{\lotbreakat}}\lotbreak\fi\tocfig{\n}{\t}{\pg}}
+\def lotline lv n t pg {\if {n = lotbreakat}\lotbreak\fi\tocfig{\n}{\t}{\pg}}
 \def tochead a b {\hbox to:\hsize{\sansbold{8}\hbox to:1.25in{\a\hfil}Title\hfil\b}\vskip 2pt\hrule height:0.6\vskip 2pt}
 \def listtitle t {\vskip 0.3in\centerline{\sansbold{17}\t}\vskip 10pt\hrule height:0.6\vskip 14pt}
 
@@ -334,11 +353,11 @@ Computer Co.
 // Index tab key: every tab in its place at the edge, each part's name in its slot beside it
 // ==========================================================================================
 
-\def headline {\vbox{\hbox to:\hsize{\hfil\sansbold{7.5}INDEX TAB KEY\for\k{\seq{\tabkeys}}{\tabat{\k}{\calc{headkeydepth + 3.6pt}}}}\vskip 3pt\hrule height:0.6}}
+\def headline {\vbox{\hbox to:\hsize{\hfil\sansbold{7.5}INDEX TAB KEY\for\k{\seq{\tabkeys}}{\tabat{\k}{headkeydepth + 3.6pt}}}\vskip 3pt\hrule height:0.6}}
 \setbox headtext \hbox{\sansbold{7.5}INDEX TAB KEY}
 \set headkeydepth {\dp headtext}
 // One slot of the text block, the part's name set against its tab and led out to it by a rule.
-\def tabkeyrow kind name {\vbox to:\calc{vsize / tabcount}{\vss\hbox to:\hsize{\sansbold{8.5}\kind\tocleader\kern 6pt\sansbold{11}\upcase{\name}\rlap{\kern 6pt\raise 3.5pt\hbox{\vrule width:\calc{paperwidth - hoffset - hsize - tabshow - 6pt} height:0.6 depth:0pt}}}\vss}}
+\def tabkeyrow kind name {\vbox to:{vsize / tabcount}{\vss\hbox to:\hsize{\sansbold{8.5}\kind\tocleader\kern 6pt\sansbold{11}\upcase{\name}\rlap{\kern 6pt\raise 3.5pt\hbox{\vrule width:{paperwidth - hoffset - hsize - tabshow - 6pt} height:0.6 depth:0pt}}}\vss}}
 {\offinterlineskip\set topskip {0pt}
 \tabkeyrow{SECTION 1}{Introduction}
 \tabkeyrow{SECTION 2}{Programmer's Model}

@@ -81,8 +81,8 @@ eight sections with a page for every instruction, Appendices A to E (opcode maps
 vectors, pin assignments, a quick reference card, and the Bitty load format with its ASCII table),
 an index and a colophon. Its instruction formats and examples are not typed in: `mangen/`
 (`k48mangen out.texish`) reads them off the `isa` library's encoder into `manual/formats.texish`,
-which the manual includes. It is typeset with [texish](https://github.com/edadma/texish) 0.32.8 or
-later:
+which the manual includes. It is typeset with [texish](https://github.com/texish/texish) 0.0.1 or
+later (`brew install edadma/tap/texish`):
 
 ```
 sysl run -p mangen --bin k48mangen . -- manual/formats.texish
@@ -90,4 +90,4 @@ cd manual
 texish manual.texish
 ```
 
-`manual.pdf` is written beside it; `texish manual.texish -t png -r hd` writes one PNG per page.
+`manual.pdf` is written beside it; `texish -t png -r hd manual.texish` writes one PNG per page.

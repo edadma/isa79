@@ -13,8 +13,8 @@ The pinout follows that of the 68000 wherever a signal is shared, pin for pin. A
 asserted at the low level. R/W is high for a read. Every pin marked three-state floats while another
 master holds the bus. Pins 20 and 21 are reserved for a coprocessor interface and are not connected.
 
-\def pl n t {\at anchor:east {154 \calc{378 - 12 * (\n - 1)}}{{\sansbold{7}\t}}\line{158 \calc{378 - 12 * (\n - 1)} 170 \calc{378 - 12 * (\n - 1)}}\at anchor:west {174 \calc{378 - 12 * (\n - 1)}}{{\sansreg{6}\n}}}
-\def pr n t {\at anchor:west {306 \calc{378 - 12 * (64 - \n)}}{{\sansbold{7}\t}}\line{290 \calc{378 - 12 * (64 - \n)} 302 \calc{378 - 12 * (64 - \n)}}\at anchor:east {286 \calc{378 - 12 * (64 - \n)}}{{\sansreg{6}\n}}}
+\def pl n= t {\at anchor:right {(154, 378 - 12 * (n - 1))}{{\sansbold{7}\t}}\line{(158, 378 - 12 * (n - 1)) (170, 378 - 12 * (n - 1))}\at anchor:left {(174, 378 - 12 * (n - 1))}{{\sansreg{6}\n}}}
+\def pr n= t {\at anchor:left {(306, 378 - 12 * (64 - n))}{{\sansbold{7}\t}}\line{(290, 378 - 12 * (64 - n)) (302, 378 - 12 * (64 - n))}\at anchor:right {(286, 378 - 12 * (64 - n))}{{\sansreg{6}\n}}}
 
 \medskip
 \centerline{\picture width:\hsize height:390 {
@@ -36,7 +36,7 @@ master holds the bus. Pins 20 and 21 are reserved for a coprocessor interface an
 Tables \ref{tab:pinslow} and \ref{tab:pinshigh} give the pins in order of their numbers.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
+\widetable{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
 \noalign{\hrule height:0.6}
 {\sansbold{7.5}PIN}&{\sansbold{7.5}NAME}&{\sansbold{7.5}DIRECTION}&{\sansbold{7.5}ACTIVE}&{\sansbold{7.5}FUNCTION}\cr
 \noalign{\hrule height:0.6}

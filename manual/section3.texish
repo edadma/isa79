@@ -54,16 +54,16 @@ significant byte.
 \set cell {48}
 \centerline{\picture width:\hsize height:118 {
   \stroke{black}\nofill\linewidth{0.6}
-  \at anchor:east {54 82}{{\sansbold{7}WORD}}
-  \at anchor:east {54 58}{{\sansbold{7}HALFWORD}}
-  \at anchor:east {54 34}{{\sansbold{7}BYTE}}
-  \at anchor:east {54 12}{{\sansbold{7}ADDRESS}}
-  \for\i{\range{0}{1}}{\rect{\calc{ox + \i * 4 * cell} 72 \calc{4 * cell} 20}\at anchor:center {\calc{ox + \i * 4 * cell + 2 * cell} 82}{{\sansreg{6.5}BITS 31:0}}}
-  \for\i{\range{0}{3}}{\rect{\calc{ox + \i * 2 * cell} 48 \calc{2 * cell} 20}\at anchor:center {\calc{ox + \i * 2 * cell + cell} 58}{{\sansreg{6.5}BITS 15:0}}}
-  \for\i{\range{0}{7}}{\rect{\calc{ox + \i * cell} 24 \cell 20}\at anchor:center {\calc{ox + \i * cell + cell / 2} 17}{{\sansreg{6.5}A+\i}}}
-  \for\i{\range{0}{1}}{\at anchor:center {\calc{ox + \i * 4 * cell + cell / 2} 34}{{\sansreg{6}7:0}}\at anchor:center {\calc{ox + \i * 4 * cell + cell * 3 / 2} 34}{{\sansreg{6}15:8}}\at anchor:center {\calc{ox + \i * 4 * cell + cell * 5 / 2} 34}{{\sansreg{6}23:16}}\at anchor:center {\calc{ox + \i * 4 * cell + cell * 7 / 2} 34}{{\sansreg{6}31:24}}}
-  \at anchor:west {62 108}{{\sansreg{6.5}LOWER ADDRESSES}}
-  \at anchor:east {446 108}{{\sansreg{6.5}HIGHER ADDRESSES}}
+  \at anchor:right {54 82}{{\sansbold{7}WORD}}
+  \at anchor:right {54 58}{{\sansbold{7}HALFWORD}}
+  \at anchor:right {54 34}{{\sansbold{7}BYTE}}
+  \at anchor:right {54 12}{{\sansbold{7}ADDRESS}}
+  \for\i{\range{0}{1}}{\rect{(ox + i * 4 * cell, 72) {4 * cell} 20}\at anchor:center {(ox + i * 4 * cell + 2 * cell, 82)}{{\sansreg{6.5}BITS 31:0}}}
+  \for\i{\range{0}{3}}{\rect{(ox + i * 2 * cell, 48) {2 * cell} 20}\at anchor:center {(ox + i * 2 * cell + cell, 58)}{{\sansreg{6.5}BITS 15:0}}}
+  \for\i{\range{0}{7}}{\rect{(ox + i * cell, 24) cell 20}\at anchor:center {(ox + i * cell + cell / 2, 17)}{{\sansreg{6.5}A+\i}}}
+  \for\i{\range{0}{1}}{\at anchor:center {(ox + i * 4 * cell + cell / 2, 34)}{{\sansreg{6}7:0}}\at anchor:center {(ox + i * 4 * cell + cell * 3 / 2, 34)}{{\sansreg{6}15:8}}\at anchor:center {(ox + i * 4 * cell + cell * 5 / 2, 34)}{{\sansreg{6}23:16}}\at anchor:center {(ox + i * 4 * cell + cell * 7 / 2, 34)}{{\sansreg{6}31:24}}}
+  \at anchor:left {62 108}{{\sansreg{6.5}LOWER ADDRESSES}}
+  \at anchor:right {446 108}{{\sansreg{6.5}HIGHER ADDRESSES}}
 }}
 \caption{Figure}{3-1}{Data Organization in Memory}\label{fig:memory}
 

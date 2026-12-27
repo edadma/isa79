@@ -8,9 +8,9 @@ contents page are the director's to reconcile; report the number of pages your p
 
 ## Building
 
-Render from this directory with `texish manual.texish`. The manual needs texish 0.32.8 or later
-(`brew upgrade edadma/tap/texish`): the back-of-book index (`\index`, `\printindex`, in
-makeindex syntax) needs 0.32.7, and ≤ ≥ ≠ in monospace need 0.32.8's symbol fallback.
+Render from this directory with `texish manual.texish`. The manual needs texish 0.0.1 or later,
+the engine of github.com/texish/texish (`brew install edadma/tap/texish`); the engine before it, whose
+versions are 0.34 and lower, reads another macro language.
 
 `formats.texish` is generated and git-ignored. Regenerate it from the repo root with
 `sysl run -p mangen --bin k48mangen . -- manual/formats.texish`, under marshal. Look at your pages
@@ -118,7 +118,9 @@ In `manual.texish`:
 Figures, as Section 2 builds them (read `section2.texish` for working examples):
 
 - `\picture width:\hsize height:N { ... }` opens a drawing; inside, `\rect{x y w h}`, `\line{x1 y1 x2 y2}`,
-  `\at anchor:west {x y}{{text}}`, `\dash{3 2}`, `\linetype{solid}`, `\calc{...}` and `\for`.
+  `\at anchor:left {x y}{{text}}`, `\dash{3 2}`, `\linetype{solid}` and `\for`. A coordinate that is
+  computed is written in parentheses, `\at anchor:left {(rx + 8, y / 2)}{...}`; a macro parameter that is
+  computed with is declared with `=`, `\def sidelabel y= label note {...}`.
 - `\regrow{n}{label}{note}` is one 32-bit register box with its label (Figure 2-1); `\bitends{y}` writes
   the bit numbers 31 and 0 above a box; `\sidelabel{y}{label}{note}` a label at the right;
   `\statussplit{k}` and `\statusname{k}{text}` divide and name a register at bit k.
@@ -149,9 +151,14 @@ and ADDPC pages of `section8.texish` for working calls.
 
 - A document macro call may put its arguments on separate lines, each line break followed by `{`.
   A bare word after a line break is text, not an argument.
-- `&`, `#`, `$`, `%` and `\` are special in text: write `\&`, `\#`, `\$`, `\%`, and `\\`
-  where a backslash is wanted. A `//` starts a comment.
+- `$`, `~`, `{`, `}` and `\` are special in text, and `&` and `#` in a table: write `\$`, `\~{}`, `\{`,
+  `\}`, `\&`, `\#`, and `\textbackslash{}` where a backslash is wanted; `\\` is a line break. A `//`
+  starts a comment.
 - A control-sequence name is letters only: `\fmtaddlong`, never `\fmt_add_long` or `\ex2`.
+- What a macro sets ends with the macro. One that is there to set something writes `\keep\set` or
+  `\keep\def`, or `\global` where it has to outlast the group too.
+- In an expression a word is a variable and a text stands in quotes: `\if {kind = "Figure"}`,
+  `\if {given(count)}`, `\set gap = {hsize / 2}`.
 - A command does not swallow the space after it. Write `\larrow{} Source`, and close a symbol command
   that must touch a word with `{}`.
 - Package files (`\use`, such as `instructions.texish`) treat line breaks as layout; document files,

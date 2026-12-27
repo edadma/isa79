@@ -473,6 +473,8 @@ examples_hex_by_hand()
 escape_covers_texish_specials()
     assert_eq(escape("ADD r1, r2"), "ADD r1, r2")
     assert_eq(escape("SYSCALL #3"), "SYSCALL \\#3")
+    assert_eq(escape("{a} $ & %"), "\\{a\\} \\$ \\& \\%")
+    assert_eq(escape("a\\b ~c"), "a\\textbackslash{}b \\~{}c")
 
 private val MAJORS = ["OP", "ADDI", "SLTI", "SLTIU", "ANDI", "ORI", "XORI", "CMPI", "SHI", "LUI", "ADDPC", "LINK", "LB", "LBU",
     "LH", "LHU", "LW", "LDX", "SB", "SH", "SW", "STX", "MOVEM", "Bcc", "DBNZ", "JAL", "JALR", "SYS", "COP", "CASE", "BF", "—"]

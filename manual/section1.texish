@@ -70,25 +70,25 @@ access, and a LOCK signal for indivisible sequences
 \centerline{\picture width:\hsize height:474 {
   \def bx a b c d {\fill{white}\rect{\a \b \c \d}\fill{black}}
   \def bus a b c {\stroke{black}\linewidth{3.4}\line{\a \b \c \b}\stroke{white}\linewidth{1.4}\line{\a \b \c \b}\stroke{black}\linewidth{0.6}}
-  \def band y h t u {\fill{#e6e6e6}\rect{114 \y \calc{br - 114} \h}\fill{black}\at anchor:west {118 \calc{\y + \h / 2 + 4}}{{\sansbold{6.5}\t}}\at anchor:west {118 \calc{\y + \h / 2 - 4}}{{\sansbold{6.5}\u}}}
+  \def band y= h= t u {\fill{#e6e6e6}\rect{(114, y) {br - 114} h}\fill{black}\at anchor:left {(118, y + h / 2 + 4)}{{\sansbold{6.5}\t}}\at anchor:left {(118, y + h / 2 - 4)}{{\sansbold{6.5}\u}}}
   \stroke{black}\fill{black}\linewidth{0.6}
-  \at anchor:south {280 456}{{\sansblack{14}48K}}
-  \fill{white}\rect{110 0 \calc{br + 4 - 110} 452}\fill{black}
+  \at anchor:below {280 456}{{\sansblack{14}48K}}
+  \fill{white}\rect{(110, 0) {br + 4 - 110} 452}\fill{black}
   \band{244}{102}{FETCH}{}
   \band{172}{68}{DECODE/}{READ}
   \band{4}{164}{EXECUTE/}{MEMORY}
   \bus{84}{440}{170}\arrowhead head:stealth size:6 {92 440 80 440}
   \bus{84}{429}{170}\arrowhead head:stealth size:6 {92 429 80 429}\arrowhead head:stealth size:6 {160 429 170 429}
   \line{80 418 170 418}\line{80 407 170 407}\line{80 396 170 396}\line{80 385 170 385}
-  \at anchor:east {76 440}{{\sansreg{6.5}A23\textendash{}A1 (23)}}
-  \at anchor:east {76 429}{{\sansreg{6.5}D15\textendash{}D0 (16)}}
-  \at anchor:east {76 418}{{\sansreg{6.5}AS UDS LDS R/W DTACK}}
-  \at anchor:east {76 407}{{\sansreg{6.5}BR BG BGACK}}
-  \at anchor:east {76 396}{{\sansreg{6.5}LOCK SUP PRG WORD}}
-  \at anchor:east {76 385}{{\sansreg{6.5}coprocessor (2)}}
+  \at anchor:right {76 440}{{\sansreg{6.5}A23\textendash{}A1 (23)}}
+  \at anchor:right {76 429}{{\sansreg{6.5}D15\textendash{}D0 (16)}}
+  \at anchor:right {76 418}{{\sansreg{6.5}AS UDS LDS R/W DTACK}}
+  \at anchor:right {76 407}{{\sansreg{6.5}BR BG BGACK}}
+  \at anchor:right {76 396}{{\sansreg{6.5}LOCK SUP PRG WORD}}
+  \at anchor:right {76 385}{{\sansreg{6.5}coprocessor (2)}}
   \ah{80}{28}{170}{28}\ah{80}{17}{170}{17}
-  \at anchor:east {76 28}{{\sansreg{6.5}IPL2\textendash{}IPL0}}
-  \at anchor:east {76 17}{{\sansreg{6.5}BERR HALT RESET}}
+  \at anchor:right {76 28}{{\sansreg{6.5}IPL2\textendash{}IPL0}}
+  \at anchor:right {76 17}{{\sansreg{6.5}BERR HALT RESET}}
   \bx{170}{360}{70}{88}
   \bn{205}{438}{BUS INTERFACE}\dl{205}{428}{byte lanes,}\dl{205}{419}{16/32-bit assembly}
   \bx{262}{408}{128}{40}
@@ -114,7 +114,7 @@ access, and a LOCK signal for indivisible sequences
   \ah{226}{210}{164}{210}\line{164 210 164 367}\ah{164}{367}{170}{367}
   \at anchor:center {195 215}{{\sansreg{6}store data}}
   \ah{244}{180}{244}{154}\ah{296}{180}{296}{154}
-  \ah{372}{154}{372}{180}\at anchor:east {368 161}{{\sansreg{6}bypass}}
+  \ah{372}{154}{372}{180}\at anchor:right {368 161}{{\sansreg{6}bypass}}
   \bx{170}{108}{220}{46}
   \line{250 108 250 154}\line{336 108 336 154}
   \bn{210}{144}{ALU 32}\dl{210}{134}{Manchester carry,}\dl{210}{126}{SLT, CLZ, address add}\dl{210}{118}{bit test/set/clear}
@@ -173,21 +173,21 @@ high for a read. Every output marked three-state floats while another device hol
 
 \medskip
 \set cx {160}\set cr {273}
-\def ahR x y {\line{\calc{\x - 4} \calc{\y + 2.5} \x \y}\line{\calc{\x - 4} \calc{\y - 2.5} \x \y}}
-\def ahL x y {\line{\calc{\x + 4} \calc{\y + 2.5} \x \y}\line{\calc{\x + 4} \calc{\y - 2.5} \x \y}}
-\def lgroup y name sigs {\at anchor:east {110 \calc{\y + 13}}{{\sansbold{7.5}\name}}\at anchor:east {110 \calc{\y + 5}}{{\sansreg{6.5}\sigs}}}
-\def rgroup y name sigs {\at anchor:west {325 \calc{\y + 13}}{{\sansbold{7.5}\name}}\at anchor:west {325 \calc{\y + 5}}{{\sansreg{6.5}\sigs}}}
-\def lout y {\line{115 \y \cx \y}\ahL{115}{\y}}
-\def lin y {\line{115 \y \cx \y}\ahR{\cx}{\y}}
-\def lbi y {\line{115 \y \cx \y}\ahL{115}{\y}\ahR{\cx}{\y}}
-\def rout y {\line{\cr \y 318 \y}\ahR{318}{\y}}
-\def rin y {\line{\cr \y 318 \y}\ahL{\cr}{\y}}
+\def ahR x= y= {\line{(x - 4, y + 2.5) (x, y)}\line{(x - 4, y - 2.5) (x, y)}}
+\def ahL x= y= {\line{(x + 4, y + 2.5) (x, y)}\line{(x + 4, y - 2.5) (x, y)}}
+\def lgroup y= name sigs {\at anchor:right {(110, y + 13)}{{\sansbold{7.5}\name}}\at anchor:right {(110, y + 5)}{{\sansreg{6.5}\sigs}}}
+\def rgroup y= name sigs {\at anchor:left {(325, y + 13)}{{\sansbold{7.5}\name}}\at anchor:left {(325, y + 5)}{{\sansreg{6.5}\sigs}}}
+\def lout y {\line{115 \y \cx \y}\ahL{115}{y}}
+\def lin y {\line{115 \y \cx \y}\ahR{cx}{y}}
+\def lbi y {\line{115 \y \cx \y}\ahL{115}{y}\ahR{cx}{y}}
+\def rout y {\line{\cr \y 318 \y}\ahR{318}{y}}
+\def rin y {\line{\cr \y 318 \y}\ahL{cr}{y}}
 \centerline{\picture width:\hsize height:272 {
   \stroke{black}\nofill\linewidth{0.6}
-  \rect{\cx 4 \calc{cr - cx} 264}
-  \at anchor:center {\calc{(cx + cr) / 2} 160}{{\sansblack{30}48K}}
-  \at anchor:center {\calc{(cx + cr) / 2} 134}{{\sansbold{8}32-BIT}}
-  \at anchor:center {\calc{(cx + cr) / 2} 124}{{\sansbold{8}MICROPROCESSOR}}
+  \rect{(cx, 4) {cr - cx} 264}
+  \at anchor:center {((cx + cr) / 2, 160)}{{\sansblack{30}48K}}
+  \at anchor:center {((cx + cr) / 2, 134)}{{\sansbold{8}32-BIT}}
+  \at anchor:center {((cx + cr) / 2, 124)}{{\sansbold{8}MICROPROCESSOR}}
   \lgroup{240}{ADDRESS BUS}{A23\textendash{}A1 (23)}\lout{240}
   \lgroup{198}{BYTE STROBES}{UDS, LDS (2)}\lout{198}
   \lgroup{156}{DATA BUS}{D15\textendash{}D0 (16)}\lbi{156}
@@ -239,33 +239,35 @@ a strobe. AS and the strobes negate in the fourth clock, and the data is held pa
 
 \medskip
 \centerline{\sansbold{7.5}READ CYCLE}
-{\set timingperiod {80}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {9}\set timingstep {0.5}
+\smallskip
+{\set timingperiod {80pt}
 \centerline{\timing{
-  \states[0][1]{1 2 3 4}
+  \periods {1 2 3 4}
   \guides{1 2 3}
-  \clock{CLK}{4}
-  \bus[A]{A23\textendash{}A1}{=.......}{ADDRESS}
-  \signal{/AS}{hl....h.}
-  \signal[STB]{\overline{UDS}, \overline{LDS}}{hl....h.}
-  \signal[RW]{R/W}{h.......}
-  \signal{/DTACK}{h...l...}
-  \bus[D]{D15\textendash{}D0}{z...=..z}{{DATA IN}}
-  \timearrow[D]{CLK 0}{CLK 4}{500 ns}
+  \clock{clock}{CLK}{4}
+  \bus{address}{A23\textendash{}A1}{=.......}{ADDRESS}
+  \signal{as}{/AS}{hl....h.}
+  \signal{strobes}{\overline{UDS}, \overline{LDS}}{hl....h.}
+  \signal{rw}{R/W}{h.......}
+  \signal{dtack}{/DTACK}{h...l...}
+  \bus{data}{D15\textendash{}D0}{z...=..z}{{DATA IN}}
+  \arrow[500 ns] row:data {clock@0 clock@4}
 }}}
 \medskip
 \centerline{\sansbold{7.5}WRITE CYCLE}
-{\set timingperiod {80}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {9}\set timingstep {0.5}
+\smallskip
+{\set timingperiod {80pt}
 \centerline{\timing{
-  \states[0][1]{1 2 3 4}
+  \periods {1 2 3 4}
   \guides{1 2 3}
-  \clock{CLK}{4}
-  \bus[A]{A23\textendash{}A1}{=.......}{ADDRESS}
-  \signal{/AS}{hl....h.}
-  \signal[STB]{\overline{UDS}, \overline{LDS}}{h..l..h.}
-  \signal[RW]{R/W}{l.......}
-  \signal{/DTACK}{h...l...}
-  \bus[D]{D15\textendash{}D0}{z.=....z}{{DATA OUT}}
-  \timearrow[D]{CLK 0}{CLK 4}{500 ns}
+  \clock{clock}{CLK}{4}
+  \bus{address}{A23\textendash{}A1}{=.......}{ADDRESS}
+  \signal{as}{/AS}{hl....h.}
+  \signal{strobes}{\overline{UDS}, \overline{LDS}}{h..l..h.}
+  \signal{rw}{R/W}{l.......}
+  \signal{dtack}{/DTACK}{h...l...}
+  \bus{data}{D15\textendash{}D0}{z.=....z}{{DATA OUT}}
+  \arrow[500 ns] row:data {clock@0 clock@4}
 }}}
 \caption{Figure}{1-3}{Read and Write Cycles with No Wait States}\label{fig:readwrite}
 
@@ -274,17 +276,18 @@ Figure \ref{fig:waitstate} shows for a read cycle stretched by one wait state. B
 cycle.
 
 \medskip
-{\set timingperiod {68}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {5}\set timingstep {0.5}
+\smallskip
+{\set timingperiod {68pt}\set timingrowgap {5pt}
 \centerline{\timing{
-  \states[0][1]{1 2 3 W 4}
+  \periods {1 2 3 W 4}
   \guides{1 2 3 4}
-  \clock{CLK}{5}
-  \bus[A]{A23\textendash{}A1}{=.........}{ADDRESS}
-  \signal{/AS}{hl......h.}
-  \signal[STB]{\overline{UDS}, \overline{LDS}}{hl......h.}
-  \signal[RW]{R/W}{h.........}
-  \signal{/DTACK}{h.....l...}
-  \bus[D]{D15\textendash{}D0}{z.....=..z}{{DATA IN}}
+  \clock{clock}{CLK}{5}
+  \bus{address}{A23\textendash{}A1}{=.........}{ADDRESS}
+  \signal{as}{/AS}{hl......h.}
+  \signal{strobes}{\overline{UDS}, \overline{LDS}}{hl......h.}
+  \signal{rw}{R/W}{h.........}
+  \signal{dtack}{/DTACK}{h.....l...}
+  \bus{data}{D15\textendash{}D0}{z.....=..z}{{DATA IN}}
 }}}
 \caption{Figure}{1-4}{Read Cycle with One Wait State}\label{fig:waitstate}
 
@@ -306,13 +309,14 @@ the bus. The processor floats every three-state pin until BGACK is negated. Thre
 chain of requesters to share one grant without a race. Figure \ref{fig:arbitration} shows the sequence.
 
 \medskip
-{\set timingstep {1}\set timingperiod {44}\set timinglabelw {96}\set timingrowh {10}\set timingrowgap {9}
-\centerline{\timing{
-  \signal{/BR}{hllllxxx}
-  \signal{/BG}{hhllxxxx}
-  \signal{/AS}{ll.hzzzx}
-  \signal{/BGACK}{hhhhlllh}
-  \bus[T]{OTHER 3-STATE PINS}{=...zzzx}{DRIVEN}
+\smallskip
+{\set timingperiod {44pt}\set timinglabelwidth {96pt}\set timingstep {1}
+\centerline{\timing width:\hsize {
+  \signal{br}{/BR}{hllllxxx}
+  \signal{bg}{/BG}{hhllxxxx}
+  \signal{as}{/AS}{ll.hzzzx}
+  \signal{bgack}{/BGACK}{hhhhlllh}
+  \bus{others}{OTHER 3-STATE PINS}{=...zzzx}{DRIVEN}
 }}}
 \caption[Bus Arbitration]{Figure}{1-5}{Bus Arbitration (hatching: not specified; the time axis is not to scale)}\label{fig:arbitration}
 
@@ -341,19 +345,20 @@ ordinary cycle with its own AS, strobes and DTACK; WORD is asserted on all four,
 first and negated when the last ends. A \tt{CAS} that fails ends after the two reads.
 
 \medskip
-{\set timingperiod {20}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {5}\set timingstep {0.5}
+\smallskip
+{\set timingperiod {20pt}\set timingrowgap {5pt}
 \centerline{\timing{
-  \states[1][4]{{READ LOW} {READ HIGH} {WRITE LOW} {WRITE HIGH}}
+  \periods from:1 width:4 {{READ LOW} {READ HIGH} {WRITE LOW} {WRITE HIGH}}
   \guides{1 5 9 13 17}
-  \clock{CLK}{18}
-  \signal{/LOCK}{hh llllllll llllllll llllllll llllllll hh}
-  \signal{/WORD}{hh llllllll llllllll llllllll llllllll hh}
-  \bus[A]{A23\textendash{}A1}{xx =....... =....... =....... =....... xx}{A {A+2} A {A+2}}
-  \signal{/AS}{xx hl....h. hl....h. hl....h. hl....h. xx}
-  \signal[STB]{\overline{UDS}, \overline{LDS}}{xx hl....h. hl....h. h..l..h. h..l..h. xx}
-  \signal[RW]{R/W}{xx h....... h....... l....... l....... xx}
-  \signal{/DTACK}{xx h...l... h...l... h...l... h...l... xx}
-  \bus[D]{D15\textendash{}D0}{xx z...=..z z...=..z z.=....z z.=....z xx}{LOW HIGH LOW HIGH}
+  \clock{clock}{CLK}{18}
+  \signal{lock}{/LOCK}{hh llllllll llllllll llllllll llllllll hh}
+  \signal{word}{/WORD}{hh llllllll llllllll llllllll llllllll hh}
+  \bus{address}{A23\textendash{}A1}{xx =....... =....... =....... =....... xx}{A {A+2} A {A+2}}
+  \signal{as}{/AS}{xx hl....h. hl....h. hl....h. hl....h. xx}
+  \signal{strobes}{\overline{UDS}, \overline{LDS}}{xx hl....h. hl....h. h..l..h. h..l..h. xx}
+  \signal{rw}{R/W}{xx h....... h....... l....... l....... xx}
+  \signal{dtack}{/DTACK}{xx h...l... h...l... h...l... h...l... xx}
+  \bus{data}{D15\textendash{}D0}{xx z...=..z z...=..z z.=....z z.=....z xx}{LOW HIGH LOW HIGH}
 }}}
 \caption{Figure}{1-6}{Locked Sequence of a \tt{CAS} Instruction That Stores}\label{fig:lockedcas}
 

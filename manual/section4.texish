@@ -2,8 +2,8 @@
 
 // A row of a summary table: the assembler syntax in typewriter, then the operation and the flags;
 // \mrowp adds the privilege column of the system control table.
-\def mrow a b c {\index{\ttfamily\nth{\split{\nth{\seq{\a}}{1}}{,}}{1}}\tt{\a}&\b&\c\cr}
-\def mrowp a b c d {\index{\ttfamily\nth{\split{\nth{\seq{\a}}{1}}{,}}{1}}\tt{\a}&\b&\c&\d\cr}
+\def mrow a b c {\if {given(a)}\index{\ttfamily\the{split(\seq{\a}[1], ",")[1]}}\fi\tt{\a}&\b&\c\cr}
+\def mrowp a b c d {\if {given(a)}\index{\ttfamily\the{split(\seq{\a}[1], ",")[1]}}\fi\tt{\a}&\b&\c&\d\cr}
 \def nf {\textemdash{}}
 
 // ==========================================================================================

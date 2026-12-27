@@ -12,14 +12,19 @@ import isa.sh.sysl.isa79.isa.{Form, Inst, encode, expand, format}
 // `\bitfield{hi}{lo}{name}` and a fixed bit is `\bitfixed{bit}{value}`. An example is
 // `\def <name> {\example{assembly}{hex}{expansion}}`, the expansion empty for a 32-bit instruction.
 
-// `t` with texish's special characters escaped, so assembly text sets as typed.
+// `t` with texish's special characters escaped, so assembly text sets as typed. A backslash is
+// `\textbackslash{}`, since `\\` is a line break, and a tilde `\~{}`, since `\~` alone puts an accent on what follows.
 escape(t: string) -> string
     var out = str_builder()
 
     for c in t.chars
-        if c == '\\' || c == '{' || c == '}' || c == '$' || c == '&' || c == '#' || c == '%' || c == '~'
-            out.push("\\")
-        out.push_char(c)
+        if c == '\\'
+            out.push("\\textbackslash{}")
+        else if c == '~'
+            out.push("\\~{}")
+        else
+            if c == '{' || c == '}' || c == '$' || c == '&' || c == '#' || c == '%' then out.push("\\")
+            out.push_char(c)
 
     out.finish()
 

@@ -42,19 +42,20 @@ instruction, and two data cycles, D = 2, for the word it loads. PRG is high on t
 data cycles. With E = 0 the instruction takes 4 × F + 4 × D = 12 clocks.
 
 \medskip
-{\set timingperiod {28}\set timinglabelw {62}\set timingrowh {10}\set timingrowgap {9}\set timingstep {0.5}
+\smallskip
+{\set timingperiod {28pt}
 \centerline{\timing{
-  \states[0][4]{F D D}
+  \periods width:4 {F D D}
   \guides{4 8}
-  \clock{CLK}{12}
-  \signal{PRG}{hhhhhhhh llllllll llllllll}
-  \signal{/WORD}{hhhhhhhh llllllll llllllll}
-  \bus[A]{A23\textendash{}A1}{=....... =....... =.......}{PC A {A+2}}
-  \signal{/AS}{hl....h. hl....h. hl....h.}
-  \signal[RW]{R/W}{h.......  h....... h.......}
-  \signal{/DTACK}{h...l... h...l... h...l...}
-  \bus[D]{D15\textendash{}D0}{z...=..z z...=..z z...=..z}{INSTR LOW HIGH}
-  \timearrow[D]{CLK 0}{CLK 12}{12 clocks}
+  \clock{clock}{CLK}{12}
+  \signal{prg}{PRG}{hhhhhhhh llllllll llllllll}
+  \signal{word}{/WORD}{hhhhhhhh llllllll llllllll}
+  \bus{address}{A23\textendash{}A1}{=....... =....... =.......}{PC A {A+2}}
+  \signal{as}{/AS}{hl....h. hl....h. hl....h.}
+  \signal{rw}{R/W}{h.......  h....... h.......}
+  \signal{dtack}{/DTACK}{h...l... h...l... h...l...}
+  \bus{data}{D15\textendash{}D0}{z...=..z z...=..z z...=..z}{INSTR LOW HIGH}
+  \arrow[12 clocks] row:data {clock@0 clock@12}
 }}}
 \caption{Figure}{7-1}{Bus Cycles of a 16-Bit \tt{LW}: F = 1, D = 2}\label{fig:cyclecount}
 

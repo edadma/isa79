@@ -47,14 +47,14 @@
 
 // The assembler syntax: a table of form rows, each written \form{assembly}{note}.
 \def syntax rows {\entry{Assembler Syntax:}\vtop{\halign{#\hfil\hskip 2em&#\hfil\cr\rows}}\par}
-\def form asm note {\index{\ttfamily\nth{\seq{\asm}}{1}}\tt{\asm}&\note\cr}
+\def form asm note {\index{\ttfamily\the{\seq{\asm}[1]}}\tt{\asm}&\note\cr}
 
 \def attributes t {\entry{Attributes:}\t\par}
 \def description t {\entry{Description:}\t\par}
 
 // The condition codes: the four-flag box, then one \cc line per flag. An asterisk sits at cap height,
 // so \ccmark lowers it to the middle of its cell, where a 0 or a dash already sits.
-\def ccmark v {\if {\= {\v} {*}}\lower 2.5pt\hbox{*}\else\v\fi}
+\def ccmark v {\if {v = "*"}\lower 2.5pt\hbox{*}\else\v\fi}
 \def ccbox nf zf vf cf {
   \vtop{\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
     \noalign{\hrule height:0.6}
@@ -135,13 +135,13 @@
   \instruction{\mn}{\name}{
     \operation{\words}{rd \larrow{} \rhs}
     \syntax{\form{\mn{} rd, rs, rt}{32-bit form}\shortrows}
-    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \attributes{\if {given(count)}\withshort{\count}\else\longonly\fi}
     \description{\desc}
     \ccodes{\nf}{\zf}{\vf}{\cf}{\notes}
-    \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
+    \formats{\long}{\if {given(count)}\shortforms{\if {count = "a form"}FORM\else FORMS\fi}{\shorts}\fi}
     \fields{
-      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {\count}; in \tt{\mn{} rd, rs}, also the first source\fi.}
-      \field{rs}{Specifies the first source register\if {\count}; in \tt{\mn{} rd, rs}, the second\fi.}
+      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {given(count)}; in \tt{\mn{} rd, rs}, also the first source\fi.}
+      \field{rs}{Specifies the first source register\if {given(count)}; in \tt{\mn{} rd, rs}, the second\fi.}
       \field{rt}{Specifies the second source register.}}
     \examples{\exrows}}
 }
@@ -156,10 +156,10 @@
   \instruction{\mn}{\name}{
     \operation{\words}{rd \larrow{} \rhs}
     \syntax{\form{\mn{} rd, rs, imm}{32-bit form}\shortrows}
-    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \attributes{\if {given(count)}\withshort{\count}\else\longonly\fi}
     \description{\desc}
     \ccodes{\nf}{\zf}{\vf}{\cf}{\notes}
-    \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
+    \formats{\long}{\if {given(count)}\shortforms{\if {count = "a form"}FORM\else FORMS\fi}{\shorts}\fi}
     \fields{
       \fieldrd
       \field{rs}{Specifies the source register, r0\textendash{}r15.}
@@ -178,12 +178,12 @@
   \instruction{\mn}{\name}{
     \operation{\words}{rd \larrow{} \rhs}
     \syntax{\form{\mn{} rd, rs}{32-bit form}\shortrows}
-    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \attributes{\if {given(count)}\withshort{\count}\else\longonly\fi}
     \description{\desc}
     \ccodes{\nf}{\zf}{\vf}{\cf}{\notes}
-    \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
+    \formats{\long}{\if {given(count)}\shortforms{\if {count = "a form"}FORM\else FORMS\fi}{\shorts}\fi}
     \fields{
-      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {\count}; in \tt{\mn{} rd}, also the source\fi.}
+      \field{rd}{Specifies the destination register, r0\textendash{}r15\if {given(count)}; in \tt{\mn{} rd}, also the source\fi.}
       \field{rs}{Specifies the source register.}}
     \examples{\exrows}}
 }
@@ -197,13 +197,13 @@
   \instruction{\mn}{\name}{
     \operation{\words}{rd \larrow{} \rhs}
     \syntax{\form{\mn{} rd, rs, amount}{32-bit form}\shortrows}
-    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \attributes{\if {given(count)}\withshort{\count}\else\longonly\fi}
     \description{\desc}
     \ccodes{*}{*}{0}{*}{\ccN\ccZ\ccVclear\ccCshift}
-    \formats{\long}{\if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi}
+    \formats{\long}{\if {given(count)}\shortforms{\if {count = "a form"}FORM\else FORMS\fi}{\shorts}\fi}
     \fields{
       \fieldrd
-      \field{rs}{Specifies the source register, r0\textendash{}r15\if {\count}; in the 16-bit form, rd is also the source\fi.}
+      \field{rs}{Specifies the source register, r0\textendash{}r15\if {given(count)}; in the 16-bit form, rd is also the source\fi.}
       \field{shamt}{Specifies the shift amount, 0 to 31.}}
     \examples{\exrows}}
 }
@@ -284,8 +284,8 @@
 \def loadop mn name words formula desc bytes unit misal long count shortrows shorts shortfields exrows {
   \instruction{\mn}{\name}{
     \operation{\words}{\formula}
-    \syntax{\form{\mn{} rd, [rs + imm]}{32-bit offset form}\form{\mn{} rd, [rs]}{32-bit offset form, offset 0}\form{\mn{} rd, [rs + rt\if {\= {\bytes} {2}}*2\fi\if {\= {\bytes} {4}}*4\fi]}{32-bit indexed form}\form{\mn{} rd, [rs]+}{32-bit post-increment form}\form{\mn{} rd, -[rs]}{32-bit pre-decrement form}\shortrows}
-    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \syntax{\form{\mn{} rd, [rs + imm]}{32-bit offset form}\form{\mn{} rd, [rs]}{32-bit offset form, offset 0}\form{\mn{} rd, [rs + rt\if {bytes = 2}*2\fi\if {bytes = 4}*4\fi]}{32-bit indexed form}\form{\mn{} rd, [rs]+}{32-bit post-increment form}\form{\mn{} rd, -[rs]}{32-bit pre-decrement form}\shortrows}
+    \attributes{\if {given(count)}\withshort{\count}\else\longonly\fi}
     \description{\desc\par\smallskip\ldmodes{\bytes}\par\smallskip\ldbase\par\smallskip\ldflags{\mn}{\unit}}
     \exceptions{A load can take these exceptions, in the order of their priority.\par\smallskip
       \misal
@@ -296,7 +296,7 @@
     \par\vfill\eject
     \entry{Instruction Format:}{\sansbold{8}32-BIT FORMS}\par
     \long
-    \if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi
+    \if {given(count)}\shortforms{\if {count = "a form"}FORM\else FORMS\fi}{\shorts}\fi
     \fields{
       \fieldrd
       \field{rs}{Specifies the base register, r0\textendash{}r15; r0 names the pc.}
@@ -311,7 +311,7 @@
   \instruction{\mn}{\name}{
     \operation{\words}{\formula}
     \syntax{\form{\mn{} rv, [rs + imm]}{32-bit offset form}\form{\mn{} rv, [rs]}{32-bit offset form, offset 0}\form{\mn{} rv, [rs]+}{32-bit post-increment form}\form{\mn{} rv, -[rs]}{32-bit pre-decrement form}\shortrows}
-    \attributes{\if {\count}\withshort{\count}\else\longonly\fi}
+    \attributes{\if {given(count)}\withshort{\count}\else\longonly\fi}
     \description{\desc\par\smallskip\stmodes{\bytes}\par\smallskip\stbase}
     \exceptions{A store can take these exceptions, in the order of their priority.\par\smallskip
       \misal
@@ -322,7 +322,7 @@
     \par\vfill\eject
     \entry{Instruction Format:}{\sansbold{8}32-BIT FORMS}\par
     \long
-    \if {\count}\shortforms{\if {\= {\count} {a form}}FORM\else FORMS\fi}{\shorts}\fi
+    \if {given(count)}\shortforms{\if {count = "a form"}FORM\else FORMS\fi}{\shorts}\fi
     \fields{
       \field{rv}{Specifies the register holding the value to be stored, r0\textendash{}r15; r0 gives 0.}
       \field{rs}{Specifies the base register, r0\textendash{}r15; r0 names the pc.}

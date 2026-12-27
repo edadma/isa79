@@ -31,37 +31,37 @@ r14 holds the return address of a subroutine call and r15 is the stack pointer.
 \set rw {2.9in}
 \set rh {10.5}
 \set ry {100}
-\def regrow n label note {\rect{\rx \calc{ry + (15 - \n) * rh} \rw \rh}\at anchor:west {\calc{rx + rw + 8} \calc{ry + (15 - \n) * rh + rh / 2}}{{\sansbold{7.5}\label}}\at anchor:west {\calc{rx + rw + 48} \calc{ry + (15 - \n) * rh + rh / 2}}{{\sansreg{6.5}\note}}}
-\def bitends y {\at anchor:south {\calc{rx + 3} \calc{\y + 2}}{{\sansreg{6}31}}\at anchor:south {\calc{rx + rw - 3} \calc{\y + 2}}{{\sansreg{6}0}}}
-\def sidelabel y label note {\at anchor:west {\calc{rx + rw + 8} \y}{{\sansbold{7.5}\label}}\at anchor:west {\calc{rx + rw + 48} \y}{{\sansreg{6.5}\note}}}
-\def statussplit k {\line{\calc{rx + rw * \k / 32} 34 \calc{rx + rw * \k / 32} \calc{34 + rh}}}
-\def statusname k t {\at anchor:center {\calc{rx + rw * \k / 32} \calc{34 + rh / 2}}{{\sansreg{6}\t}}}
+\def regrow n= label note {\rect{(rx, ry + (15 - n) * rh) rw rh}\at anchor:left {(rx + rw + 8, ry + (15 - n) * rh + rh / 2)}{{\sansbold{7.5}\label}}\at anchor:left {(rx + rw + 48, ry + (15 - n) * rh + rh / 2)}{{\sansreg{6.5}\note}}}
+\def bitends y= {\at anchor:below {(rx + 3, y + 2)}{{\sansreg{6}31}}\at anchor:below {(rx + rw - 3, y + 2)}{{\sansreg{6}0}}}
+\def sidelabel y= label note {\at anchor:left {(rx + rw + 8, y)}{{\sansbold{7.5}\label}}\at anchor:left {(rx + rw + 48, y)}{{\sansreg{6.5}\note}}}
+\def statussplit k= {\line{(rx + rw * k / 32, 34) (rx + rw * k / 32, 34 + rh)}}
+\def statusname k= t {\at anchor:center {(rx + rw * k / 32, 34 + rh / 2)}{{\sansreg{6}\t}}}
 \centerline{\picture width:\hsize height:282 {
   \stroke{black}\nofill\linewidth{0.6}
-  \bitends{\calc{ry + 16 * rh + 1}}
+  \bitends{ry + 16 * rh + 1}
   \regrow{0}{r0}{ALWAYS READS ZERO}
-  \for\ri{\range{1}{13}}{\regrow{\ri}{r\ri}{}}
+  \for\ri{\range{1}{13}}{\regrow{ri}{r\ri}{}}
   \regrow{14}{r14}{LINK REGISTER (BY CONVENTION)}
   \regrow{15}{r15}{STACK POINTER (BY CONVENTION)}
-  \at anchor:center {\calc{rx + rw / 2} \calc{ry + 15 * rh + rh / 2}}{{\sansreg{6.5}0}}
-  \line{\calc{rx - 10} \ry \calc{rx - 10} \calc{ry + 16 * rh}}
-  \line{\calc{rx - 10} \ry \calc{rx - 5} \ry}
-  \line{\calc{rx - 10} \calc{ry + 16 * rh} \calc{rx - 5} \calc{ry + 16 * rh}}
-  \at anchor:east {\calc{rx - 16} \calc{ry + 8 * rh + 5}}{{\sansbold{7.5}GENERAL}}
-  \at anchor:east {\calc{rx - 16} \calc{ry + 8 * rh - 5}}{{\sansbold{7.5}REGISTERS}}
-  \bitends{\calc{66 + rh + 1}}
+  \at anchor:center {(rx + rw / 2, ry + 15 * rh + rh / 2)}{{\sansreg{6.5}0}}
+  \line{(rx - 10, ry) (rx - 10, ry + 16 * rh)}
+  \line{(rx - 10, ry) (rx - 5, ry)}
+  \line{(rx - 10, ry + 16 * rh) (rx - 5, ry + 16 * rh)}
+  \at anchor:right {(rx - 16, ry + 8 * rh + 5)}{{\sansbold{7.5}GENERAL}}
+  \at anchor:right {(rx - 16, ry + 8 * rh - 5)}{{\sansbold{7.5}REGISTERS}}
+  \bitends{66 + rh + 1}
   \rect{\rx 66 \rw \rh}
-  \sidelabel{\calc{66 + rh / 2}}{PC}{PROGRAM COUNTER}
-  \bitends{\calc{34 + rh + 1}}
+  \sidelabel{66 + rh / 2}{PC}{PROGRAM COUNTER}
+  \bitends{34 + rh + 1}
   \rect{\rx 34 \rw \rh}
   \statussplit{8}\statussplit{11}\statussplit{18}\statussplit{25}
   \statusname{4}{0}\statusname{9.5}{IPL}\statusname{14.5}{OLD}\statusname{21.5}{PREVIOUS}\statusname{28.5}{CURRENT}
-  \sidelabel{\calc{34 + rh / 2}}{STATUS}{STATUS REGISTER}
+  \sidelabel{34 + rh / 2}{STATUS}{STATUS REGISTER}
   \dash{3 2}
   \rect{\rx 4 \rw \rh}
   \linetype{solid}
-  \at anchor:center {\calc{rx + rw / 2} \calc{4 + rh / 2}}{{\sansreg{6}SYSTEM REGISTERS SR0\textendash{}SR9 (PARAGRAPH 2.7)}}
-  \sidelabel{\calc{4 + rh / 2}}{SR}{SUPERVISOR STATE ONLY}
+  \at anchor:center {(rx + rw / 2, 4 + rh / 2)}{{\sansreg{6}SYSTEM REGISTERS SR0\textendash{}SR9 (PARAGRAPH 2.7)}}
+  \sidelabel{4 + rh / 2}{SR}{SUPERVISOR STATE ONLY}
 }}
 \caption{Figure}{2-1}{Programmer's Model}\label{fig:model}
 \vfill\eject
@@ -102,30 +102,30 @@ move on exception entry and on return. The flags of the interrupted program are 
 and the old level's previous contents are discarded when an exception pushes the stack.
 
 \medskip
-\def sbox x y t {\rect{\x \y 120 20}\at anchor:center {\calc{\x + 60} \calc{\y + 10}}{{\sansreg{6.5}\t}}}
-\def ahD x y {\line{\calc{\x - 2.5} \calc{\y + 4} \x \y}\line{\calc{\x + 2.5} \calc{\y + 4} \x \y}}
-\def ahU x y {\line{\calc{\x - 2.5} \calc{\y - 4} \x \y}\line{\calc{\x + 2.5} \calc{\y - 4} \x \y}}
+\def sbox x= y= t {\rect{\x \y 120 20}\at anchor:center {(x + 60, y + 10)}{{\sansreg{6.5}\t}}}
+\def ahD x= y= {\line{(x - 2.5, y + 4) (x, y)}\line{(x + 2.5, y + 4) (x, y)}}
+\def ahU x= y= {\line{(x - 2.5, y - 4) (x, y)}\line{(x + 2.5, y - 4) (x, y)}}
 \centerline{\picture width:\hsize height:150 {
   \stroke{black}\nofill\linewidth{0.6}
-  \at anchor:west {10 140}{{\sansbold{7.5}EXCEPTION ENTRY (PUSH)}}
+  \at anchor:left {10 140}{{\sansbold{7.5}EXCEPTION ENTRY (PUSH)}}
   \sbox{10}{100}{CURRENT LEVEL (BITS 6:0)}
   \sbox{10}{56}{PREVIOUS LEVEL (BITS 13:7)}
   \sbox{10}{12}{OLD LEVEL (BITS 20:14)}
   \line{70 100 70 76}\ahD{70}{76}
   \line{70 56 70 32}\ahD{70}{32}
-  \at anchor:west {136 114}{{\sansreg{6.5}S \larrow{} 1, E \larrow{} 0, T \larrow{} 0}}
-  \at anchor:west {136 104}{{\sansreg{6.5}N, Z, V, C KEPT}}
-  \at anchor:west {136 88}{{\sansreg{6.5}PREVIOUS \larrow{} CURRENT}}
-  \at anchor:west {136 44}{{\sansreg{6.5}OLD \larrow{} PREVIOUS}}
-  \at anchor:west {250 140}{{\sansbold{7.5}ERET (POP)}}
+  \at anchor:left {136 114}{{\sansreg{6.5}S \larrow{} 1, E \larrow{} 0, T \larrow{} 0}}
+  \at anchor:left {136 104}{{\sansreg{6.5}N, Z, V, C KEPT}}
+  \at anchor:left {136 88}{{\sansreg{6.5}PREVIOUS \larrow{} CURRENT}}
+  \at anchor:left {136 44}{{\sansreg{6.5}OLD \larrow{} PREVIOUS}}
+  \at anchor:left {250 140}{{\sansbold{7.5}ERET (POP)}}
   \sbox{250}{100}{CURRENT LEVEL (BITS 6:0)}
   \sbox{250}{56}{PREVIOUS LEVEL (BITS 13:7)}
   \sbox{250}{12}{OLD LEVEL (BITS 20:14)}
   \line{310 76 310 100}\ahU{310}{100}
   \line{310 32 310 56}\ahU{310}{56}
-  \at anchor:west {376 88}{{\sansreg{6.5}CURRENT \larrow{} PREVIOUS}}
-  \at anchor:west {376 44}{{\sansreg{6.5}PREVIOUS \larrow{} OLD}}
-  \at anchor:west {376 22}{{\sansreg{6.5}OLD UNCHANGED}}
+  \at anchor:left {376 88}{{\sansreg{6.5}CURRENT \larrow{} PREVIOUS}}
+  \at anchor:left {376 44}{{\sansreg{6.5}PREVIOUS \larrow{} OLD}}
+  \at anchor:left {376 22}{{\sansreg{6.5}OLD UNCHANGED}}
 }}
 \caption{Figure}{2-3}{The Status Register Stack}\label{fig:statusstack}
 
