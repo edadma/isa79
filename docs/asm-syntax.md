@@ -1,4 +1,4 @@
-# The 48K — assembly syntax
+# The 48000 — assembly syntax
 
 The text form of one instruction: what the `isa` library's `format` writes, and what the assembler
 reads. The instructions themselves, their encodings and their operands are in [isa.md](isa.md);

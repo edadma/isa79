@@ -1,10 +1,10 @@
-# The 48K — a 1979-buildable CPU for C and Unix (draft spec)
+# The 48000 — a 1979-buildable CPU for C and Unix (draft spec)
 
 The instruction set itself, bit by bit, is in [isa.md](isa.md).
 
 ## Premise and the 1979 rule
 
-The 48K is the CPU an unknown designer could have built in 1979, on the Motorola 68000's own process and transistor budget, if they had known everything we know now about ISAs for C and Unix. The goal is the true minimum ISA a C-based, paged, protected OS needs, and a measure of how far under the 68000 it lands.
+The 48000 is the CPU an unknown designer could have built in 1979, on the Motorola 68000's own process and transistor budget, if they had known everything we know now about ISAs for C and Unix. The goal is the true minimum ISA a C-based, paged, protected OS needs, and a measure of how far under the 68000 it lands.
 
 Every hardware feature must pass two tests:
 
@@ -15,7 +15,7 @@ Ideas are free: load/store design, precise exceptions, the Popek–Goldberg rule
 
 ## Governing principle: fetch bandwidth
 
-The 48K is bound by its bus: every halfword fetched costs a 500 ns cycle, and there is no cache. Halfwords fetched and bus cycles per task are therefore the measure every user-level ISA choice answers to, not instruction simplicity.
+The 48000 is bound by its bus: every halfword fetched costs a 500 ns cycle, and there is no cache. Halfwords fetched and bus cycles per task are therefore the measure every user-level ISA choice answers to, not instruction simplicity.
 
 Modern RISC answers (RISC-V, MIPS) were tuned for cached machines with cheap fetch, so none is adopted by default. The user-level choices in the programmer's model, encoding and instruction set below are **provisional**: each is settled by compiling real C both ways and counting halfwords and bus cycles.
 
@@ -145,7 +145,7 @@ Same measure as round 1: bus cycles.
 | Global counter++ (per increment) | 9 | 10 | 9 | 7 |
 | **Total** | **146** | **225** | **143** | **≈213** |
 
-Two 68000 figures are estimates. utoa compiles a 32-bit by 16-bit division to two `DIVU.W`s plus shuffling. Float add includes shift time: the 68000 has no barrel shifter, and a 23-bit shift takes 54 clocks. Divide time is extra on both machines. The 48K's iterative divide takes about 34 clocks, about 8.5 bus cycles. The 68000's `DIVU.W` takes up to 140.
+Two 68000 figures are estimates. utoa compiles a 32-bit by 16-bit division to two `DIVU.W`s plus shuffling. Float add includes shift time: the 68000 has no barrel shifter, and a 23-bit shift takes 54 clocks. Divide time is extra on both machines. The 48000's iterative divide takes about 34 clocks, about 8.5 bus cycles. The 68000's `DIVU.W` takes up to 140.
 
 #### What the numbers say
 
@@ -165,41 +165,41 @@ Two 68000 figures are estimates. utoa compiles a 32-bit by 16-bit division to tw
   - strcmp (6 against 7), with a compare against memory.
 
   Adopted from this: scaled-index loads, `LW rd, [rs + rt×4]`. The VAX-11/780's index mode, scaled by operand size, and the 360's RX index register are the precedents. A 1979 compiler does not strength-reduce most array accesses, and each such access saves its shift and add. Switch dispatch gains only one cycle (11 against the 68000's 9); the 68000 keeps its edge through 16-bit table entries. Loads only, because an indexed store would read three registers. The scale is a 3-way multiplexer on the address path, about 0.3k sites.
-- **Divide.** utoa needs both `v % 10` and `v / 10`, so the 48K runs two full divides per digit, about 17 bus-cycle times. When DIVU ends, the unit's shift register already holds the remainder, and the 68000's DIVU returned both. Adopted: a REM directly after a DIV of the same operands takes the leftover remainder, and MULH after MUL takes the high half (see Instruction set). This halves utoa's divide time.
+- **Divide.** utoa needs both `v % 10` and `v / 10`, so the 48000 runs two full divides per digit, about 17 bus-cycle times. When DIVU ends, the unit's shift register already holds the remainder, and the 68000's DIVU returned both. Adopted: a REM directly after a DIV of the same operands takes the leftover remainder, and MULH after MUL takes the high half (see Instruction set). This halves utoa's divide time.
 
 #### Round 2 listings
 
 ```text
 strcmp (per char)
-  48K:   L: LBU r4,[r2]+ ; LBU r3,[r1]+ ; BEQ end ; CMP r3,r4 ; BEQ L                 5 hw + 2
+  48000: L: LBU r4,[r2]+ ; LBU r3,[r1]+ ; BEQ end ; CMP r3,r4 ; BEQ L                 5 hw + 2
   68000: L: MOVE.B (A0)+,D0 ; BEQ.S end ; CMP.B (A1)+,D0 ; BEQ.S L                   4 w + 2
 puts through putc (per char; cnt at 0, ptr at 4)
-  48K:   L: LW r4,[r2] ; ADDI r4,-1 ; SW r4,[r2] ; BLT flush ; LW r5,[r2+4]
+  48000: L: LW r4,[r2] ; ADDI r4,-1 ; SW r4,[r2] ; BLT flush ; LW r5,[r2+4]
             SB r3,[r5]+ ; SW r5,[r2+4] ; LBU r3,[r1]+ ; BNE L                       9 hw + 10
   68000: L: SUBQ.L #1,(A1) ; BMI flush ; MOVEA.L 4(A1),A2 (2) ; MOVE.B D0,(A2)+
             MOVE.L A2,4(A1) (2) ; MOVE.B (A0)+,D0 ; BNE.S L                         9 w + 10
 utoa (per digit; r5 = 10)
-  48K:   L: REMU r4,r1,r5 (32) ; ADDI r4,48 (32) ; SB r4,-[r2] ; DIVU r1,r1,r5 (32) ; BNE L
+  48000: L: REMU r4,r1,r5 (32) ; ADDI r4,48 (32) ; SB r4,-[r2] ; DIVU r1,r1,r5 (32) ; BNE L
                                                                                     8 hw + 1, + 2 divides
   8-reg: ADDI r4,48 fits simm8                                                      7 hw + 1
   68000: two DIVU.W with SWAP/MOVE.W shuffles ; ADDI.B #'0' ; MOVE.B -(A0) ; TST ; BNE
                                                                                    ~15 w + 1, + 2 divides
 wakeup scan (per proc; sizeof(proc) = 64, p_wchan at 36)
-  48K:   L: LW r4,[r2+36] ; CMP r4,r1 ; BEQ found ; ADDI r2,64 (32) ; CMP r2,r3 ; BLO L
+  48000: L: LW r4,[r2+36] ; CMP r4,r1 ; BEQ found ; ADDI r2,64 (32) ; CMP r2,r3 ; BLO L
                                                                                     7 hw + 2
   8-reg: the LW and the ADDI are 16-bit                                             6 hw + 2
   68000: L: CMP.L 36(A0),D0 (2) ; BEQ.S ; LEA 64(A0),A0 (2) ; CMPA.L A1,A0 ; BCS.S L   7 w + 2
 buffer hash lookup (per node, block number differs; b_blkno at 32, chain at 4)
-  48K:   L: LW r4,[r1+32] ; CMP r4,r2 ; BNE next ; ... next: LW r1,[r1+4] ; BNE L   5 hw + 4
+  48000: L: LW r4,[r1+32] ; CMP r4,r2 ; BNE next ; ... next: LW r1,[r1+4] ; BNE L   5 hw + 4
   68000: L: CMP.L 32(A0),D0 (2) ; BNE.S ; ... MOVE.L 4(A0),D1 (2) ; MOVEA.L D1,A0 ; BNE.S L
                                                                                     7 w + 4
 malloc free-list walk (per block)
-  48K:   L: LW r5,[r3+4] ; CMP r5,r1 ; BHS found ; CMP r3,r4 ; BEQ more ; MV r2,r3 ; LW r3,[r3] ; J L
+  48000: L: LW r5,[r3+4] ; CMP r5,r1 ; BHS found ; CMP r3,r4 ; BEQ more ; MV r2,r3 ; LW r3,[r3] ; J L
                                                                                     8 hw + 4
   68000: L: CMP.L 4(A0),D0 (2) ; BLS.S ; CMPA.L A2,A0 ; BEQ.S ; MOVEA.L A0,A1 ; MOVEA.L (A0),A0 ; BRA.S L
                                                                                     8 w + 4
 qsort partition, comparator returns *(int*)a - *(int*)b (per element, no swap)
-  48K:   L: LW r1,[r9] ; LW r2,[r13] ; JALR r11 ; CMPI r1,0 ; BGE skip ; ...
+  48000: L: LW r1,[r9] ; LW r2,[r13] ; JALR r11 ; CMPI r1,0 ; BGE skip ; ...
          skip: ADDI r9,4 ; CMP r9,r10 ; BLS L                                       8 hw + 4
          cmp: LW r1,[r1] ; LW r2,[r2] ; SUB r1,r2 ; JR r14                          4 hw + 4
   8-reg: five values live across the call, four low callee-saved: one stack reload  +1 hw + 2
@@ -208,7 +208,7 @@ qsort partition, comparator returns *(int*)a - *(int*)b (per element, no swap)
          cmp: MOVEA.L 4(SP),A0 (2) ; MOVEA.L 8(SP),A1 (2) ; MOVE.L (A0),D0 ; SUB.L (A1),D0 ; RTS
                                                                                     7 w + 10
 float add, same signs, truncating (per call, carry path)
-  48K:   2x unpack exponent (MV, SRLI, ANDI 32) ; mantissa mask (LUI + ORI) ;
+  48000: 2x unpack exponent (MV, SRLI, ANDI 32) ; mantissa mask (LUI + ORI) ;
          2x mantissa (MV, AND, OR hidden bit from LUI) ; MV+SUB ; CMPI ; BGT ; SRL ; ADD ;
          LUI+AND+BEQ carry test ; SRLI ; ADDI ; LUI+AND sign ; SLLI ; OR ; AND ; OR ; JR
                                                                                     33 instructions, 40 hw
@@ -216,12 +216,12 @@ float add, same signs, truncating (per call, carry path)
   68000: same steps; LSR.L/LSL.L by 23 take 54 clocks each; ANDI.L and MOVE.L # take 3 words
                                                                                     47 w + 6, ~35 more in shift time
 switch, 64 dense cases (per dispatch)
-  48K:   ADDI r1,-32 ; CMPI r1,63 (32) ; BHI dflt ; SLLI r1,2 ; ADDPC r5,tab (32) ;
+  48000: ADDI r1,-32 ; CMPI r1,63 (32) ; BHI dflt ; SLLI r1,2 ; ADDPC r5,tab (32) ;
          ADD r5,r1 ; LW r5,[r5] ; JR r5                                             10 hw + 2
   68000: SUBI.W #32,D0 (2) ; CMPI.W #63,D0 (2) ; BHI.S ; ADD.W D0,D0 ;
          MOVE.W tab(PC,D0.W),D0 (2) ; JMP tab(PC,D0.W) (2)                          8 w + 1
 global counter++
-  48K:   LW r1,[pc+x] (32) ; ADDI r1,1 ; SW r1,[pc+x] (32)                          5 hw + 4
+  48000: LW r1,[pc+x] (32) ; ADDI r1,1 ; SW r1,[pc+x] (32)                          5 hw + 4
   68000: ADDQ.L #1,x.L (3)                                                          3 w + 4
 ```
 
@@ -251,7 +251,7 @@ With loop mode, these loops run 1.6 to 2 times as fast as on the 68000. Loops th
 
 ### Round 4: what the 68000 has
 
-Five instructions the 68000 or its contemporaries had and the 48K lacks, measured on eleven whole C functions rather than inner loops, so that the same corpus also answers the larger question: which of the two chips is denser, and which is faster at the same clock.
+Five instructions the 68000 or its contemporaries had and the 48000 lacks, measured on eleven whole C functions rather than inner loops, so that the same corpus also answers the larger question: which of the two chips is denser, and which is faster at the same clock.
 
 | Candidate | Period source |
 | --- | --- |
@@ -265,12 +265,12 @@ The rules are round 2's: no loop reversal, no division by reciprocal multiplicat
 
 - selects instructions as a modern one does, recognising what a peephole sees: a rotate written as two shifts and an OR, an insert written as a mask and an OR, the 68000's `x >> 31` as ADD/SUBX/NEG and its shifts by 16 or more through SWAP;
 - keeps a struct's word in a register across consecutive bit-field assignments, but never merges two fields into one operation;
-- passes the 48K's arguments in r1–r4 (§ C ABI sketch). On the 68000 it pushes them, calls with BSR.W, has the caller pop them, and treats D0–D1/A0–A1 as scratch, as its compilers did.
+- passes the 48000's arguments in r1–r4 (§ C ABI sketch). On the 68000 it pushes them, calls with BSR.W, has the caller pop them, and treats D0–D1/A0–A1 as scratch, as its compilers did.
 
 Two measures:
 
-- **Bytes:** the function plus one call site, in which the caller's values start in callee-saved registers. The 48K moves each into r1–r4; the 68000 pushes each with `MOVE.L` and pops them with ADDQ or LEA.
-- **Clocks:** one call with the stated input, call site included, at 4 clocks per bus cycle on both chips. The 48K's figures come from [timing.md](timing.md)'s model. **Every current-48K figure was run** on `k48as`/`k48ld`/`k48emu --stats`, with a driver's own instructions subtracted. The hash and pte_set candidate versions were run with stand-ins of the same length. The other candidate figures are the run figures with the replaced instructions' clocks exchanged. The 68000's figures come from Motorola's instruction and effective-address timing tables, fetches included. ≈ marks a total that uses `ANDI.L #,Dn` (16 clocks, given as 14 in some tables) or `MOVE.L Dn,d(An,Xn)` (18).
+- **Bytes:** the function plus one call site, in which the caller's values start in callee-saved registers. The 48000 moves each into r1–r4; the 68000 pushes each with `MOVE.L` and pops them with ADDQ or LEA.
+- **Clocks:** one call with the stated input, call site included, at 4 clocks per bus cycle on both chips. The 48000's figures come from [timing.md](timing.md)'s model. **Every current-48000 figure was run** on `k48as`/`k48ld`/`k48emu --stats`, with a driver's own instructions subtracted. The hash and pte_set candidate versions were run with stand-ins of the same length. The other candidate figures are the run figures with the replaced instructions' clocks exchanged. The 68000's figures come from Motorola's instruction and effective-address timing tables, fetches included. ≈ marks a total that uses `ANDI.L #,Dn` (16 clocks, given as 14 in some tables) or `MOVE.L Dn,d(An,Xn)` (18).
 
 ```c
 char *strcpy(char *d, const char *s)
@@ -337,11 +337,11 @@ void bfree(unsigned *map, int n) { map[n >> 5] &= ~(1u << (n & 31)); }
 int before(int a, int b, int c, int d) { return a == b && c < d; }
 ```
 
-The bit fields are allocated from bit 0 on the 48K (pfn 0–19, prot 20–22, valid 23, mod 24, ref 25) and from bit 31 on the 68000, as its compilers did. Neither choice favours either chip.
+The bit fields are allocated from bit 0 on the 48000 (pfn 0–19, prot 20–22, valid 23, mod 24, ref 25) and from bit 31 on the 68000, as its compilers did. Neither choice favours either chip.
 
 Bytes, function plus one call site. "All five" adds every candidate, with 16-bit forms for SETcc and ROLI. "Adopted" adds the four recommended below.
 
-| Function (input) | Current 48K | 48K + all five | 48K + adopted | 68000 |
+| Function (input) | Current 48000 | 48000 + all five | 48000 + adopted | 68000 |
 | --- | --- | --- | --- | --- |
 | strcpy (12 characters) | 18 | 18 | 18 | 26 |
 | insert (key 25 into 10, 20, 30, 40) | 30 | 30 | 30 | 48 |
@@ -358,7 +358,7 @@ Bytes, function plus one call site. "All five" adds every candidate, with 16-bit
 
 Clocks, same inputs:
 
-| Function | Current 48K | 48K + all five | 48K + adopted | 68000 |
+| Function | Current 48000 | 48000 + all five | 48000 + adopted | 68000 |
 | --- | --- | --- | --- | --- |
 | strcpy | 164 | 164 | 164 | 386 |
 | insert | 148 | 148 | 148 | 342 |
@@ -373,7 +373,7 @@ Clocks, same inputs:
 | before | 44 | 48 | 44 | 180 |
 | **Total** | **3,692** | **3,254** | **3,254** | **≈7,462** |
 
-Each candidate alone, against the current 48K over the whole corpus:
+Each candidate alone, against the current 48000 over the whole corpus:
 
 | Candidate | Encoding | Clocks | \~Sites | Applies in | Gain alone | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -385,21 +385,21 @@ Each candidate alone, against the current 48K over the whole corpus:
 
 #### What the numbers say
 
-- **CASE: adopt.** A dense switch's dispatch goes from 10 halfwords and 44 clocks to 3 halfwords and 16: an ADDI removes the lowest case, then CASE. The bounds test's branch goes too, because the default code follows the table. The interpreter's step loses 14 bytes and 17% of its time. The 68000's best dispatch is 9 words and 58 clocks, so switch dispatch, the last place round 2 left the 68000 ahead, now runs 3.6 times as fast on the 48K. In this corpus CASE pays only in the function written to show it, but every dense switch is such a function: lexers, printf, interpreters, a kernel's ioctl. It costs about 0.4k sites. The compare is CMPI's, the table address comes from the indexed load's scaled adder, and the loaded halfword feeds the branch adder. (Round 2's dispatch listing let ADDPC reach the table alone. ADDPC adds a multiple of 2 KB, so the real sequence needs an ADDI as well; the 10 halfwords here include it.)
-- **Bit fields: adopt.** They cut pte_set from 82 to 50 bytes and 36% of its time, and take 1–2 halfwords out of funpack and fpack. `INS rd, r0, pos, 1` clears a bit and `EXTU` of a 1-bit field tests one, so the 68000's BTST and BCLR by immediate bit number come with them. Here the 48K passes the 68000, which has no bit-field instructions; they arrived with the 68020 in 1984. With BSET, pte_set takes 48 bytes and 104 clocks against the 68000's 90 and 332. The barrel shifter's 32 × 32 array already rotates, and its fill mask is a thermometer code of the shift. Bit fields add a second mask for the width and a merge with rd, about 0.5k sites.
+- **CASE: adopt.** A dense switch's dispatch goes from 10 halfwords and 44 clocks to 3 halfwords and 16: an ADDI removes the lowest case, then CASE. The bounds test's branch goes too, because the default code follows the table. The interpreter's step loses 14 bytes and 17% of its time. The 68000's best dispatch is 9 words and 58 clocks, so switch dispatch, the last place round 2 left the 68000 ahead, now runs 3.6 times as fast on the 48000. In this corpus CASE pays only in the function written to show it, but every dense switch is such a function: lexers, printf, interpreters, a kernel's ioctl. It costs about 0.4k sites. The compare is CMPI's, the table address comes from the indexed load's scaled adder, and the loaded halfword feeds the branch adder. (Round 2's dispatch listing let ADDPC reach the table alone. ADDPC adds a multiple of 2 KB, so the real sequence needs an ADDI as well; the 10 halfwords here include it.)
+- **Bit fields: adopt.** They cut pte_set from 82 to 50 bytes and 36% of its time, and take 1–2 halfwords out of funpack and fpack. `INS rd, r0, pos, 1` clears a bit and `EXTU` of a 1-bit field tests one, so the 68000's BTST and BCLR by immediate bit number come with them. Here the 48000 passes the 68000, which has no bit-field instructions; they arrived with the 68020 in 1984. With BSET, pte_set takes 48 bytes and 104 clocks against the 68000's 90 and 332. The barrel shifter's 32 × 32 array already rotates, and its fill mask is a thermometer code of the shift. Bit fields add a second mask for the width and a merge with rd, about 0.5k sites.
 - **Rotates: adopt the 32-bit forms.** They pay only in hash, the function written to show them: 2 halfwords, and 50 clocks (27%) over an eight-letter name. They cost about 0.1k sites, because the shifter is already a rotator and the bit-field unit needs the rotate path anyway, and the encodings (SHI kind 3, OP 13–14) were free. A 16-bit ROLI would save one more halfword per rotate. One function does not earn a quadrant-1 slot.
 - **Bit operations by register number: adopt, with 16-bit forms.** balloc and bfree lose 14 bytes and 60 clocks. balloc's inner test loop replays in 6 clocks per bit instead of 10. On top of INS they add little to bit-field code: a constant bit is set by LI and BSET, a halfword shorter than LUI and OR. The 16-bit forms double the gain over 32-bit-only forms and take 1,024 of the 3,072 reserved encodings. A kernel keeps many sets as bitmaps (signal masks, free maps, run queues), and `x |= 1 << n` is common C. Cost: about 0.2k sites, a 5-to-32 decoder on the ALU's second input. BTST sets Z when the bit is 0, as the 68000's does; the other three set Z from the bit's old value.
 - **SETcc: reject.** SLT, SLTU and SLTIU already give 0 or 1 for ordered compares, so SETcc gains a halfword only on `==` and `!=`. It saves 4 bytes in the corpus: in the interpreter's EQ arm, and in a branch-free `before` that then runs 4 clocks slower than the branching one. The 68000's Scc writes 0 or −1 and needs a clear and a NEG.B to make C's 1, so the 68000 gains nothing from it either.
-- **Density.** The current 48K is 21% smaller than the 68000 (552 bytes against 698), and 31% smaller with the four adopted (480). It is smaller or equal in every function. The two closest cases are the ones where the 68000 has what the 48K lacks. In hash, its function body is 20 bytes against 22 because of ROL; the call site makes the totals equal. pte_set comes within 8 bytes thanks to BSET and BCLR by immediate. The widest gaps (funpack, fpack, insert, `before`) come from two sources. Every 68000 function reloads its arguments from the stack with 4-byte instructions. And a 32-bit constant costs it a 6-byte `ANDI.L #`, where the 48K uses two shifts.
-- **Speed at the same clock.** The current 48K takes 3,692 clocks against the 68000's ≈7,462, 2.0 times as fast. With the four adopted it takes 3,254, 2.3 times as fast. The ratio runs from 1.9 (count and step, where both chips spend their time on calls and memory) to 4.1 (`before`, which is mostly the 68000's four argument pushes). In between, the 48K gains from loops in loop mode (strcpy, hash, balloc) and from its barrel shifter (funpack, fpack and pte_set, where the 68000 shifts one bit per 2 clocks).
-- **The 48K figure is optimistic about taken branches.** Its model charges no refill bubble after a taken jump or branch outside loop mode (timing.md), while the 68000's tables include its refill. The corpus has 100 such transfers. Charging each a full bus cycle gives 4,092 and 3,654 clocks: 1.8 and 2.0 times as fast as the 68000.
+- **Density.** The current 48000 is 21% smaller than the 68000 (552 bytes against 698), and 31% smaller with the four adopted (480). It is smaller or equal in every function. The two closest cases are the ones where the 68000 has what the 48000 lacks. In hash, its function body is 20 bytes against 22 because of ROL; the call site makes the totals equal. pte_set comes within 8 bytes thanks to BSET and BCLR by immediate. The widest gaps (funpack, fpack, insert, `before`) come from two sources. Every 68000 function reloads its arguments from the stack with 4-byte instructions. And a 32-bit constant costs it a 6-byte `ANDI.L #`, where the 48000 uses two shifts.
+- **Speed at the same clock.** The current 48000 takes 3,692 clocks against the 68000's ≈7,462, 2.0 times as fast. With the four adopted it takes 3,254, 2.3 times as fast. The ratio runs from 1.9 (count and step, where both chips spend their time on calls and memory) to 4.1 (`before`, which is mostly the 68000's four argument pushes). In between, the 48000 gains from loops in loop mode (strcpy, hash, balloc) and from its barrel shifter (funpack, fpack and pte_set, where the 68000 shifts one bit per 2 clocks).
+- **The 48000 figure is optimistic about taken branches.** Its model charges no refill bubble after a taken jump or branch outside loop mode (timing.md), while the 68000's tables include its refill. The corpus has 100 such transfers. Charging each a full bus cycle gives 4,092 and 3,654 clocks: 1.8 and 2.0 times as fast as the 68000.
 
-**Verdict.** Without the candidates the 48K already beats the 68000 on both counts: about a fifth smaller and twice as fast at the same clock. The 68000's real advantages were switch dispatch and bit manipulation. CASE takes switch dispatch from it, bit fields go past it in bit manipulation, and rotates and register-numbered bit operations draw level with it. Together the four cost about 1.2k sites, which would make the estimate 42–60k, still under the 68000's \~68k. With them the 48K is about 30% smaller and over twice as fast on this corpus. SETcc is left out because SLT already does its work.
+**Verdict.** Without the candidates the 48000 already beats the 68000 on both counts: about a fifth smaller and twice as fast at the same clock. The 68000's real advantages were switch dispatch and bit manipulation. CASE takes switch dispatch from it, bit fields go past it in bit manipulation, and rotates and register-numbered bit operations draw level with it. Together the four cost about 1.2k sites, which would make the estimate 42–60k, still under the 68000's \~68k. With them the 48000 is about 30% smaller and over twice as fast on this corpus. SETcc is left out because SLT already does its work.
 
 * The listings
 
   ```text
-  Current 48K (16-bit unless marked 32)
+  Current 48000 (16-bit unless marked 32)
   strcpy   MV r3,r1 ; 1: LBU r4,[r2]+ ; SB r4,[r3]+ ; BNE 1b ; JR r14                              5 hw
   insert   LW r4,[r2+4] ; 1: LW r3,[r1] ; BEQ 2f ; LW r5,[r3+4] ; CMP r5,r4 ; BGE 2f ; MV r1,r3 ; BRA 1b
            2: SW r3,[r2] ; SW r2,[r1] ; JR r14                                                    11 hw
@@ -439,7 +439,7 @@ Each candidate alone, against the current 48K over the whole corpus:
   before   CMP r1,r2 ; BNE 1f ; SLT r1,r3,r4 (32) ; JR r14 ; 1: LI r1,0 ; JR r14                 7 hw
   call     MV r1,r9 ; ... one MV per argument ; CALL f (32)
 
-  48K with the candidates (only what changes)
+  48000 with the candidates (only what changes)
   step     ... LW r4,[r2]+ ; ADDI r4,-1 ; CASE r4,8 (32) ; tab: 9 x .half ; halt: LI r1,0 ; JR r14
                                                                         dispatch 6 hw instead of 13
            eq: ... CMP r7,r6 ; SEQ r7 ... (SETcc: 1 hw fewer; lt's CMP + SLT ties SLT r7,r7,r6)
@@ -503,7 +503,7 @@ Each candidate alone, against the current 48K over the whole corpus:
 
 ## Programmer's model
 
-The 48K has 16 interchangeable 32-bit registers, a separate PC, four condition flags, and two privilege modes.
+The 48000 has 16 interchangeable 32-bit registers, a separate PC, four condition flags, and two privilege modes.
 
 | Item | Definition |
 | --- | --- |
@@ -788,7 +788,7 @@ An active-low signal is asserted at the low level; R/W is high for a read. Every
 
 #### Signal groups
 
-**Address: A23–A1 with byte strobes UDS and LDS.** The bus moves a halfword, so A0 never leaves the chip: it becomes the choice of strobe. A halfword or word access asserts both strobes; a byte access asserts LDS for an even address and UDS for an odd one. The mapping is the 68000's turned round, because the 48K is little-endian: the byte at the lower address travels on D7–D0. A word is two halfword cycles, the lower address first, as [machine.md](machine.md) § How the device page answers says. A23–A1 with strobes saves a pin over A23–A0 plus a byte/word line, and lets a memory board decode bank enables straight from the strobes. *Precedent: Motorola 68000 A23–A1, UDS, LDS; Intel 8086 BHE and A0 (1978).*
+**Address: A23–A1 with byte strobes UDS and LDS.** The bus moves a halfword, so A0 never leaves the chip: it becomes the choice of strobe. A halfword or word access asserts both strobes; a byte access asserts LDS for an even address and UDS for an odd one. The mapping is the 68000's turned round, because the 48000 is little-endian: the byte at the lower address travels on D7–D0. A word is two halfword cycles, the lower address first, as [machine.md](machine.md) § How the device page answers says. A23–A1 with strobes saves a pin over A23–A0 plus a byte/word line, and lets a memory board decode bank enables straight from the strobes. *Precedent: Motorola 68000 A23–A1, UDS, LDS; Intel 8086 BHE and A0 (1978).*
 
 **Data: D15–D0.** Bidirectional and three-state. A byte write drives the byte on both halves, so a memory needs no steering; only the strobe tells which half is written. A byte read takes the byte from the strobed half. *Precedent: 68000.*
 
@@ -798,13 +798,13 @@ An active-low signal is asserted at the low level; R/W is high for a read. Every
 
 **Bus arbitration: BR, BG, BGACK.** Another master (a disk controller's DMA, a second processor) asserts BR; the chip answers with BG, once any locked sequence has ended; the master waits for AS to negate, asserts BGACK and drives the bus; the chip floats every three-state pin until BGACK negates. The three-wire form lets a chain of requesters share one grant without a race. The Bitty ST's video needs none of it, since it takes the idle half of each bus cycle ([machine.md](machine.md) § Bus sharing); a floppy or hard-disk controller that moves blocks by DMA does. *Precedent: 68000 BR/BG/BGACK; Unibus NPR/NPG (1970).*
 
-**System control: RESET, HALT, BERR.** All three are inputs. RESET and HALT asserted together reset the chip ([isa.md](isa.md) § Reset); the board holds them for the power-up time the data sheet names. HALT alone stops the chip at the end of the current bus cycle, or of a locked sequence, with the bus idle and still driven; a front panel uses it to step bus cycles. BERR in place of DTACK ends the cycle and raises *bus error* (exception 6). The 68000 also drove RESET and HALT as outputs, for its RESET instruction and its double-fault halt; the 48K has neither, so the pins are inputs only, and the 68000's BERR-with-HALT retry is dropped because a precise bus-error exception already lets the kernel retry. *Precedent: 68000.*
+**System control: RESET, HALT, BERR.** All three are inputs. RESET and HALT asserted together reset the chip ([isa.md](isa.md) § Reset); the board holds them for the power-up time the data sheet names. HALT alone stops the chip at the end of the current bus cycle, or of a locked sequence, with the bus idle and still driven; a front panel uses it to step bus cycles. BERR in place of DTACK ends the cycle and raises *bus error* (exception 6). The 68000 also drove RESET and HALT as outputs, for its RESET instruction and its double-fault halt; the 48000 has neither, so the pins are inputs only, and the 68000's BERR-with-HALT retry is dropped because a precise bus-error exception already lets the kernel retry. *Precedent: 68000.*
 
 **Status: SUP and PRG.** SUP is the current S bit and PRG marks an instruction fetch; both are valid with the address. External logic can keep user programs out of a region (SUP), and the device page refuses an instruction fetch (PRG), as [machine.md](machine.md) § How the device page answers requires. They carry the 68000's FC2 and FC1 meanings; FC0 is redundant with PRG and is dropped, and there is no acknowledge cycle to encode. Addresses on the pins are already physical, so nothing outside the chip needs to know about translation. *Precedent: 68000 FC2–FC0; Zilog Z8000 N/S (1979).*
 
-**LOCK, a 48K addition.** LOCK is asserted from the address of the first transfer of a SWAP or CAS to the end of the last; each transfer inside is an ordinary bus cycle. The 68000's TAS kept AS asserted instead, which works for one byte at one address, but a 48K word is two halfwords at two addresses, and an AS held across a changing address would ask every memory board to latch A1 differently. With LOCK, memory boards need nothing special. The chip does not grant the bus while LOCK is asserted, so no other master can enter the sequence. LOCK is valid with the first address, so a decoder can refuse the whole sequence with BERR before any transfer, as the device page must ([machine.md](machine.md) § How the device page answers: SWAP and CAS are bus errors), and a dual-ported memory can lock out its other port. *Precedent: Intel 8086 LOCK (1978); the 68000's TAS for a locked read-modify-write.*
+**LOCK, a 48000 addition.** LOCK is asserted from the address of the first transfer of a SWAP or CAS to the end of the last; each transfer inside is an ordinary bus cycle. The 68000's TAS kept AS asserted instead, which works for one byte at one address, but a 48000 word is two halfwords at two addresses, and an AS held across a changing address would ask every memory board to latch A1 differently. With LOCK, memory boards need nothing special. The chip does not grant the bus while LOCK is asserted, so no other master can enter the sequence. LOCK is valid with the first address, so a decoder can refuse the whole sequence with BERR before any transfer, as the device page must ([machine.md](machine.md) § How the device page answers: SWAP and CAS are bus errors), and a dual-ported memory can lock out its other port. *Precedent: Intel 8086 LOCK (1978); the 68000's TAS for a locked read-modify-write.*
 
-**WORD, a 48K addition.** WORD is asserted on both halfword cycles of a data word access (LW, SW, each MOVEM word, SWAP, CAS); instruction fetches and halfword and byte accesses leave it negated. A decoder needs it because [machine.md](machine.md) says a word access to the device page whose second halfword is unassigned is a bus error with neither half done: on the first cycle, WORD and the address together name the pair, so the decoder can refuse before writing anything. *Precedent: Zilog Z8000 B/W status output (1979); 68000 UDS/LDS as a size signal.*
+**WORD, a 48000 addition.** WORD is asserted on both halfword cycles of a data word access (LW, SW, each MOVEM word, SWAP, CAS); instruction fetches and halfword and byte accesses leave it negated. A decoder needs it because [machine.md](machine.md) says a word access to the device page whose second halfword is unassigned is a bus error with neither half done: on the first cycle, WORD and the address together name the pair, so the decoder can refuse before writing anything. *Precedent: Zilog Z8000 B/W status output (1979); 68000 UDS/LDS as a size signal.*
 
 **Clock: CLK.** One TTL-level input at 8 MHz; the chip makes its own internal phases. *Precedent: 68000.*
 
@@ -868,7 +868,7 @@ Arguments past the fourth, and variadic arguments, go on the stack. Structs over
 The blocks of the transistor budget below, arranged by the pipeline stage that uses them:
 
 ```
-                         ┌──────────────────────────── 48K ─────────────────────────────┐
+                         ┌──────────────────────────── 48000 ───────────────────────────┐
   A23–A1 (23) ◄──────────┤  BUS INTERFACE ◄──── TLB: 32 entries, ASID tags ◄──────────┐ │
   D15–D0 (16) ◄─────────►┤  byte lanes,         (virtual → physical, 4 KB pages)      │ │
   AS UDS LDS R/W DTACK ──┤  16/32-bit assembly                                        │ │
@@ -949,7 +949,7 @@ Each item passes the 1979 rule and makes the chip faster or the OS's job easier.
 
 ## 1979 precedents
 
-Every circuit in the 48K had run in a machine by 1979; what is new is only the combination. Dates and machines are from memory and approximate until checked against sources.
+Every circuit in the 48000 had run in a machine by 1979; what is new is only the combination. Dates and machines are from memory and approximate until checked against sources.
 
 | Feature | Precedent |
 | --- | --- |

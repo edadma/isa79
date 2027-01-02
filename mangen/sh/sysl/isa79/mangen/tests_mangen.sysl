@@ -127,13 +127,13 @@ the_fragment_names_every_macro()
     val t = fragment()
 
     for e in catalogue()
-        assert_eq(t.contains(s"\\def fmt${e.suffix} {\\bitformat{${e.width}}{"), true)
-        assert_eq(t.contains(s"\\def ex${e.suffix} {\\example{"), true)
+        assert_eq(t.contains(s"\\newcommand{\\fmt${e.suffix}}{\\bitformat{${e.width}}{"), true)
+        assert_eq(t.contains(s"\\newcommand{\\ex${e.suffix}}{\\example{"), true)
         // The writers' list at the top names it too.
         assert_eq(t.contains(s" fmt${e.suffix} ex${e.suffix}"), true)
 
     for name in ["mapmajors", "mapfuncs", "mapsysfuncs", "mapquadzero", "mapquadone", "mapquadtwo"]
-        assert_eq(t.contains(s"\\def ${name} {"), true)
+        assert_eq(t.contains(s"\\newcommand{\\${name}}{"), true)
 
 @test
 the_fragment_names_every_macro_the_manual_uses()
@@ -144,7 +144,7 @@ the_fragment_names_every_macro_the_manual_uses()
             "fmtaddilong", "fmtaddishort", "fmtlishort", "exaddilong", "exaddishort", "exlishort",
             "fmtaddpclong", "exaddpclong", "fmtandlong", "fmtandshort", "exandlong", "exandshort",
             "fmtandilong", "exandilong"]
-        assert_eq(t.contains(s"\\def ${name} "), true)
+        assert_eq(t.contains(s"\\newcommand{\\${name}}"), true)
 
 // The names an instruction page needs: the instructions and forms the manual's task names.
 @test
@@ -154,7 +154,7 @@ the_fragment_names_the_named_examples()
     for name in ["fmtlwoffshort", "exbccshort", "fmtbcclong", "fmtmovemlong", "fmtsyscalllong", "fmtsyscallshort",
             "fmtmfsrlong", "fmtcaslong", "fmtcoplong", "fmtsllishort", "fmtjrshort", "fmtjshort", "fmtlwpostlong",
             "fmtlwprelong", "fmtlwidxlong", "fmtswpostshort", "fmtlwspshort", "fmtdbnzshort"]
-        assert_eq(t.contains(s"\\def ${name} "), true)
+        assert_eq(t.contains(s"\\newcommand{\\${name}}"), true)
 
 @test
 alu_long_is_the_r_format()
@@ -360,10 +360,10 @@ the_short_bit_operations_are_quadrant_1_op5_28_and_29()
 
 @test
 the_new_examples_are_the_encoders()
-    assert_eq(find("extulong").example, "\\def exextulong {\\example{EXTU r3, r1, 23, 8}{007B89FB}{}}\n")
-    assert_eq(find("caselong").example, "\\def excaselong {\\example{CASE r4, 8}{00042077}{}}\n")
-    assert_eq(find("btstlong").example, "\\def exbtstlong {\\example{BTST r5, r4}{00E22803}{}}\n")
-    assert_eq(find("bsetshort").example, "\\def exbsetshort {\\example{BSET r5, r4}{A2F1}{BSET r5, r5, r4}}\n")
+    assert_eq(find("extulong").example, "\\newcommand{\\exextulong}{\\example{EXTU r3, r1, 23, 8}{007B89FB}{}}\n")
+    assert_eq(find("caselong").example, "\\newcommand{\\excaselong}{\\example{CASE r4, 8}{00042077}{}}\n")
+    assert_eq(find("btstlong").example, "\\newcommand{\\exbtstlong}{\\example{BTST r5, r4}{00E22803}{}}\n")
+    assert_eq(find("bsetshort").example, "\\newcommand{\\exbsetshort}{\\example{BSET r5, r4}{A2F1}{BSET r5, r5, r4}}\n")
 
 // A system register operand is a 4-bit field named for it, in rt's place.
 @test
@@ -437,14 +437,14 @@ probe_reads_a_diagram_off_an_encoder()
 @test
 the_fragment_draws_the_mv_form()
     assert_eq(format_macro("m", 16, cells(find("mvshort"))),
-        "\\def m {\\bitformat{16}{\\bitfixed{15}{0}\\bitfield{14}{11}{rs}\\bitfield{10}{7}{rd}\\bitfixed{6}{0}\\bitfixed{5}{0}\\bitfixed{4}{0}\\bitfixed{3}{0}\\bitfixed{2}{0}\\bitfixed{1}{0}\\bitfixed{0}{1}}}\n")
+        "\\newcommand{\\m}{\\bitformat{16}{\\bitfixed{15}{0}\\bitfield{14}{11}{rs}\\bitfield{10}{7}{rd}\\bitfixed{6}{0}\\bitfixed{5}{0}\\bitfixed{4}{0}\\bitfixed{3}{0}\\bitfixed{2}{0}\\bitfixed{1}{0}\\bitfixed{0}{1}}}\n")
 
 @test
 examples_are_the_encoder_s()
     assert_eq(long_example("e", Inst.Op(AluOp.Add, Reg.R3, Reg.R1, Reg.R2)),
-        s"\\def e {\\example{ADD r3, r1, r2}{${hex(encode(Inst.Op(AluOp.Add, Reg.R3, Reg.R1, Reg.R2)), 8)}}{}}\n")
+        s"\\newcommand{\\e}{\\example{ADD r3, r1, r2}{${hex(encode(Inst.Op(AluOp.Add, Reg.R3, Reg.R1, Reg.R2)), 8)}}{}}\n")
     assert_eq(short_example("e", Form.Li(Reg.R3, -2)),
-        s"\\def e {\\example{LI r3, -2}{${hex(u32(encode(Form.Li(Reg.R3, -2))), 4)}}{ADDI r3, r0, -2}}\n")
+        s"\\newcommand{\\e}{\\example{LI r3, -2}{${hex(u32(encode(Form.Li(Reg.R3, -2))), 4)}}{ADDI r3, r0, -2}}\n")
     assert_eq(hex(0x0001_0983, 8), "00010983")
     assert_eq(hex(0x8185, 4), "8185")
     assert_eq(hex(0xABCD, 4), "ABCD")
@@ -453,21 +453,21 @@ examples_are_the_encoder_s()
 @test
 examples_hex_by_hand()
     // R: rt 2 << 15, rs 1 << 11, rd 3 << 7, major 0, 11.
-    assert_eq(find("addlong").example, "\\def exaddlong {\\example{ADD r3, r1, r2}{00010983}{}}\n")
+    assert_eq(find("addlong").example, "\\newcommand{\\exaddlong}{\\example{ADD r3, r1, r2}{00010983}{}}\n")
     // I: imm 100 << 15 = 0x320000, rs, rd, major 1 << 2, 11.
-    assert_eq(find("addilong").example, "\\def exaddilong {\\example{ADDI r3, r1, 100}{00320987}{}}\n")
+    assert_eq(find("addilong").example, "\\newcommand{\\exaddilong}{\\example{ADDI r3, r1, 100}{00320987}{}}\n")
     // I load: major 16, imm 8 << 15 = 0x40000.
-    assert_eq(find("lwlong").example, "\\def exlwlong {\\example{LW r3, [r1 + 8]}{000409C3}{}}\n")
+    assert_eq(find("lwlong").example, "\\newcommand{\\exlwlong}{\\example{LW r3, [r1 + 8]}{000409C3}{}}\n")
     // B: off 8 << 11, cond BEQ = 7 << 7, major 23.
-    assert_eq(find("bcclong").example, "\\def exbcclong {\\example{BEQ .+16}{000043DF}{}}\n")
+    assert_eq(find("bcclong").example, "\\newcommand{\\exbcclong}{\\example{BEQ .+16}{000043DF}{}}\n")
     // SYS: n 0x2A << 7, major 27, func 0.
-    assert_eq(find("syscalllong").example, "\\def exsyscalllong {\\example{SYSCALL \\#42}{0000156F}{}}\n")
+    assert_eq(find("syscalllong").example, "\\newcommand{\\exsyscalllong}{\\example{SYSCALL \\#42}{0000156F}{}}\n")
     // M: L 31, mask 7 << 15, rs r15, W bit 7, major 22.
-    assert_eq(find("movemlong").example, "\\def exmovemlong {\\example{MOVEM \\{r1-r2, pc\\}, [r15]+}{8003F8DB}{}}\n")
+    assert_eq(find("movemlong").example, "\\newcommand{\\exmovemlong}{\\example{MOVEM \\{r1-r2, pc\\}, [r15]+}{8003F8DB}{}}\n")
     // Quadrant 0: uimm 3 at bits 6:2, rs 1, rd 3.
-    assert_eq(find("lwoffshort").example, "\\def exlwoffshort {\\example{LW r3, [r1 + 12]}{098C}{LW r3, [r1 + 12]}}\n")
+    assert_eq(find("lwoffshort").example, "\\newcommand{\\exlwoffshort}{\\example{LW r3, [r1 + 12]}{098C}{LW r3, [r1 + 12]}}\n")
     // Quadrant 2: BNE (6) in d, -6 = 0xFA split over op5, x and s.
-    assert_eq(find("bccshort").example, "\\def exbccshort {\\example{BNE .-12}{D31E}{BNE .-12}}\n")
+    assert_eq(find("bccshort").example, "\\newcommand{\\exbccshort}{\\example{BNE .-12}{D31E}{BNE .-12}}\n")
 
 @test
 escape_covers_texish_specials()
@@ -553,8 +553,8 @@ the_quadrant_maps_are_isa_decode()
 the_opmap_macros_are_data_for_the_appendix()
     val t = opmap()
 
-    assert_eq(t.contains("\\def mapmajors {\\mapmajor{0}{OP}\\mapmajor{1}{ADDI}"), true)
+    assert_eq(t.contains("\\newcommand{\\mapmajors}{\\mapmajor{0}{OP}\\mapmajor{1}{ADDI}"), true)
     assert_eq(t.contains("\\mapmajor{31}{—}}"), true)
-    assert_eq(t.contains("\\def mapfuncs {\\mapfunc{0}{ADD}\\mapfunc{1}{ADDC}"), true)
-    assert_eq(t.contains("\\def mapsysfuncs {\\mapsysfunc{0}{SYSCALL}"), true)
-    assert_eq(t.contains("\\def mapquadone {\\mapquad{0}{MV}{ADD}"), true)
+    assert_eq(t.contains("\\newcommand{\\mapfuncs}{\\mapfunc{0}{ADD}\\mapfunc{1}{ADDC}"), true)
+    assert_eq(t.contains("\\newcommand{\\mapsysfuncs}{\\mapsysfunc{0}{SYSCALL}"), true)
+    assert_eq(t.contains("\\newcommand{\\mapquadone}{\\mapquad{0}{MV}{ADD}"), true)

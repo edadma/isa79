@@ -14,7 +14,7 @@ errors_carry_file_line_and_column()
 
     assert(r.report.has_errors())
     assert(text.contains("prog.s:2:5"))
-    assert(text.contains("'FOO' is not an instruction of the 48K"))
+    assert(text.contains("'FOO' is not an instruction of the 48000"))
     assert(text.contains("prog.s:3:14"))
     assert(text.contains("a 17-bit immediate is −65536 to 65535, and this one is 70000"))
 end errors_carry_file_line_and_column
@@ -27,7 +27,7 @@ every_error_is_reported_once()
 
 @test
 instructions_and_operands()
-    assert_refused("FOO r1", "'FOO' is not an instruction of the 48K")
+    assert_refused("FOO r1", "'FOO' is not an instruction of the 48000")
     assert_refused("ADD r1", "ADD is written 'ADD rd, rs, rt' or 'ADD rd, rs'; 1 operand is written here")
     assert_refused("MUL r1, r2", "MUL is written 'MUL rd, rs, rt'")
     assert_refused("CLZ r1", "CLZ is written 'CLZ rd, rs'")

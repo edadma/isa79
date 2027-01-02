@@ -1,11 +1,11 @@
 // Section 5 — Exception Processing. Included by manual.texish.
 
 \section{5}{Exception Processing}
-\def footline {\footrule{\thepage}}
+\renewcommand{\footline}{\footrule{\thepage}}
 
 \opener{5}{Exception Processing}\label{sec:exceptions}\index{exceptions|(}
 
-\para{5.1}{Exception Entry and Return}\label{para:entry}\index{exceptions|bold}\index{exceptions!entry}\index{exceptions!return}\index{exceptions!processing}\index{exceptions!vectors}\index{vectors}\index{vector addresses}\index{traps}\index{faults}\index{interrupts}\index{precise exceptions}\index{restartable instructions}\index{EPC}\index{status stack}\index{STATUS}\index{CAUSE}\index{BADVADDR}\index{ENTRYHI}\index{VPN}\index{instruction queue}\index{r15}\index{SCRATCH}\index{XSR}\index{kernel stack pointer}\index{supervisor state}\index{handler}\index{SYSCALL}\index{BREAK}\index{reset}\index{TLB!miss exception}
+\para{5.1}{Exception Entry and Return}\label{para:entry}\index{exceptions|textbf}\index{exceptions!entry}\index{exceptions!return}\index{exceptions!processing}\index{exceptions!vectors}\index{vectors}\index{vector addresses}\index{traps}\index{faults}\index{interrupts}\index{precise exceptions}\index{restartable instructions}\index{EPC}\index{status stack}\index{STATUS}\index{CAUSE}\index{BADVADDR}\index{ENTRYHI}\index{VPN}\index{instruction queue}\index{r15}\index{SCRATCH}\index{XSR}\index{kernel stack pointer}\index{supervisor state}\index{handler}\index{SYSCALL}\index{BREAK}\index{reset}\index{TLB!miss exception}
 An exception is an event that makes the processor stop the program it is running and begin a handler
 in supervisor state. Traps, faults and interrupts are all exceptions, and each has one of the codes of
 Table \ref{tab:excodes}. Every exception is precise: the instructions before the one that caused it have completed,
@@ -39,14 +39,14 @@ SCRATCH}, which exchanges the stack pointer of the interrupted program with the 
 held in SCRATCH (paragraph \ref{para:sysregs}), so that the handler has a stack without a spare register.}
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}PHYSICAL}&{\sansbold{7.5}VIRTUAL}&{\sansbold{7.5}TAKEN FOR}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 0x00_0000&0x8000_0000&Reset\cr
 0x00_0040&0x8000_0040&A TLB miss (code 1) in user mode\cr
 0x00_0080&0x8000_0080&Every other exception, including a TLB miss in supervisor mode\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{5-1}{Exception Vectors}\label{tab:vectors}
 
@@ -81,10 +81,10 @@ illegal instruction exception, is a nonzero must-be-zero field, a bit field that
 negative \tt{CASE} bound.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled\hfil#\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}CODE}&{\sansbold{7.5}NAME}&{\sansbold{7.5}RAISED BY}&{\sansbold{7.5}BADVADDR}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 0&Interrupt&A level above the mask with IE set, or a rise to level 7&Not written\cr
 1&TLB miss&No entry matches a translated address&Address\cr
 2&TLB invalid&The matching entry has V = 0&Address\cr
@@ -99,7 +99,7 @@ negative \tt{CASE} bound.
 11&Divide by zero&\tt{DIV}, \tt{DIVU}, \tt{REM} or \tt{REMU} with rt = 0&Not written\cr
 12&Trace&Completing an instruction that began with T = 1&Not written\cr
 13&Coprocessor&Major opcode 28&Not written\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{5-2}{Exception Codes}\label{tab:excodes}
 
@@ -127,7 +127,7 @@ halfword is issued, so a prefetch past the end of a page, or one discarded by a 
 In \tt{MOVEM} the first word to fault is the one reported.
 \medskip
 
-\para{5.3}{Interrupts}\label{para:interrupts}\index{interrupts|bold}\index{interrupts!exception}\index{interrupts!levels}\index{interrupts!mask}\index{interrupts!enable}\index{IE bit}\index{IPL2-IPL0}\index{level 7}\index{nonmaskable interrupt}\index{edge-triggered interrupt}\index{nested interrupts}\index{CAUSE}\index{EPC}\index{STATUS}\index{MTSR}\index{XSR}\index{WAIT}\index{instruction queue}\index{interrupts!handler}\index{power failure}
+\para{5.3}{Interrupts}\label{para:interrupts}\index{interrupts|textbf}\index{interrupts!exception}\index{interrupts!levels}\index{interrupts!mask}\index{interrupts!enable}\index{IE bit}\index{IPL2-IPL0}\index{level 7}\index{nonmaskable interrupt}\index{edge-triggered interrupt}\index{nested interrupts}\index{CAUSE}\index{EPC}\index{STATUS}\index{MTSR}\index{XSR}\index{WAIT}\index{instruction queue}\index{interrupts!handler}\index{power failure}
 Three pins, IPL0 through IPL2, carry an interrupt level from 0 (none) to 7. The processor takes an
 interrupt, exception code 0, between two instructions when the level is above the interrupt mask in
 bits 23:21 of STATUS and the interrupt enable bit, IE, of the current level is set. CAUSE records the
@@ -149,16 +149,16 @@ interrupt above the mask is pending, whether or not IE is set. If IE is set, the
 with EPC naming the instruction after \tt{WAIT}; if IE is clear, execution continues after \tt{WAIT}.
 \medskip
 
-\para{5.4}{Reset}\label{para:reset}\index{reset|bold}\index{RESET}\index{HALT}\index{state after reset}\index{reset handler}\index{reset vector}\index{r15}\index{SCRATCH}\index{translation lookaside buffer}\index{TLB}\index{interrupts!mask}\index{RANDOM}\index{program counter}\index{instruction queue}\index{STATUS}\index{power-up}
+\para{5.4}{Reset}\label{para:reset}\index{reset|textbf}\index{RESET}\index{HALT}\index{state after reset}\index{reset handler}\index{reset vector}\index{r15}\index{SCRATCH}\index{translation lookaside buffer}\index{TLB}\index{interrupts!mask}\index{RANDOM}\index{program counter}\index{instruction queue}\index{STATUS}\index{power-up}
 The RESET pin, with HALT, puts the processor in the state of Table \ref{tab:resetstate} and starts it at physical
 address 0, which is virtual address 0x8000_0000. The reset handler must set r15 and SCRATCH, fill the
 translation lookaside buffer as needed, and lower the interrupt mask before it enables interrupts.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}STATE}&{\sansbold{7.5}VALUE AFTER RESET}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 PC&0x8000_0000 (physical 0)\cr
 STATUS&S = 1, IE = 0, T = 0, flags 0 at all three levels; mask 7\cr
 Translation lookaside buffer&Every V bit cleared\cr
@@ -168,15 +168,15 @@ Paired-result valid bit&Clear\cr
 r1 through r15&Undefined\cr
 EPC, CAUSE, BADVADDR, SCRATCH&Undefined\cr
 ENTRYHI, ENTRYLO, INDEX&Undefined\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{5-3}{State After Reset}\label{tab:resetstate}
 \medskip
 
-\para{5.5}{Tracing}\label{para:tracing}\index{tracing|bold}\index{trace bit}\index{T bit}\index{trace exception}\index{single-stepping}\index{ERET}\index{EPC}\index{STATUS}\index{exceptions!priority}
+\para{5.5}{Tracing}\label{para:tracing}\index{tracing|textbf}\index{trace bit}\index{T bit}\index{trace exception}\index{single-stepping}\index{ERET}\index{EPC}\index{STATUS}\index{exceptions!priority}
 When the T bit of the current level of STATUS is set, the processor takes a trace exception, code
 12, on completing each instruction that began with T set. EPC then names the instruction after the
 traced one. Because entry to any exception clears T in the new current level, a trace handler is not
 itself traced, and \tt{ERET} restores T from the previous level when it returns to the traced program.
 Trace has priority over an interrupt that arrived during the traced instruction (paragraph \ref{para:causes}).\index{exceptions|)}
-\vfill\eject
+\vfill\clearpage

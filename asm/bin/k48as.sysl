@@ -1,4 +1,4 @@
-// `k48as in.s [-o out.k48o]`: assemble one file to a 48K object. Without `-o` the object is written
+// `k48as in.s [-o out.k48o]`: assemble one file to a 48000 object. Without `-o` the object is written
 // beside the source with `.k48o` in place of `.s`. Every diagnostic is printed to stderr with its
 // file, line and column, and the exit status is 1 when any of them is an error, in which case no
 // object is written.

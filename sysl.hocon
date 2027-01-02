@@ -1,4 +1,4 @@
-// The 48K toolchain, written in sysl. This repository is a workspace: the root compiles nothing of
+// The 48000 toolchain, written in sysl. This repository is a workspace: the root compiles nothing of
 // its own and carries no `package` block, so it takes no dependencies either — each member names
 // what its own files import. The members are:
 //
@@ -46,7 +46,7 @@
 //   status and console checked, and each kernel path held to its measured instructions, bus cycles
 //   and clocks (`docs/kernel.md`, `docs/timing.md` § Kernel paths).
 // - **`mcheck/`**, the test member `mcheck` (module `sh.sysl.isa79.mcheck`): the Bitty ST, the desktop
-//   machine around the 48K (`docs/machine.md`), checked by running bare assembly on `emu`
+//   machine around the 48000 (`docs/machine.md`), checked by running bare assembly on `emu`
 //   in-process — the demo under `demo/` and programs that count vertical blanks and take keyboard
 //   and mouse interrupts — its screens checked pixel for pixel, as `k48emu --snapshot-at` writes
 //   them too, and each frame interrupt against the clock.

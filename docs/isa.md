@@ -1,6 +1,6 @@
-# The 48K — instruction set reference
+# The 48000 — instruction set reference
 
-This is the complete definition of the 48K's instruction set: every bit of every encoding, what each
+This is the complete definition of the 48000's instruction set: every bit of every encoding, what each
 instruction does to registers, memory and flags, the system registers bit by bit, the exception
 codes and their priority, and the state after reset. The reasoning behind the choices is in
 [spec.md](spec.md); this file states only what the hardware does.

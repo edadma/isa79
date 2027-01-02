@@ -2,7 +2,7 @@
   \operation{BADVADDR \larrow{} Trap number; raise the system call exception}{BADVADDR \larrow{} n; raise exception 9}
   \syntax{\form{SYSCALL \#n}{32-bit form and 16-bit form; n is 0 to 4095}\form{SYSCALL}{\tt{SYSCALL \#0}}}
   \attributes{\withshort{a form}}
-  \description{Raises the \italic{system call} exception, code 9. BADVADDR receives the trap number
+  \description{Raises the \textit{system call} exception, code 9. BADVADDR receives the trap number
    n, zero-extended, so that the handler reads the number with one \tt{MFSR} and never reads the
    instruction back from memory. The instruction is not privileged, and it is the means by which a
    program in the user state enters the supervisor state. The condition codes are not

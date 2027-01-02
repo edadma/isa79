@@ -1,5 +1,5 @@
-// instructions — the macros that draw the instruction pages of Section 8 of the 48K manual. Loaded by
-// manual.texish with \use{instructions}; it uses that file's type macros (sansbold, tt, larrow,
+// instructions — the macros that draw the instruction pages of Section 8 of the 48000 manual. Loaded by
+// manual.texish with \usepackage{instructions}; it uses that file's type macros (sansbold, tt, larrow,
 // ruled, example) and the format and example macros k48mangen writes into formats.texish.
 //
 // A page is built in three layers, so that its look is decided once, here, for every page:
@@ -23,74 +23,74 @@
 
 \set labelw {1.35in}
 
-\def instrhead mn name {
-  \hbox to:\hsize{\sansbold{20}\mn\hfil\sansbold{13}\name\hfil\sansbold{20}\mn}
-  \vskip 3pt\hrule height:2\vskip 4pt
+\newcommand{\instrhead}[mn, name]{
+  \hbox[to=\hsize]{\sansbold{20}\mn\hfil\sansbold{13}\name\hfil\sansbold{20}\mn}
+  \vspace{3pt}\hrule[height=2]\vspace{4pt}
 }
 
 // A label in the left column, with the entry's text beginning level with it.
-\def entry label {\par\medskip\noindent\llap{\hbox to:\labelw{\sansbold{9}\label\hfil}}\ignorespaces}
+\newcommand{\entry}[label]{\par\medskip\noindent\llap{\hbox[to=\labelw]{\sansbold{9}\label\hfil}}\ignorespaces}
 
 // One page: the head, then the entries hung from the label column, then a new page.
-\def instruction mn name body {
-  \instrhead{\mn}{\name}\index{\ttfamily\mn|bold}
+\newcommand{\instruction}[mn, name, body]{
+  \instrhead{\mn}{\name}\index{\ttfamily\mn|textbf}
   {\set leftskip {\labelw}\set parskip {0pt}
    \body\par}
-  \vfill\eject
+  \vfill\clearpage
 }
 
 // The operation in words, then as a formula.
-\def operation words formula {
+\newcommand{\operation}[words, formula]{
   \entry{Operation:}\words\par
   \smallskip\noindent\tt{\formula}\par
 }
 
 // The assembler syntax: a table of form rows, each written \form{assembly}{note}.
-\def syntax rows {\entry{Assembler Syntax:}\vtop{\halign{#\hfil\hskip 2em&#\hfil\cr\rows}}\par}
-\def form asm note {\index{\ttfamily\the{\seq{\asm}[1]}}\tt{\asm}&\note\cr}
+\newcommand{\syntax}[rows]{\entry{Assembler Syntax:}\vtop{\halign{#\hfil\hspace{2em}&#\hfil\cr\rows}}\par}
+\newcommand{\form}[asm, note]{\index{\ttfamily\the{\seq{\asm}[1]}}\tt{\asm}&\note\cr}
 
-\def attributes t {\entry{Attributes:}\t\par}
-\def description t {\entry{Description:}\t\par}
+\newcommand{\attributes}[t]{\entry{Attributes:}\t\par}
+\newcommand{\description}[t]{\entry{Description:}\t\par}
 
 // The condition codes: the four-flag box, then one \cc line per flag. An asterisk sits at cap height,
 // so \ccmark lowers it to the middle of its cell, where a 0 or a dash already sits.
-\def ccmark v {\if {v = "*"}\lower 2.5pt\hbox{*}\else\v\fi}
-\def ccbox nf zf vf cf {
-  \vtop{\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt&\ruled\hfil#\hfil\hskip 6pt\vrule\cr
-    \noalign{\hrule height:0.6}
+\newcommand{\ccmark}[v]{\if {v = "*"}\lower 2.5pt\hbox{*}\else\v\fi}
+\newcommand{\ccbox}[nf, zf, vf, cf]{
+  \vtop{\halign{\ruled\hfil#\hfil\hspace{6pt}&\ruled\hfil#\hfil\hspace{6pt}&\ruled\hfil#\hfil\hspace{6pt}&\ruled\hfil#\hfil\hspace{6pt}\vrule\cr
+    \noalign{\hrule[height=0.6]}
     {\sansbold{8}N}&{\sansbold{8}Z}&{\sansbold{8}V}&{\sansbold{8}C}\cr
-    \noalign{\hrule height:0.6}
+    \noalign{\hrule[height=0.6]}
     \ccmark{\nf}&\ccmark{\zf}&\ccmark{\vf}&\ccmark{\cf}\cr
-    \noalign{\hrule height:0.6}}}
+    \noalign{\hrule[height=0.6]}}}
 }
-\def ccodes nf zf vf cf notes {
+\newcommand{\ccodes}[nf, zf, vf, cf, notes]{
   \entry{Condition Codes:}\ccbox{\nf}{\zf}{\vf}{\cf}\par
   \smallskip\notes
 }
-\def cc flag t {\noindent\hbox to:1.5em{\flag\hfil}\t\par}
+\newcommand{\cc}[flag, t]{\noindent\hbox[to=1.5em]{\flag\hfil}\t\par}
 
 // The instruction formats: the 32-bit diagram, then any 16-bit ones, each \shortform{diagram}
 // {assembly}. `heading` is FORM or FORMS.
-\def formats long shorts {
+\newcommand{\formats}[long, shorts]{
   \entry{Instruction Format:}{\sansbold{8}32-BIT FORM}\par
-  \vskip 3pt\noindent\long\par
+  \vspace{3pt}\noindent\long\par
   \shorts
 }
-\def shortforms heading body {
-  \vskip 6pt\noindent{\sansbold{8}16-BIT \heading}\par
+\newcommand{\shortforms}[heading, body]{
+  \vspace{6pt}\noindent{\sansbold{8}16-BIT \heading}\par
   \body
 }
-\def shortform f asm {\vskip 8pt\noindent\f\hskip 1.5em\raise 4pt\hbox{\tt{\asm}}\par}
+\newcommand{\shortform}[f, asm]{\vspace{8pt}\noindent\f\hspace{1.5em}\raise 4pt\hbox{\tt{\asm}}\par}
 
 // The fields, one \field{name}{text} each.
-\def fields body {\entry{Instruction Fields:}\body}
-\def field name t {\name{} field \textendash{} \t\par}
-\def fieldsplit names t {\names{} fields \textendash{} \t\par}
+\newcommand{\fields}[body]{\entry{Instruction Fields:}\body}
+\newcommand{\field}[name, t]{\name{} field \textendash{} \t\par}
+\newcommand{\fieldsplit}[names, t]{\names{} fields \textendash{} \t\par}
 
 // The worked examples: rows from formats.texish, each the encoder's own.
-\def examples rows {
+\newcommand{\examples}[rows]{
   \entry{Examples:}
-  \vtop{\halign{#\hfil\hskip 2em&#\hfil\hskip 2em&#\hfil\cr
+  \vtop{\halign{#\hfil\hspace{2em}&#\hfil\hspace{2em}&#\hfil\cr
     {\sansbold{7.5}ASSEMBLER SYNTAX}&{\sansbold{7.5}HEXADECIMAL}&{\sansbold{7.5}EQUIVALENT TO}\cr
     \rows}}\par
 }
@@ -98,29 +98,29 @@
 // ===== Layer 2 — the standard wording ======================================================
 // In the condition-code box, * means set by the result and a dash means not affected.
 
-\def ccN {\cc{N}{Set if the result is negative. Cleared otherwise.}}
-\def ccZ {\cc{Z}{Set if the result is zero. Cleared otherwise.}}
-\def ccZsticky {\cc{Z}{Cleared if the result is nonzero. Unchanged otherwise.}}
-\def ccV {\cc{V}{Set if an overflow is generated. Cleared otherwise.}}
-\def ccC {\cc{C}{Set if a carry is generated out of bit 31. Cleared otherwise.}}
-\def ccnot flag {\cc{\flag}{Not affected.}}
-\def ccnone {\entry{Condition Codes:}Not affected.\par}
-\def ccCborrow {\cc{C}{Set if a borrow is generated, that is, if the first operand is less than the second as unsigned numbers. Cleared otherwise.}}
-\def ccCborrowc {\cc{C}{Set if a borrow is generated, that is, if the first source is less than the second source plus C as unsigned numbers. Cleared otherwise.}}
-\def ccVclear {\cc{V}{Always cleared.}}
-\def ccCshift {\cc{C}{Set to the last bit shifted out. Cleared if the shift count is 0.}}
-\def ccVdiv {\cc{V}{Set if the quotient does not fit in 32 bits, which happens only for 0x80000000 divided by \textendash{}1. Cleared otherwise.}}
+\newcommand{\ccN}{\cc{N}{Set if the result is negative. Cleared otherwise.}}
+\newcommand{\ccZ}{\cc{Z}{Set if the result is zero. Cleared otherwise.}}
+\newcommand{\ccZsticky}{\cc{Z}{Cleared if the result is nonzero. Unchanged otherwise.}}
+\newcommand{\ccV}{\cc{V}{Set if an overflow is generated. Cleared otherwise.}}
+\newcommand{\ccC}{\cc{C}{Set if a carry is generated out of bit 31. Cleared otherwise.}}
+\newcommand{\ccnot}[flag]{\cc{\flag}{Not affected.}}
+\newcommand{\ccnone}{\entry{Condition Codes:}Not affected.\par}
+\newcommand{\ccCborrow}{\cc{C}{Set if a borrow is generated, that is, if the first operand is less than the second as unsigned numbers. Cleared otherwise.}}
+\newcommand{\ccCborrowc}{\cc{C}{Set if a borrow is generated, that is, if the first source is less than the second source plus C as unsigned numbers. Cleared otherwise.}}
+\newcommand{\ccVclear}{\cc{V}{Always cleared.}}
+\newcommand{\ccCshift}{\cc{C}{Set to the last bit shifted out. Cleared if the shift count is 0.}}
+\newcommand{\ccVdiv}{\cc{V}{Set if the quotient does not fit in 32 bits, which happens only for 0x80000000 divided by \textendash{}1. Cleared otherwise.}}
 
 // The attributes line of an instruction with no 16-bit form, and of one with `count` of them ("a
 // form", "two forms").
-\def longonly {Size = (Long). One 32-bit form.}
-\def withshort count {Size = (Long). One 32-bit form, and \count{} in 16 bits; the assembler selects a 16-bit form whenever the operands allow.}
+\newcommand{\longonly}{Size = (Long). One 32-bit form.}
+\newcommand{\withshort}[count]{Size = (Long). One 32-bit form, and \count{} in 16 bits; the assembler selects a 16-bit form whenever the operands allow.}
 
 // The sentence every page with 16-bit forms carries.
-\def sameas {A 16-bit form is exactly equivalent to the 32-bit instruction it stands for, condition codes included.}
+\newcommand{\sameas}{A 16-bit form is exactly equivalent to the 32-bit instruction it stands for, condition codes included.}
 
-\def fieldrd {\field{rd}{Specifies the destination register, r0\textendash{}r15.}}
-\def fieldimm {\field{imm}{Specifies a signed 17-bit constant, \textendash{}65,536 to 65,535, extended to 32 bits by copying bit 16.}}
+\newcommand{\fieldrd}{\field{rd}{Specifies the destination register, r0\textendash{}r15.}}
+\newcommand{\fieldimm}{\field{imm}{Specifies a signed 17-bit constant, \textendash{}65,536 to 65,535, extended to 32 bits by copying bit 16.}}
 
 // ===== Layer 3 — the families ==============================================================
 //
@@ -131,7 +131,7 @@
 // A register-to-register operation, rd <- rs op rt. The 16-bit count is "a form" or "two forms";
 // left empty, every mention of 16-bit forms is left out, and the last three 16-bit arguments are
 // empty too.
-\def regop mn name words rhs desc nf zf vf cf notes long count shortrows shorts exrows {
+\newcommand{\regop}[mn, name, words, rhs, desc, nf, zf, vf, cf, notes, long, count, shortrows, shorts, exrows]{
   \instruction{\mn}{\name}{
     \operation{\words}{rd \larrow{} \rhs}
     \syntax{\form{\mn{} rd, rs, rt}{32-bit form}\shortrows}
@@ -152,7 +152,7 @@
 //      {example rows}
 //
 // A register-and-constant operation, rd <- rs op imm; the 16-bit arguments as for regop.
-\def immop mn name words rhs desc nf zf vf cf notes long count shortrows shorts shortfields exrows {
+\newcommand{\immop}[mn, name, words, rhs, desc, nf, zf, vf, cf, notes, long, count, shortrows, shorts, shortfields, exrows]{
   \instruction{\mn}{\name}{
     \operation{\words}{rd \larrow{} \rhs}
     \syntax{\form{\mn{} rd, rs, imm}{32-bit form}\shortrows}
@@ -174,7 +174,7 @@
 //
 // A register-to-register operation on one source, rd <- op rs (CLZ, SEXTB, ...). The 16-bit form,
 // where there is one, names a single register that is both source and destination.
-\def unop mn name words rhs desc nf zf vf cf notes long count shortrows shorts exrows {
+\newcommand{\unop}[mn, name, words, rhs, desc, nf, zf, vf, cf, notes, long, count, shortrows, shorts, exrows]{
   \instruction{\mn}{\name}{
     \operation{\words}{rd \larrow{} \rhs}
     \syntax{\form{\mn{} rd, rs}{32-bit form}\shortrows}
@@ -193,7 +193,7 @@
 //
 // A shift by a constant, rd <- rs shifted by amount. The flags are those of every shift: N and Z
 // from the result, V cleared, C the last bit shifted out.
-\def shiftop mn name words rhs desc long count shortrows shorts exrows {
+\newcommand{\shiftop}[mn, name, words, rhs, desc, long, count, shortrows, shorts, exrows]{
   \instruction{\mn}{\name}{
     \operation{\words}{rd \larrow{} \rhs}
     \syntax{\form{\mn{} rd, rs, amount}{32-bit form}\shortrows}
@@ -214,8 +214,8 @@
 // A register bit operation that writes its result: BSET, BCLR, BCHG. rs is the word and rt the bit
 // number in the 32-bit form; the 16-bit form is rd <- rd op rs, with the bit number in rs. Only Z is
 // affected, and it describes the bit's old value.
-\def ccZbit {\cc{Z}{Set if the bit was 0 before the operation. Cleared if it was 1.}}
-\def bitop mn name words rhs desc long short exrows {
+\newcommand{\ccZbit}{\cc{Z}{Set if the bit was 0 before the operation. Cleared if it was 1.}}
+\newcommand{\bitop}[mn, name, words, rhs, desc, long, short, exrows]{
   \instruction{\mn}{\name}{
     \operation{\words}{\rhs}
     \syntax{\form{\mn{} rd, rs, rt}{32-bit form}\form{\mn{} rd, rs}{16-bit form: \tt{\mn{} rd, rd, rs}}}
@@ -233,47 +233,47 @@
 // listing{introduction}{rows}
 //
 // A worked example in running assembly: the introduction, then rows written \li{label}{assembly}{note}.
-\def li lab asm note {\tt{\lab}&\tt{\asm}&\note\cr}
-\def listing intro rows {
+\newcommand{\li}[lab, asm, note]{\tt{\lab}&\tt{\asm}&\note\cr}
+\newcommand{\listing}[intro, rows]{
   \entry{Program Example:}\intro\par
   \smallskip
-  \noindent\vtop{\halign{#\hfil\hskip 1.5em&#\hfil\hskip 1.5em&#\hfil\cr\rows}}\hfil\par
+  \noindent\vtop{\halign{#\hfil\hspace{1.5em}&#\hfil\hspace{1.5em}&#\hfil\cr\rows}}\hfil\par
 }
 
 // ===== Memory access — entries, wording and the load and store families ====================
 
 // The exceptions an instruction can take: \exceptions{ intro and \exc lines }.
-\def exceptions body {\entry{Exceptions:}\body}
-\def exc name t {\noindent\italic{\name} \textendash{} \t\par}
+\newcommand{\exceptions}[body]{\entry{Exceptions:}\body}
+\newcommand{\exc}[name, t]{\noindent\textit{\name} \textendash{} \t\par}
 
 // One labelled 32-bit diagram of an instruction that has several: \longform{OFFSET FORM}{\fmt...}.
-\def longform label f {\vskip 6pt\noindent{\sansbold{8}\label}\par\vskip 3pt\noindent\f\par}
+\newcommand{\longform}[label, f]{\vspace{6pt}\noindent{\sansbold{8}\label}\par\vspace{3pt}\noindent\f\par}
 
-\def fieldoff {\field{imm}{Specifies a signed 17-bit byte offset, \textendash{}65,536 to 65,535, extended to 32 bits by copying bit 16.}}
+\newcommand{\fieldoff}{\field{imm}{Specifies a signed 17-bit byte offset, \textendash{}65,536 to 65,535, extended to 32 bits by copying bit 16.}}
 
 // The data-access exceptions, in the order of their priority.
-\def excmisalh {\exc{Misaligned}{The address is not even. Nothing changes.}}
-\def excmisalw {\exc{Misaligned}{The address is not a multiple of 4. Nothing changes.}}
-\def excprot {\exc{Protection}{A user-mode access to 0x80000000 and above, or any access to 0x81000000 and above.}}
-\def excmiss {\exc{TLB miss}{No TLB entry matches the address.}}
-\def excinval {\exc{TLB invalid}{The matching entry has V = 0.}}
-\def excmod {\exc{TLB modified}{A write to a matching entry with W = 0.}}
-\def excbus {\exc{Bus error}{The bus error pin is asserted during the access.}}
-\def excillegal t {\exc{Illegal instruction}{\t}}
+\newcommand{\excmisalh}{\exc{Misaligned}{The address is not even. Nothing changes.}}
+\newcommand{\excmisalw}{\exc{Misaligned}{The address is not a multiple of 4. Nothing changes.}}
+\newcommand{\excprot}{\exc{Protection}{A user-mode access to 0x80000000 and above, or any access to 0x81000000 and above.}}
+\newcommand{\excmiss}{\exc{TLB miss}{No TLB entry matches the address.}}
+\newcommand{\excinval}{\exc{TLB invalid}{The matching entry has V = 0.}}
+\newcommand{\excmod}{\exc{TLB modified}{A write to a matching entry with W = 0.}}
+\newcommand{\excbus}{\exc{Bus error}{The bus error pin is asserted during the access.}}
+\newcommand{\excillegal}[t]{\exc{Illegal instruction}{\t}}
 
 // What every faulting access leaves unchanged, for a load and for a store.
-\def loadfault {An instruction that takes an exception has changed nothing: not rd, not its base register, not the condition codes. EPC names the instruction and BADVADDR holds the address of the access; the instruction restarts from the beginning after the handler.\par}
-\def storefault {An instruction that takes an exception has changed nothing: not memory, not its base register, not the condition codes. The write does not begin once its translation has failed. EPC names the instruction and BADVADDR holds the address of the access, so the instruction restarts from the beginning after the handler.\par}
+\newcommand{\loadfault}{An instruction that takes an exception has changed nothing: not rd, not its base register, not the condition codes. EPC names the instruction and BADVADDR holds the address of the access; the instruction restarts from the beginning after the handler.\par}
+\newcommand{\storefault}{An instruction that takes an exception has changed nothing: not memory, not its base register, not the condition codes. The write does not begin once its translation has failed. EPC names the instruction and BADVADDR holds the address of the access, so the instruction restarts from the beginning after the handler.\par}
 
 // The sentences every load and every store carries; b is the size of the access in bytes.
-\def ldmodes b {The effective address is rs plus the offset in the offset form, and rs plus rt multiplied by \b{}, the size of the access, in the indexed form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{-[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. In both auto-modify forms the rt field must be 0.}
-\def ldbase {A base of r0 means pc, the address of the instruction itself, in the offset and indexed forms; an auto-modify form with base r0 is illegal, because the pc cannot be written back. If rd is also the base register of an auto-modify form, rd receives the loaded value and the change to the base is lost.}
-\def ldflags mn unit {N and Z are set from the value written to rd, after extension, even when rd is r0, so \tt{\mn{} r0, [rs]} tests a \unit{} in memory without changing any register.}
-\def stmodes b {The effective address is rs plus the offset in the offset form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{-[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. There is no indexed store. In both auto-modify forms the rt field must be 0.}
-\def stbase {A base of r0 means pc, the address of the instruction itself, in the offset form; an auto-modify form with base r0 is illegal, because the pc cannot be written back. If rv is also the base register of an auto-modify form, the value stored is rv as it was before the instruction. A store changes no condition code.}
+\newcommand{\ldmodes}[b]{The effective address is rs plus the offset in the offset form, and rs plus rt multiplied by \b{}, the size of the access, in the indexed form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{-[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. In both auto-modify forms the rt field must be 0.}
+\newcommand{\ldbase}{A base of r0 means pc, the address of the instruction itself, in the offset and indexed forms; an auto-modify form with base r0 is illegal, because the pc cannot be written back. If rd is also the base register of an auto-modify form, rd receives the loaded value and the change to the base is lost.}
+\newcommand{\ldflags}[mn, unit]{N and Z are set from the value written to rd, after extension, even when rd is r0, so \tt{\mn{} r0, [rs]} tests a \unit{} in memory without changing any register.}
+\newcommand{\stmodes}[b]{The effective address is rs plus the offset in the offset form. In the post-increment form, \tt{[rs]+}, it is rs, and rs becomes rs + \b{} when the access completes. In the pre-decrement form, \tt{-[rs]}, it is rs \textendash{} \b{}, and rs becomes rs \textendash{} \b{} when the access completes. There is no indexed store. In both auto-modify forms the rt field must be 0.}
+\newcommand{\stbase}{A base of r0 means pc, the address of the instruction itself, in the offset form; an auto-modify form with base r0 is illegal, because the pc cannot be written back. If rv is also the base register of an auto-modify form, the value stored is rv as it was before the instruction. A store changes no condition code.}
 
-\def ccNload {\cc{N}{Set if the value written to rd, after extension, is negative. Cleared otherwise.}}
-\def ccZload {\cc{Z}{Set if the value written to rd, after extension, is zero. Cleared otherwise.}}
+\newcommand{\ccNload}{\cc{N}{Set if the value written to rd, after extension, is negative. Cleared otherwise.}}
+\newcommand{\ccZload}{\cc{Z}{Set if the value written to rd, after extension, is zero. Cleared otherwise.}}
 
 // loadop{MN}{Name}{operation in words}{formula}{description}{size in bytes}{unit name}{misaligned line}
 //       {32-bit diagrams, each a \longform}{16-bit count}{16-bit syntax rows}{16-bit diagrams}
@@ -281,7 +281,7 @@
 //
 // A load of one width, with its offset, indexed and auto-modify forms. The description is followed by
 // the sentences every load shares. The misaligned line is \excmisalh, \excmisalw or empty.
-\def loadop mn name words formula desc bytes unit misal long count shortrows shorts shortfields exrows {
+\newcommand{\loadop}[mn, name, words, formula, desc, bytes, unit, misal, long, count, shortrows, shorts, shortfields, exrows]{
   \instruction{\mn}{\name}{
     \operation{\words}{\formula}
     \syntax{\form{\mn{} rd, [rs + imm]}{32-bit offset form}\form{\mn{} rd, [rs]}{32-bit offset form, offset 0}\form{\mn{} rd, [rs + rt\if {bytes = 2}*2\fi\if {bytes = 4}*4\fi]}{32-bit indexed form}\form{\mn{} rd, [rs]+}{32-bit post-increment form}\form{\mn{} rd, -[rs]}{32-bit pre-decrement form}\shortrows}
@@ -293,7 +293,7 @@
       \excillegal{An auto-modify form with base r0, or with rt not 0; a nonzero must-be-zero field.}\par\smallskip
       \loadfault}
     \ccodes{*}{*}{\textendash{}}{\textendash{}}{\ccNload\ccZload\ccnot{V}\ccnot{C}}
-    \par\vfill\eject
+    \par\vfill\clearpage
     \entry{Instruction Format:}{\sansbold{8}32-BIT FORMS}\par
     \long
     \if {given(count)}\shortforms{\if {count = "a form"}FORM\else FORMS\fi}{\shorts}\fi
@@ -307,7 +307,7 @@
 }
 
 // storeop is loadop's counterpart: no indexed form, no flags, and the value stored named rv.
-\def storeop mn name words formula desc bytes misal long count shortrows shorts shortfields exrows {
+\newcommand{\storeop}[mn, name, words, formula, desc, bytes, misal, long, count, shortrows, shorts, shortfields, exrows]{
   \instruction{\mn}{\name}{
     \operation{\words}{\formula}
     \syntax{\form{\mn{} rv, [rs + imm]}{32-bit offset form}\form{\mn{} rv, [rs]}{32-bit offset form, offset 0}\form{\mn{} rv, [rs]+}{32-bit post-increment form}\form{\mn{} rv, -[rs]}{32-bit pre-decrement form}\shortrows}
@@ -319,7 +319,7 @@
       \excillegal{An auto-modify form with base r0, or with rt not 0; a nonzero must-be-zero field.}\par\smallskip
       \storefault}
     \ccnone
-    \par\vfill\eject
+    \par\vfill\clearpage
     \entry{Instruction Format:}{\sansbold{8}32-BIT FORMS}\par
     \long
     \if {given(count)}\shortforms{\if {count = "a form"}FORM\else FORMS\fi}{\shorts}\fi

@@ -1,6 +1,6 @@
 module sh.sysl.isa79.isa
 
-// The 48K instruction set as data (`docs/isa.md`).
+// The 48000 instruction set as data (`docs/isa.md`).
 //
 // **Every 32-bit instruction is one variant of `Inst` and every 16-bit form one variant of
 // `Form`**, operands included, each field at the width the encoding gives it: a `simm17` is an

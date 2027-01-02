@@ -1,4 +1,4 @@
-// k48ld: the 48K linker. Links objects and archive members to a flat memory image, placed by a
+// k48ld: the 48000 linker. Links objects and archive members to a flat memory image, placed by a
 // memory map — the hosted map at `k48emu`'s base by default, the bare map with `--bare`, or the
 // `-T` file — and writes the map and symbol files beside it (`docs/object-format.md` § Linking).
 //

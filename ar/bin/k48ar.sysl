@@ -1,4 +1,4 @@
-// k48ar: the 48K archiver. `c` creates an archive of objects (replacing any file of that name), `t`
+// k48ar: the 48000 archiver. `c` creates an archive of objects (replacing any file of that name), `t`
 // lists its members with their sizes, `x` extracts them — all, or the ones named — into the current
 // directory (`docs/object-format.md` § Tools).
 //

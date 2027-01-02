@@ -1,6 +1,6 @@
 module sh.sysl.isa79.emu
 
-// A 48K machine (`docs/isa.md`): sixteen registers, the system registers bit for bit, the 32-entry
+// A 48000 machine (`docs/isa.md`): sixteen registers, the system registers bit for bit, the 32-entry
 // TLB, 16 MB of physical memory, the instruction queue with its loop mode, the seven interrupt
 // levels, and precise exceptions in the reference's priority order. The instruction semantics are
 // in `execute.sysl`; the counters the design is measured by are in `Stats` (`docs/timing.md`).

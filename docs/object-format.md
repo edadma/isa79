@@ -1,4 +1,4 @@
-# The 48K — object files, archives and relocation
+# The 48000 — object files, archives and relocation
 
 The assembler writes relocatable objects (`.k48o`); the archiver bundles them into libraries
 (`.k48a`); the linker combines objects and archive members into a memory image. All multi-byte
@@ -258,7 +258,7 @@ not an object's absolute symbols, which are numbers rather than places.
 
 ## The load format (`.k48l`)
 
-The **Bitty load format** is the 48K's own text format for loading a bare image, written by
+The **Bitty load format** is the 48000's own text format for loading a bare image, written by
 `k48ld --bare --load` and read by `k48emu` and `k48display`. It is not S-records or Intel hex and
 borrows nothing from them. A file is lines of ASCII with no spaces, each ending LF (a reader also
 accepts CR LF); hex digits are written uppercase and read in either case. Every record is

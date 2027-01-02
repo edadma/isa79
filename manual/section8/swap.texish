@@ -8,7 +8,7 @@
    interrupted. The address must be a multiple of 4. A base of r0 means pc. The condition codes are
    not affected.\par\smallskip
    The access is translated as a write before the read starts, so a page with W = 0 takes the
-   \italic{TLB modified} exception. Any fault sets the W bit of CAUSE.}
+   \textit{TLB modified} exception. Any fault sets the W bit of CAUSE.}
   \exceptions{\tt{SWAP} can take these exceptions, in the order of their priority.\par\smallskip
    \excmisalw
    \excprot\excmiss\excinval\excmod\excbus

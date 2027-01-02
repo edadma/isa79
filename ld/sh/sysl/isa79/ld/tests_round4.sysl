@@ -9,7 +9,7 @@ import emu.sh.sysl.isa79.emu.{Options, run_image}
 // Two of `docs/spec.md` § Round 4's measured figures, reproduced with the instructions themselves:
 // each function is assembled, linked with a driver that calls it, run on the emulator in-process, and
 // charged its clocks as the driver's total less a baseline driver that makes no call. The figures
-// are the spec's "48K + adopted" column: hash 134 clocks, pte_set 104.
+// are the spec's "48000 + adopted" column: hash 134 clocks, pte_set 104.
 
 // The clocks `--stats` reports for the hosted run of `l`, and the status it exits with.
 private struct Measured

@@ -1,10 +1,10 @@
-# Bitty ST — a desktop machine around the 48K
+# Bitty ST — a desktop machine around the 48000
 
-**The Bitty ST**, from The Bitty Computer Co., is a desktop computer built around the 48K: the CPU
+**The Bitty ST**, from The Bitty Computer Co., is a desktop computer built around the 48000: the CPU
 on the same 16-bit bus at the same 8 MHz, the same 32,000-byte bitmapped screen in the same three
 resolutions, a 16-entry palette of 512 colours, a vertical-blank interrupt, a keyboard and a mouse.
 Its capabilities are modelled
-on a desktop machine of 1985 built around the 68000, so that a graphics routine written for the 48K
+on a desktop machine of 1985 built around the 68000, so that a graphics routine written for the 48000
 can be timed against the same routine on that 68000 machine, on the same memory and the same
 screen. Everything below is what the emulator (`emu`, `k48emu --bare`) implements and what its
 tests hold it to.
@@ -29,7 +29,7 @@ The device page exists in **bare mode** (`k48emu --bare`, `Machine.reset`). **Ho
 - **Registers are 16 bits wide and halfword-aligned**, read with LH or LHU and written with SH.
   LH sign-extends as it does from memory, so LHU is the usual read.
 - **LW and SW are two halfword accesses**, the lower address first and in the low half of the
-  word (the 48K is little-endian), exactly as a word crosses the 16-bit bus to memory. Both
+  word (the 48000 is little-endian), exactly as a word crosses the 16-bit bus to memory. Both
   halfwords must be assigned registers, or the whole access is a bus error and neither happens.
   Register pairs that make one 32-bit value (the screen base, the frame counter) are placed so that
   one LW or SW moves them.
@@ -126,7 +126,7 @@ moves and no blitter wants. The cost is that monochrome code and colour code dif
 a one-colour glyph must be expanded to 2 or 4 bits a pixel; a table of 16 or 256 entries does that.
 Both layouts move the same 32,000 bytes a frame, so the bus comparison is unchanged.
 
-**Why the leftmost pixel in the low bits.** The 48K is little-endian: in a word loaded from the
+**Why the leftmost pixel in the low bits.** The 48000 is little-endian: in a word loaded from the
 screen the byte at the lowest address is bits 7:0. With the leftmost pixel in each byte's low bits,
 the pixels of a halfword or word are in screen order from bit 0 upward — pixel x + k of an aligned
 4-bpp word is bits 4k + 3 : 4k — so a word is a little array of pixels, a shift right by 4 moves
@@ -163,7 +163,7 @@ first instruction boundary at or after the clock its frame ends on.
 The video fetches its 32,000 bytes a frame from the same RAM the CPU uses. On the 1985 machine
 the memory controller interleaved them: each 4-clock bus cycle of the 68000 leaves the bus idle for
 half its time, and the video's reads went in those halves, so the CPU lost nothing to the display.
-The Bitty ST does the same and **the emulator charges the CPU nothing for video**: the 48K's bus cycle
+The Bitty ST does the same and **the emulator charges the CPU nothing for video**: the 48000's bus cycle
 is the 68000's 4-clock shape, so the same interleave serves it. (The 1984 Macintosh, by contrast,
 took video and sound cycles out of the CPU's share and ran its 68000 noticeably slower than its clock
 rate.) A routine's clock count is therefore the same with the screen on as off.

@@ -98,29 +98,29 @@ slot_label(q: u32, op5: u32, x: u32) -> string
             None -> ()
     ILLEGAL
 
-// `\def mapmajors`, one `\mapmajor{major}{label}` per major opcode 0-31.
+// `\newcommand{\mapmajors}`, one `\mapmajor{major}{label}` per major opcode 0-31.
 private majors_macro() -> string
     var t = str_builder()
 
-    t.push("\\def mapmajors {")
+    t.push("\\newcommand{\\mapmajors}{")
     for m in 0..<32u32 do t.push(s"\\mapmajor{${m}}{${major_label(m)}}")
     t.push("}\n")
     t.finish()
 
-// `\def <name>`, one `\<row>{func}{label}` per function 0-31 of `major`.
+// `\newcommand{\<name>}`, one `\<row>{func}{label}` per function 0-31 of `major`.
 private funcs_macro(name: string, row: string, major: u32) -> string
     var t = str_builder()
 
-    t.push(s"\\def ${name} {")
+    t.push(s"\\newcommand{\\${name}}{")
     for f in 0..<32u32 do t.push(s"\\${row}{${f}}{${func_label(major, f)}}")
     t.push("}\n")
     t.finish()
 
-// `\def <name>`, one `\mapquad{op5}{x = 0 label}{x = 1 label}` per op5 0-31 of quadrant `q`.
+// `\newcommand{\<name>}`, one `\mapquad{op5}{x = 0 label}{x = 1 label}` per op5 0-31 of quadrant `q`.
 private quadrant_macro(name: string, q: u32) -> string
     var t = str_builder()
 
-    t.push(s"\\def ${name} {")
+    t.push(s"\\newcommand{\\${name}}{")
     for op5 in 0..<32u32 do t.push(s"\\mapquad{${op5}}{${slot_label(q, op5, 0)}}{${slot_label(q, op5, 1)}}")
     t.push("}\n")
     t.finish()

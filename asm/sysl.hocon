@@ -1,4 +1,4 @@
-// The 48K assembler as a library: assembly text to a relocatable object (`.k48o`). The syntax is
+// The 48000 assembler as a library: assembly text to a relocatable object (`.k48o`). The syntax is
 // `docs/asm-syntax.md`; the object is `docs/object-format.md`. Module `sh.sysl.isa79.asm`; the
 // command `k48as` is `bin/k48as.sysl`.
 //

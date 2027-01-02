@@ -1,4 +1,4 @@
-# The 48K — the emulator's ABI
+# The 48000 — the emulator's ABI
 
 What a program run by `k48emu` (the `emu` library) can rely on: the hosted environment, the system
 calls the emulator serves, the sandbox its files live in, and the command line. The register

@@ -1,6 +1,6 @@
-# The 48K — a kernel's trap layer, walked through
+# The 48000 — a kernel's trap layer, walked through
 
-`kern/` holds the lowest layer of a Unix-style kernel for the 48K, in assembly: what happens from
+`kern/` holds the lowest layer of a Unix-style kernel for the 48000, in assembly: what happens from
 power-on until a user program runs, and every way control comes back into the kernel — a TLB miss,
 a system call, an interrupt, a fault. This page explains it for a C programmer who has not written
 a kernel or used this machine. The code itself is commented line by line; read the two together.
@@ -26,7 +26,7 @@ same in-process for each user program (`kcheck/sh/sysl/isa79/kcheck/kernel.sysl`
 
 ## Two kinds of code, two kinds of address
 
-The 48K runs code in one of two modes. **User mode** is for programs: they may not touch the
+The 48000 runs code in one of two modes. **User mode** is for programs: they may not touch the
 hardware's control registers, the TLB, or any address from 0x8000_0000 up. **Supervisor mode** is
 for the kernel, which may do all of that. The only ways from user mode into the kernel are
 exceptions: the program asks (SYSCALL), the hardware objects (a fault), or a device interrupts.

@@ -1,6 +1,6 @@
-# The 48K — the emulator's timing model
+# The 48000 — the emulator's timing model
 
-The emulator exists to measure the claim that the 48K beats the 68000 on the same 16-bit bus. This
+The emulator exists to measure the claim that the 48000 beats the 68000 on the same 16-bit bus. This
 file states exactly what it counts, so that the numbers can be argued with. The counters are
 `emu`'s `Stats`; `k48emu --stats` prints them at exit.
 

@@ -1,4 +1,4 @@
-// The 48K relocatable object (`.k48o`): its model — sections, symbols, relocations — the binary
+// The 48000 relocatable object (`.k48o`): its model — sections, symbols, relocations — the binary
 // writer and reader for it, exactly as `docs/object-format.md` lays the file out, and the arithmetic
 // each relocation type performs; and the `.k48a` archive of objects with its symbol index, written
 // and read the same way. Module `sh.sysl.isa79.obj`. The assembler writes objects; the linker and

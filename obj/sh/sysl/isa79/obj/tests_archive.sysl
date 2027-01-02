@@ -101,7 +101,7 @@ archive_refusals()
 
     read_archive(bad_magic.view()) match
         Ok(_) -> panic("read an archive with the wrong magic")
-        Err(e) -> assert_eq(e.message, "not a 48K archive: the file does not begin with 'K48A'")
+        Err(e) -> assert_eq(e.message, "not a 48000 archive: the file does not begin with 'K48A'")
 
     // Index entry 0's member number is at 13 + 4: point it past the members.
     var bad_member = bytes_of(good.view())

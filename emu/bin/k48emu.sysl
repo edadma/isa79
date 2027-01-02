@@ -1,4 +1,4 @@
-// k48emu: the 48K emulator. Runs an image hosted (user mode, system calls and TLB refills served by
+// k48emu: the 48000 emulator. Runs an image hosted (user mode, system calls and TLB refills served by
 // the emulator) until the program calls `exit`, and exits with the program's status; 134 when it
 // calls `abort`. `--bare` runs it from reset at physical 0 with nothing hosted, on the Bitty ST's
 // devices (`docs/machine.md`); `--snapshot-at` writes the screen as a PNG at a vertical blank.

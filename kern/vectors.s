@@ -1,4 +1,4 @@
-; vectors.s -- the three fixed entry points of the 48K, and the way back to the interrupted program.
+; vectors.s -- the three fixed entry points of the 48000, and the way back to the interrupted program.
 ;
 ; The processor knows three addresses in the kernel and nothing else about it:
 ;

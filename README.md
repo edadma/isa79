@@ -1,4 +1,4 @@
-# The 48K
+# The 48000
 
 A 32-bit CPU for C and Unix that could have been built in 1979: the Motorola 68000's process,
 transistor budget (~68k sites), 64-pin package and 16-bit bus, with only the ideas of the following
@@ -42,7 +42,7 @@ counters.
   handler, system calls, a clock interrupt, faults) with user programs that drive each path, walked
   through in [docs/kernel.md](docs/kernel.md); `kcheck/` runs each on the emulator and holds every
   path to its measured cost ([docs/timing.md](docs/timing.md) § Kernel paths, measured).
-- [docs/machine.md](docs/machine.md) — **the Bitty ST**, a desktop machine around the 48K with the
+- [docs/machine.md](docs/machine.md) — **the Bitty ST**, a desktop machine around the 48000 with the
   capabilities of a 1985 68000 desktop: a 32,000-byte screen at 320 × 200 × 16 colours, 640 × 200 × 4
   or 640 × 400 mono, a 512-colour palette, a vertical-blank interrupt, a timer, a keyboard and a
   mouse, all on a device page at physical 0xFF_0000. `k48emu --bare` runs it, and
@@ -75,13 +75,13 @@ display/k48display bars.bin
 
 ### The programmer's manual (sample)
 
-`manual/manual.texish` is a sample of *The 48K 32-Bit Microprocessor Programmer's Reference
+`manual/manual.texish` is a sample of *The 48000 32-Bit Microprocessor Programmer's Reference
 Manual*, set as a 1979 manual would have been: cover, title and notice pages, preface, contents,
 eight sections with a page for every instruction, Appendices A to E (opcode maps, exception
 vectors, pin assignments, a quick reference card, and the Bitty load format with its ASCII table),
 an index and a colophon. Its instruction formats and examples are not typed in: `mangen/`
 (`k48mangen out.texish`) reads them off the `isa` library's encoder into `manual/formats.texish`,
-which the manual includes. It is typeset with [texish](https://github.com/texish/texish) 0.0.1 or
+which the manual includes. It is typeset with [texish](https://github.com/texish/texish) 0.0.10 or
 later (`brew install edadma/tap/texish`):
 
 ```

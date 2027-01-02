@@ -1,4 +1,4 @@
-// What the 48K archiver decides, as a library: the name each object is stored under, what an archive
+// What the 48000 archiver decides, as a library: the name each object is stored under, what an archive
 // may hold, what `t` lists and what `x` takes (`docs/object-format.md` § Archive; the archive model
 // and its writer and reader are `obj`'s). Module `sh.sysl.isa79.ar`; the command `k48ar` is
 // `bin/k48ar.sysl`.

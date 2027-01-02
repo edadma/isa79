@@ -2,12 +2,12 @@
 
 // A row of an execution-time table. \trow: instruction, short F+D, short clocks, long F+D, long
 // clocks, loop-mode clocks. \qrow: instruction, F+D, clocks, loop-mode clocks.
-\def nf {\textemdash{}}
-\def trow p q r s t u {\p&\q&\r&\s&\t&\u\cr}
-\def qrow p q r s {\p&\q&\r&\s\cr}
+\renewcommand{\nf}{\textemdash{}}
+\newcommand{\trow}[p, q, r, s, t, u]{\p&\q&\r&\s&\t&\u\cr}
+\newcommand{\qrow}[p, q, r, s]{\p&\q&\r&\s\cr}
 
 \section{7}{Instruction Execution Times}
-\def footline {\footrule{\thepage}}
+\renewcommand{\footline}{\footrule{\thepage}}
 
 \opener{7}{Instruction Execution Times}\label{sec:timing}\index{execution times|(}
 
@@ -15,8 +15,8 @@ This section gives the time every instruction takes. Paragraph 7.1 defines the b
 unit in which the times are counted, paragraph \ref{para:loopmode} describes loop mode, and paragraph \ref{para:exectimes} gives
 the times in tables, with the rules for reading them.
 
-\para{7.1}{Bus Cycles and the Instruction Queue}\label{para:buscycles}\index{bus cycle|bold}\index{bus cycles}\index{timing}\index{execution times}\index{clock}\index{clock period}\index{clocks}\index{DTACK}\index{wait states}\index{fetch cycles}\index{data cycles}\index{instruction queue}\index{queue!instruction}\index{instruction fetch}\index{halfword}\index{MOVEM}\index{LINK}\index{UNLK}\index{SWAP}\index{CAS}\index{J}\index{JAL}\index{JALR}\index{ERET}\index{MTSR}\index{XSR}\index{taken branches}\index{execute time}\index{loop mode}
-The processor has a 16-bit data bus. A transfer of one halfword or one byte is a \italic{bus cycle},
+\para{7.1}{Bus Cycles and the Instruction Queue}\label{para:buscycles}\index{bus cycle|textbf}\index{bus cycles}\index{timing}\index{execution times}\index{clock}\index{clock period}\index{clocks}\index{DTACK}\index{wait states}\index{fetch cycles}\index{data cycles}\index{instruction queue}\index{queue!instruction}\index{instruction fetch}\index{halfword}\index{MOVEM}\index{LINK}\index{UNLK}\index{SWAP}\index{CAS}\index{J}\index{JAL}\index{JALR}\index{ERET}\index{MTSR}\index{XSR}\index{taken branches}\index{execute time}\index{loop mode}
+The processor has a 16-bit data bus. A transfer of one halfword or one byte is a \textit{bus cycle},
 and a bus cycle takes 4 clocks when the device answers DTACK in time. At the clock rate of 8 MHz a
 clock is 125 ns and a bus cycle 500 ns. A device that does not answer in time adds whole clocks
 until it does; the times in this section are for a bus that never makes the processor wait.
@@ -25,12 +25,12 @@ The bus is the processor's bottleneck, and the number of bus cycles an instructi
 measure of its time. The bus cycles of an instruction are of two kinds:
 
 \medskip
-\italic{Fetch.} Every halfword of an instruction that does not come from the instruction queue is
+\textit{Fetch.} Every halfword of an instruction that does not come from the instruction queue is
 one bus cycle. A 16-bit instruction costs one fetch cycle and a 32-bit instruction two. The number
 of fetch cycles of an instruction is written F, and F is 0 for an instruction issued from the
 queue in loop mode.
 
-\italic{Data.} A byte or halfword access is one bus cycle and a word access two, because the bus is
+\textit{Data.} A byte or halfword access is one bus cycle and a word access two, because the bus is
 16 bits wide. The number of data cycles of an instruction is written D. \tt{MOVEM} moves 2 data cycles
 for each word. \tt{LINK} and \tt{UNLK} use 2. \tt{SWAP} uses 4, a word read and a word written in one locked
 sequence. \tt{CAS} uses 2, and 2 more when it stores. An access that faults never reaches the bus and is
@@ -45,7 +45,7 @@ data cycles. With E = 0 the instruction takes 4 × F + 4 × D = 12 clocks.
 \smallskip
 {\set timingperiod {28pt}
 \centerline{\timing{
-  \periods width:4 {F D D}
+  \periods[width=4]{F D D}
   \guides{4 8}
   \clock{clock}{CLK}{12}
   \signal{prg}{PRG}{hhhhhhhh llllllll llllllll}
@@ -55,12 +55,12 @@ data cycles. With E = 0 the instruction takes 4 × F + 4 × D = 12 clocks.
   \signal{rw}{R/W}{h.......  h....... h.......}
   \signal{dtack}{/DTACK}{h...l... h...l... h...l...}
   \bus{data}{D15\textendash{}D0}{z...=..z z...=..z z...=..z}{INSTR LOW HIGH}
-  \arrow[12 clocks] row:data {clock@0 clock@12}
+  \arrow[12 clocks, row=data]{clock@0 clock@12}
 }}}
 \caption{Figure}{7-1}{Bus Cycles of a 16-Bit \tt{LW}: F = 1, D = 2}\label{fig:cyclecount}
 
 \medskip
-The \italic{instruction queue} holds the last 12 halfwords issued from consecutive addresses, with
+The \textit{instruction queue} holds the last 12 halfwords issued from consecutive addresses, with
 their values as fetched. Issuing the halfword at the address just past the queue appends it, and
 the oldest halfword drops out beyond 12. Issuing any other halfword that the queue does not hold
 starts the queue afresh with that halfword.
@@ -81,10 +81,10 @@ and Table \ref{tab:exectime} gives E. A 16-bit instruction expands to exactly on
 form and the 32-bit form it expands to differ in time only in F.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8}\set baselineskip {10.5}\halign{\ruled#\hfil\hspace{6pt}&\ruled\hfil#\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}E (CLOCKS)}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 Every instruction with no data access&2\cr
 \tt{CASE}, which reads its table entry in 4 × D&2\cr
 Loads, stores, \tt{LINK}, \tt{UNLK}, \tt{MOVEM}, \tt{SWAP}, \tt{CAS}&0\cr
@@ -93,7 +93,7 @@ Loads, stores, \tt{LINK}, \tt{UNLK}, \tt{MOVEM}, \tt{SWAP}, \tt{CAS}&0\cr
 \tt{MULH} or \tt{MULHU} after a \tt{MUL} of the same rs and rt&2\cr
 \tt{REM} or \tt{REMU} after a \tt{DIV} or \tt{DIVU} of the same sign, rs and rt&2\cr
 Entry to an exception or interrupt&2\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{7-1}{Execute Time E}\label{tab:exectime}\index{execute time}\index{timing}\index{MUL}\index{MULH}\index{MULHU}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{LINK}\index{UNLK}\index{MOVEM}\index{SWAP}\index{CAS}
 
@@ -106,10 +106,10 @@ shifter, a bit-field instruction a pass through it with the field mask and merge
 ALU with the decoded bit. \tt{CASE} compares in its E of 2 and then reads one table entry, so that it takes 12 clocks in range, with
 2 fetches and 1 data cycle, and 8 clocks out of range, with 2 fetches and none.
 
-\para{7.2}{Loop Mode}\label{para:loopmode}\index{loop mode|bold}\index{instruction queue}\index{replayed instructions}\index{Bcc}\index{DBNZ}\index{bus cycles}\index{quadrant 0}\index{forms!16-bit}\index{timing}
+\para{7.2}{Loop Mode}\label{para:loopmode}\index{loop mode|textbf}\index{instruction queue}\index{replayed instructions}\index{Bcc}\index{DBNZ}\index{bus cycles}\index{quadrant 0}\index{forms!16-bit}\index{timing}
 A taken \tt{Bcc} or \tt{DBNZ} to a lower address that the queue holds restarts from the queue. The halfwords
 the queue holds from the target onward are issued again, and the first halfword past them is
-fetched. A halfword issued again from the queue is \italic{replayed}: it costs no bus cycle, so
+fetched. A halfword issued again from the queue is \textit{replayed}: it costs no bus cycle, so
 F is 0 for it. A loop of up to 12 halfwords, its closing branch included, therefore fetches nothing
 after its first pass.
 
@@ -127,37 +127,37 @@ pass takes when loop mode is not used, and the fifth the number it takes in loop
 column is the time of a pass in loop mode, in bus cycles (clocks divided by 4).
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8}\set baselineskip {10.5}\halign{\ruled#\hfil\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7}LOOP (PER PASS)}&{\sansbold{7}HALFWORDS}&{\sansbold{7}BUS CYCLES}&{\sansbold{7}TIME}&{\sansbold{7}BUS CYCLES}\cr
 {}&{}&{\sansbold{7}NO LOOP MODE}&{\sansbold{7}LOOP MODE}&{\sansbold{7}LOOP MODE}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 strlen&2&3&1.5&1\cr
 Word copy&3&7&4.5&4\cr
 Sum an int array&3&5&3&2\cr
 Linked-list search&5&9&5.5&4\cr
 strcmp&5&7&3.5&2\cr
 Kernel wakeup scan&7&9&4.5&2\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{7-2}{Loops With and Without Loop Mode}\label{tab:loops}\index{loop mode}\index{loop examples}\index{strlen}\index{strcmp}
 
 The wakeup scan's load of a word at an offset from a register is a 16-bit instruction: the
 5-bit word offset of quadrant 0 reaches bytes 0 through 124.
 
-\para{7.3}{Execution Times}\label{para:exectimes}\index{execution times|bold}\index{timing}\index{taken branches}\index{loop mode}\index{assembler aliases}\index{MV}\index{CMP}\index{\ttfamily LI}\index{TST}\index{J}\index{JR}\index{\ttfamily CALL}\index{\ttfamily RET}\index{ADD}\index{SUB}\index{ADDI}\index{OR}\index{JAL}\index{JALR}\index{indexed addressing}\index{auto-modify addressing}
+\para{7.3}{Execution Times}\label{para:exectimes}\index{execution times|textbf}\index{timing}\index{taken branches}\index{loop mode}\index{assembler aliases}\index{MV}\index{CMP}\index{\ttfamily LI}\index{TST}\index{J}\index{JR}\index{\ttfamily CALL}\index{\ttfamily RET}\index{ADD}\index{SUB}\index{ADDI}\index{OR}\index{JAL}\index{JALR}\index{indexed addressing}\index{auto-modify addressing}
 Tables \ref{tab:timesarith} to \ref{tab:timessys} give the time of every instruction. Each row names the instructions that share a
 time. The columns are:
 
 \medskip
-\italic{Short} and \italic{long}: the 16-bit and the 32-bit form of the instruction. A dash means
+\textit{Short} and \textit{long}: the 16-bit and the 32-bit form of the instruction. A dash means
 the instruction has no form of that length.
 
-\italic{F+D}: the fetch cycles and the data cycles, the bus cycles of the instruction.
+\textit{F+D}: the fetch cycles and the data cycles, the bus cycles of the instruction.
 
-\italic{Clocks}: max(4 × F, E) + 4 × D, from Table \ref{tab:exectime}.
+\textit{Clocks}: max(4 × F, E) + 4 × D, from Table \ref{tab:exectime}.
 
-\italic{Loop mode}: the clocks when the instruction is replayed from the queue, with F equal to 0.
+\textit{Loop mode}: the clocks when the instruction is replayed from the queue, with F equal to 0.
 A dash means that the instruction discards the queue, so that a loop holding it is not held.
 
 \medskip
@@ -170,10 +170,10 @@ are forms of \tt{JAL} and \tt{JALR}. The indexed and auto-modify loads and store
 load or store of the same width, in the short form where Section \ref{sec:summary} gives one.
 
 \medskip
-\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\notedtable{\normalfont\fontsize{8}\set baselineskip {10.5}\halign{\ruled#\hfil\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 \trow{\tt{ADD}, \tt{ADDC}, \tt{SUB}, \tt{SUBC}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{AND}, \tt{OR}, \tt{XOR}}{1+0}{4}{2+0}{8}{2}
 \trow{\tt{SLL}, \tt{SRL}, \tt{SRA}}{1+0}{4}{2+0}{8}{2}
@@ -193,15 +193,15 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{JR}, \tt{JALR}}{1+0}{4}{2+0}{8}{\nf}
 \trow{\tt{CASE}, selector in range\tabmark{b}}{\nf}{\nf}{2+1}{12}{\nf}
 \trow{\tt{CASE}, selector out of range\tabmark{b}}{\nf}{\nf}{2+0}{8}{\nf}
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}{\tablenote{a}{The time is the same whether the branch is taken or not. A taken branch costs no refill beyond the fetches at its target.}\tablenote{b}{\tt{CASE} reads one table entry when the selector is in range and none when it is out of range. It discards the queue either way, so it is never replayed in loop mode.}}
 \caption{Table}{7-3}{Arithmetic, Logical, Shift, Bit, Branch and Jump Instructions}\label{tab:timesarith}\index{timing}\index{CASE}\index{rotate}\index{bit operations}\index{bit field}\index{execution times}\index{ADD}\index{ADDC}\index{SUB}\index{SUBC}\index{AND}\index{OR}\index{XOR}\index{SLL}\index{SRL}\index{SRA}\index{ADDI}\index{CMPI}\index{SLLI}\index{SRLI}\index{SRAI}\index{SEXTB}\index{SEXTH}\index{ZEXTB}\index{ZEXTH}\index{SLT}\index{SLTU}\index{CLZ}\index{SLTI}\index{SLTIU}\index{ANDI}\index{ORI}\index{XORI}\index{LUI}\index{ADDPC}\index{Bcc}\index{DBNZ}\index{J}\index{JAL}\index{JR}\index{JALR}\index{BCHG}\index{BCLR}\index{BSET}\index{BTST}\index{EXTS}\index{EXTU}\index{INS}\index{ROL}\index{ROLI}\index{ROR}\index{loop mode}
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8}\set baselineskip {10.5}\halign{\ruled#\hfil\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 \trow{\tt{LBU}, \tt{SB}}{1+1}{8}{2+1}{12}{4}
 \trow{\tt{LB}, \tt{LH}, \tt{LHU}, \tt{SH}}{\nf}{\nf}{2+1}{12}{4}
 \trow{\tt{LW}, \tt{SW}}{1+2}{12}{2+2}{16}{8}
@@ -212,7 +212,7 @@ load or store of the same width, in the short form where Section \ref{sec:summar
 \trow{\tt{SWAP}}{\nf}{\nf}{2+4}{24}{16}
 \trow{\tt{CAS}, not stored}{\nf}{\nf}{2+2}{16}{8}
 \trow{\tt{CAS}, stored}{\nf}{\nf}{2+4}{24}{16}
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{7-4}{Load, Store and Multiple-Word Instructions}\label{tab:timesload}\index{LB}\index{LBU}\index{LH}\index{LHU}\index{LW}\index{SB}\index{SH}\index{SW}\index{LINK}\index{UNLK}\index{MOVEM}\index{SWAP}\index{CAS}
 
@@ -223,16 +223,16 @@ an access whose translation faults, makes no data cycle: the instruction is char
 and the entry to the exception it raises, described after Table \ref{tab:timessys}.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8}\set baselineskip {10.5}\halign{\ruled#\hfil\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 \qrow{\tt{MUL}}{2+0}{26}{18}
 \qrow{\tt{MULH}, \tt{MULHU}}{2+0}{26}{18}
 \qrow{\tt{MULH}, \tt{MULHU}, directly after a \tt{MUL} of the same rs and rt}{2+0}{8}{2}
 \qrow{\tt{DIV}, \tt{DIVU}, \tt{REM}, \tt{REMU}}{2+0}{34}{34}
 \qrow{\tt{REM}, \tt{REMU}, directly after a \tt{DIV} or \tt{DIVU} of the same sign, rs and rt}{2+0}{8}{2}
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{7-5}{Multiply and Divide Instructions}\label{tab:timesmul}\index{MUL}\index{MULH}\index{MULHU}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{multiply}\index{divide}
 
@@ -245,16 +245,16 @@ the registers rs and rt; the results are the same either way and only the time d
 long multiply or divide that an interrupt abandons is run again in full after the handler.
 
 \medskip
-\notedtable{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\notedtable{\normalfont\fontsize{8}\set baselineskip {10.5}\halign{\ruled#\hfil\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7}INSTRUCTION}&{\sansbold{7}SHORT F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LONG F+D}&{\sansbold{7}CLOCKS}&{\sansbold{7}LOOP}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 \trow{\tt{MFSR}, \tt{TLBP}, \tt{TLBWI}, \tt{TLBWR}, \tt{WAIT}}{\nf}{\nf}{2+0}{8}{2}
 \trow{\tt{MTSR}, \tt{XSR}, \tt{ERET}}{\nf}{\nf}{2+0}{8}{\nf}
 \trow{\tt{SYSCALL \#n}\tabmark{a}}{1+0}{4}{2+0}{8}{\nf}
 \trow{\tt{BREAK}\tabmark{a}}{\nf}{\nf}{2+0}{8}{\nf}
 \trow{\tt{COP}\tabmark{a}}{\nf}{\nf}{2+0}{8}{\nf}
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}{\tablenote{a}{Plus the 2 clocks of exception entry, described below.}}
 \caption{Table}{7-6}{System Control Instructions}\label{tab:timessys}\index{MFSR}\index{TLBP}\index{TLBWI}\index{TLBWR}\index{WAIT}\index{MTSR}\index{XSR}\index{ERET}\index{SYSCALL}\index{BREAK}\index{COP}
 
@@ -275,17 +275,17 @@ vector through its \tt{ERET}, plus the 2 clocks of entry. The times are in clock
 at 8 MHz, which are the clocks divided by 8.
 
 \medskip
-\centerline{\vbox{\font noto 8 regular\set baselineskip {10.5}\halign{\ruled#\hfil\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt&\ruled\hfil#\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8}\set baselineskip {10.5}\halign{\ruled#\hfil\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}&\ruled\hfil#\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7}PATH}&{\sansbold{7}INSTRUCTIONS}&{\sansbold{7}BUS CYCLES (F+D)}&{\sansbold{7}CLOCKS}&{\sansbold{7}µS}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 User TLB refill (vector 0x40)&14&34 (26+8)&138&17.25\cr
 System call round trip, a call that does nothing&49&162&650&81.25\cr
 System call round trip, numbered: \tt{SYSCALL \#12}&48&159&638&79.75\cr
 Clock interrupt, entry to exit&33&126&506&63.25\cr
 TLB miss in supervisor mode, nested in a system call&33&130&522&65.25\cr
 Write of 13 bytes, its nested miss included&155&374&1,524&190.5\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{7-7}{Exception Paths}\label{tab:excpaths}\index{exceptions!timing}\index{exceptions!paths}\index{interrupts!latency}\index{exceptions}
 
@@ -297,10 +297,10 @@ pushes and pops are 64 of the 66 data cycles. A \tt{SYSCALL}'s own fetch comes o
 1 cycle for the 16-bit form and 2 for the 32-bit form.
 
 \medskip
-\italic{Examples.} A 32-bit load of a word, \tt{LW r1, [r2 + 4]}, is F+D = 2+2 and takes
+\textit{Examples.} A 32-bit load of a word, \tt{LW r1, [r2 + 4]}, is F+D = 2+2 and takes
 max(8, 0) + 8 = 16 clocks, 2 µs at 8 MHz. The 16-bit \tt{LW r1, [r2 + 4]} takes 1+2 and
 12 clocks. \tt{MOVEM \{r9-r13, pc\}, [r15]+} moves 6 words, so it is 2+12 bus cycles and takes
 8 + 48 = 56 clocks, 7 µs. A 16-bit \tt{ADD} followed by a 32-bit \tt{ADDI} take 4 + 8 = 12
 clocks.\index{execution times|)}
 
-\vfill\eject
+\vfill\clearpage

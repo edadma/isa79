@@ -1,4 +1,4 @@
-// The 48K linker as a library: objects (`.k48o`) and archives (`.k48a`) to a flat memory image, a map
+// The 48000 linker as a library: objects (`.k48o`) and archives (`.k48a`) to a flat memory image, a map
 // file and a symbol file, placed by a memory map, as `docs/object-format.md` § Linking has it. Module
 // `sh.sysl.isa79.ld`; the command `k48ld` is `bin/k48ld.sysl`.
 

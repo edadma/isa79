@@ -8,9 +8,9 @@ import isa.sh.sysl.isa79.isa.{Form, Inst, encode, expand, format}
 // per worked example, each defined as data for the manual's own drawing and setting macros, and the
 // opcode-map tables of Appendix A.
 //
-// A diagram is `\def <name> {\bitformat{width}{cells}}`, the cells high bit first: a field is
+// A diagram is `\newcommand{\<name>}{\bitformat{width}{cells}}`, the cells high bit first: a field is
 // `\bitfield{hi}{lo}{name}` and a fixed bit is `\bitfixed{bit}{value}`. An example is
-// `\def <name> {\example{assembly}{hex}{expansion}}`, the expansion empty for a 32-bit instruction.
+// `\newcommand{\<name>}{\example{assembly}{hex}{expansion}}`, the expansion empty for a 32-bit instruction.
 
 // `t` with texish's special characters escaped, so assembly text sets as typed. A backslash is
 // `\textbackslash{}`, since `\\` is a line break, and a tilde `\~{}`, since `\~` alone puts an accent on what follows.
@@ -32,7 +32,7 @@ escape(t: string) -> string
 format_macro(name: string, width: u32, cells: Buf[Cell]) -> string
     var t = str_builder()
 
-    t.push(s"\\def ${name} {\\bitformat{${width}}{")
+    t.push(s"\\newcommand{\\${name}}{\\bitformat{${width}}{")
     for c in cells
         if c.fixed then t.push(s"\\bitfixed{${c.hi}}{${c.label}}") else t.push(s"\\bitfield{${c.hi}}{${c.lo}}{${c.label}}")
     t.push("}}\n")
@@ -46,11 +46,11 @@ hex(w: u32, digits: int) -> string
 
 // The example macro of a 32-bit instruction.
 long_example(name: string, i: Inst) -> string =
-    s"\\def ${name} {\\example{${escape(format(i))}}{${hex(encode(i), 8)}}{}}\n"
+    s"\\newcommand{\\${name}}{\\example{${escape(format(i))}}{${hex(encode(i), 8)}}{}}\n"
 
 // The example macro of a 16-bit form, with the instruction it expands to.
 short_example(name: string, f: Form) -> string =
-    s"\\def ${name} {\\example{${escape(format(f))}}{${hex(u32(encode(f)), 4)}}{${escape(format(expand(f)))}}}\n"
+    s"\\newcommand{\\${name}}{\\example{${escape(format(f))}}{${hex(u32(encode(f)), 4)}}{${escape(format(expand(f)))}}}\n"
 
 // The macro names of every instruction, one comment line per mnemonic, for the manual's writers.
 names_comment(entries: Buf[Entry]) -> string
@@ -74,7 +74,7 @@ fragment() -> string
     var t = str_builder()
     val entries = catalogue()
 
-    t.push("// The instruction formats, examples and opcode maps of the 48K programmer's manual, read off the\n")
+    t.push("// The instruction formats, examples and opcode maps of the 48000 programmer's manual, read off the\n")
     t.push("// isa library's encoder and decoder by k48mangen (mangen/). Generated: do not edit.\n")
     t.push("//\n")
     t.push("// Macros by instruction (long = 32-bit, short = 16-bit; post = [rs]+, pre = -[rs], idx = indexed,\n")

@@ -162,7 +162,7 @@ read(bytes: []const u8) -> Result[Object, ObjError]
     r.need(header_len, "the header")?
 
     if bytes[0] != u8('K') || bytes[1] != u8('4') || bytes[2] != u8('8') || bytes[3] != u8('O') then
-        return Err(ObjError(0, "not a 48K object: the file does not begin with 'K48O'"))
+        return Err(ObjError(0, "not a 48000 object: the file does not begin with 'K48O'"))
 
     if bytes[4] != 1 then
         return Err(ObjError(4, s"object format version ${bytes[4]}; this reader knows version 1"))

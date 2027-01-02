@@ -1,4 +1,4 @@
-// The 48K emulator as a library: a machine (sixteen registers, the system registers, the 32-entry
+// The 48000 emulator as a library: a machine (sixteen registers, the system registers, the 32-entry
 // TLB, 16 MB of physical memory, the instruction queue, the interrupt lines) that executes `isa`'s
 // instructions one step at a time with precise exceptions (`docs/isa.md`), and counts what the
 // design is measured by — bus cycles, halfwords replayed in loop mode, instructions and an

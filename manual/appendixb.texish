@@ -1,31 +1,31 @@
 // Appendix B — Exception Vectors. Included by manual.texish.
 
 \section{B}{Exception Vectors}
-\def footline {\footrule{\thepage}}
+\renewcommand{\footline}{\footrule{\thepage}}
 
 \appendixopener{B}{Exception Vectors}\label{app:vectors}
 
 This appendix lists the exception vectors and the exception codes for reference. Section \ref{sec:exceptions} describes
 how the processor takes an exception.
 
-\para{B.1}{Vector Addresses}\label{para:vecaddr}\index{vector addresses|bold}\index{vectors}\index{exceptions!vectors}\index{reset vector}\index{user miss vector}\index{general vector}\index{kernel window}\index{TLB!miss exception}\index{virtual address}\index{physical address}
+\para{B.1}{Vector Addresses}\label{para:vecaddr}\index{vector addresses|textbf}\index{vectors}\index{exceptions!vectors}\index{reset vector}\index{user miss vector}\index{general vector}\index{kernel window}\index{TLB!miss exception}\index{virtual address}\index{physical address}
 The processor fetches its next instruction from one of three vectors, which lie in the kernel window.
 The physical address is the address on the bus, and the virtual address is the address in the
 processor's address space.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}PHYSICAL}&{\sansbold{7.5}VIRTUAL}&{\sansbold{7.5}TAKEN FOR}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 0x00_0000&0x8000_0000&Reset\cr
 0x00_0040&0x8000_0040&A TLB miss (code 1) in user mode\cr
 0x00_0080&0x8000_0080&Every other exception, including a TLB miss in supervisor mode\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{B-1}{Vector Addresses}\label{tab:vectoraddrs}
 
-\para{B.2}{Exception Codes}\label{para:veccodes}\index{exception codes|bold}\index{exceptions}\index{CAUSE}\index{BADVADDR}\index{reserved exception codes}\index{exceptions!priority}\index{interrupts!exception}\index{TLB!miss exception}\index{TLB!invalid exception}\index{TLB!modified exception}\index{misaligned exception}\index{protection exception}\index{bus error exception}\index{illegal instruction exception}\index{privileged instruction exception}\index{system call exception}\index{breakpoint exception}\index{divide by zero exception}\index{trace exception}\index{coprocessor exception}\index{JALR}\index{SYSCALL}\index{BREAK}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{vectors}
+\para{B.2}{Exception Codes}\label{para:veccodes}\index{exception codes|textbf}\index{exceptions}\index{CAUSE}\index{BADVADDR}\index{reserved exception codes}\index{exceptions!priority}\index{interrupts!exception}\index{TLB!miss exception}\index{TLB!invalid exception}\index{TLB!modified exception}\index{misaligned exception}\index{protection exception}\index{bus error exception}\index{illegal instruction exception}\index{privileged instruction exception}\index{system call exception}\index{breakpoint exception}\index{divide by zero exception}\index{trace exception}\index{coprocessor exception}\index{JALR}\index{SYSCALL}\index{BREAK}\index{DIV}\index{DIVU}\index{REM}\index{REMU}\index{vectors}
 The code of an exception is written to CAUSE when the processor takes it. Table \ref{tab:codes} gives, for each
 code, the exception, the virtual address of the vector that the processor takes, and the cause. Codes
 14 through 31 are reserved. BADVADDR receives the faulting virtual address for codes 1 through 6, and
@@ -34,10 +34,10 @@ the number of the call for code 9; for every other code it is not written. An in
 Paragraph 5.2 gives the priority of the exceptions.
 
 \medskip
-\widetable{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\widetable{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled\hfil#\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}CODE}&{\sansbold{7.5}NAME}&{\sansbold{7.5}VECTOR}&{\sansbold{7.5}RAISED BY}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 0&Interrupt&0x8000_0080&A level above the mask with IE set, or a rise to level 7\cr
 1&TLB miss&0x8000_0040&No entry matches a translated address\cr
 2&TLB invalid&0x8000_0080&The matching entry has V = 0\cr
@@ -52,10 +52,10 @@ Paragraph 5.2 gives the priority of the exceptions.
 11&Divide by zero&0x8000_0080&\tt{DIV}, \tt{DIVU}, \tt{REM} or \tt{REMU} with rt = 0\cr
 12&Trace&0x8000_0080&Completing an instruction that began with T = 1\cr
 13&Coprocessor&0x8000_0080&Major opcode 28\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{B-2}{Exception Codes}\label{tab:codes}
 
 A TLB miss in supervisor mode takes the vector 0x8000_0080, not the vector shown for code 1. Reset
 takes the vector 0x8000_0000, as Table \ref{tab:vectoraddrs} shows.
-\vfill\eject
+\vfill\clearpage

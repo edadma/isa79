@@ -288,7 +288,7 @@ private place(st: *State, label_order: *Buf[string], globals: *Buf[Spanned[strin
                     st.report.add(error(stmt.span, s"an instruction in ${kind_word(kind)} section '${where}'; instructions go in a text section"))
                     dead = true
                 elif !known(mn) then
-                    st.report.add(error(stmt.span, s"'${mn}' is not an instruction of the 48K"))
+                    st.report.add(error(stmt.span, s"'${mn}' is not an instruction of the 48000"))
                     dead = true
             Data(_, _) ->
                 if kind == SectionKind.Bss then

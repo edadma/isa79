@@ -4,13 +4,13 @@
 // comment is a page not yet written.
 
 \section{8}{Instruction Descriptions}
-\def footline {\footrule{\thepage}}
+\renewcommand{\footline}{\footrule{\thepage}}
 
 \opener{8}{Instruction Descriptions}\label{sec:instructions}
 
-\para{8.1}{Introduction}\label{para:descintro}\index{instruction descriptions|bold}\index{instruction set}\index{instruction pages}\index{operation entry}\index{assembler syntax}\index{attributes entry}\index{condition codes}\index{instruction format}\index{instruction fields}\index{examples}\index{Bcc}\index{forms!16-bit}\index{N flag}\index{Z flag}\index{V flag}\index{C flag}
-This section describes every instruction of the 48K, one to a page, in alphabetical order of
-mnemonic. The 48K has 74 instructions. \tt{Bcc}, the conditional branch, is described once for all of its
+\para{8.1}{Introduction}\label{para:descintro}\index{instruction descriptions|textbf}\index{instruction set}\index{instruction pages}\index{operation entry}\index{assembler syntax}\index{attributes entry}\index{condition codes}\index{instruction format}\index{instruction fields}\index{examples}\index{Bcc}\index{forms!16-bit}\index{N flag}\index{Z flag}\index{V flag}\index{C flag}
+This section describes every instruction of the 48000, one to a page, in alphabetical order of
+mnemonic. The 48000 has 74 instructions. \tt{Bcc}, the conditional branch, is described once for all of its
 sixteen conditions. Each instruction is described in the 32-bit encoding that defines it; where it
 also has a 16-bit form, the form is described on the same page.
 
@@ -22,53 +22,53 @@ Figure \ref{fig:descformat} shows the entries of a page, marked on the page of \
 // in from its column, so it is 8pt wider than the page: its text keeps a real page's measure.
 \set calloutw {2in}
 \set tearx {5.5in}
-\def calloutarrow {\raise 0.5pt\hbox{\picture width:5 height:4 {\nostroke\fill{black}\polygon{0 0 5 2 0 4}}}}
-\def callout t {\hbox to:\calloutw{\sansreg{6}\t\hskip 4pt\leaders\hbox{\vrule width:1 height:2.8 depth:-2.3}{0pt plus 1fil}\calloutarrow\hskip 8pt}}
-\def samplerow body {\vtop{\set hsize = {hsize + 8pt}\set leftskip = {labelw + 8pt}\set parskip {0pt}
-  \def entry label {\noindent\llap{\hbox to:\labelw{\sansbold{9}\label\hfil}}\ignorespaces}\body}}
-\def tear h= {\curveto{(tearx - 10, h * 0.8) (tearx + 12, h * 0.6) (tearx - 2, h * 0.45)}\curveto{(tearx - 12, h * 0.3) (tearx + 8, h * 0.15) (tearx + 3, 0)}}
+\newcommand{\calloutarrow}{\raise 0.5pt\hbox{\picture[width=5, height=4]{\nostroke\fill{black}\polygon{0 0 5 2 0 4}}}}
+\newcommand{\callout}[t]{\hbox[to=\calloutw]{\sansreg{6}\t\hspace{4pt}\leaders\hbox{\rule[2.3]{1}{0.5}}{0pt plus 1fil}\calloutarrow\hspace{8pt}}}
+\newcommand{\samplerow}[body]{\vtop{\set hsize = {hsize + 8pt}\set leftskip = {labelw + 8pt}\set parskip {0pt}
+  \newcommand{\entry}[label]{\noindent\llap{\hbox[to=\labelw]{\sansbold{9}\label\hfil}}\ignorespaces}\body}}
+\newcommand{\tear}[h: value]{\curveto{(tearx - 10, h * 0.8) (tearx + 12, h * 0.6) (tearx - 2, h * 0.45)}\curveto{(tearx - 12, h * 0.3) (tearx + 8, h * 0.15) (tearx + 3, 0)}}
 
 \setbox descsample \vbox{\halign{#&#\cr
-\callout{INSTRUCTION MNEMONIC AND NAME}&\samplerow{\hbox to:{hsize - 8pt}{\hskip 8pt\sansbold{20}ADD\hskip 1.2in\sansbold{13}Add\hfil}\vskip 3pt\hrule height:2}\cr
-\noalign{\vskip 4pt}
+\callout{INSTRUCTION MNEMONIC AND NAME}&\samplerow{\hbox[to=hsize - 8pt]{\hspace{8pt}\sansbold{20}ADD\hspace{1.2in}\sansbold{13}Add\hfil}\vspace{3pt}\hrule[height=2]}\cr
+\noalign{\vspace{4pt}}
 \callout{OPERATION, IN WORDS AND AS A FORMULA}&\samplerow{\operation{Destination \larrow{} Source\textsubscript{1} + Source\textsubscript{2}}{rd \larrow{} rs + rt}}\cr
-\noalign{\vskip 7pt}
+\noalign{\vspace{7pt}}
 \callout{EACH FORM THE ASSEMBLER READS}&\samplerow{\syntax{\form{ADD rd, rs, rt}{32-bit form}\form{ADD rd, rs}{16-bit form: \tt{rd \larrow{} rd + rs}}\form{MV rd, rs}{16-bit form: \tt{rd \larrow{} rs + r0}}}}\cr
-\noalign{\vskip 7pt}
+\noalign{\vspace{7pt}}
 \callout{SIZE OF THE INSTRUCTION AND ITS FORMS}&\samplerow{\attributes{\withshort{two forms}}}\cr
-\noalign{\vskip 7pt}
+\noalign{\vspace{7pt}}
 \callout{THE ACTION IN FULL}&\samplerow{\description{Adds the source operands, two general registers, and stores the 32-bit result in the destination register. The condition codes are set according to the result.}}\cr
-\noalign{\vskip 7pt}
+\noalign{\vspace{7pt}}
 \callout{EFFECT ON N, Z, V AND C}&\samplerow{\ccodes{*}{*}{*}{*}{\ccN\ccZ\ccV\ccC}}\cr
-\noalign{\vskip 7pt}
+\noalign{\vspace{7pt}}
 \callout{EACH ENCODING, HIGH BIT AT THE LEFT}&\samplerow{\formats{\fmtaddlong}{}}\cr
-\noalign{\vskip 7pt}
+\noalign{\vspace{7pt}}
 \callout{THE MEANING OF EACH NAMED FIELD}&\samplerow{\fields{\field{rd}{Specifies the destination register, r0\textendash{}r15.}}}\cr
-\noalign{\vskip 7pt}
+\noalign{\vspace{7pt}}
 \callout{ASSEMBLED EXAMPLES, IN HEXADECIMAL}&\samplerow{\examples{\exaddlong}}\cr
-\noalign{\vskip 8pt}}}
+\noalign{\vspace{8pt}}}}
 \set sampleht {\ht descsample}\set sampledp {\dp descsample}
 \set sampleh = {sampleht + sampledp}
 
 \medskip
-\centerline{\picture width:\hsize height:\sampleh {
+\centerline{\picture[width=\hsize, height=\sampleh]{
   \group{
     \clip{\path{\moveto{0 0}\lineto{0 \sampleh}\lineto{\tearx \sampleh}\tear{sampleh}\close}}
-    \at anchor:above-left {0 \sampleh}{\box descsample}}
-  \stroke{black}\nofill\linewidth{0.6}
+    \at[anchor=above-left]{0 \sampleh}{\box descsample}}
+  \stroke{black}\nofill\linethickness{0.6}
   \line{\calloutw 0 \calloutw \sampleh}\line{(calloutw, 0) (tearx + 3, 0)}
   \path{\moveto{\tearx \sampleh}\tear{sampleh}}
 }}
 \caption{Figure}{8-1}{Instruction Description Format}\label{fig:descformat}
 
-\para{8.2}{Notation}\label{para:notation}\index{notation|bold}\index{symbols}\index{rd field}\index{rs field}\index{rt field}\index{destination register}\index{source registers}\index{immediate operands}\index{sign extension}\index{zero extension}\index{shift amount}\index{pc!in assembler}\index{ADDPC}\index{CLZ}\index{bit numbering}\index{bitwise operations}\index{remainder}
+\para{8.2}{Notation}\label{para:notation}\index{notation|textbf}\index{symbols}\index{rd field}\index{rs field}\index{rt field}\index{destination register}\index{source registers}\index{immediate operands}\index{sign extension}\index{zero extension}\index{shift amount}\index{pc!in assembler}\index{ADDPC}\index{CLZ}\index{bit numbering}\index{bitwise operations}\index{remainder}
 Table \ref{tab:notation} gives the symbols used in the operation formulas and the register and field names.
 
 \medskip
-\widetable{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\widetable{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled\hfil#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}SYMBOL}&{\sansbold{7.5}MEANING}&{\sansbold{7.5}NOTE}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 rd&Destination register&A 4-bit field, naming r0\textendash{}r15.\cr
 rs, rt&Source registers&Reading r0 gives 0; writing r0 changes nothing.\cr
 imm&Immediate constant&Always sign-extended to 32 bits.\cr
@@ -84,7 +84,7 @@ mod&Remainder of unsigned division&\cr
 x[h:l]&Bits h to l of x&Bits are numbered from 0, the low bit.\cr
 clz(x)&Leading zero bits of x&The number of zero bits above the highest 1 bit.\cr
 sext, zext&Sign-extended, zero-extended&To 32 bits.\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{8-1}{Notation}\label{tab:notation}
 
@@ -92,16 +92,16 @@ The condition-code box of each page names N, Z, V and C in turn, with one of the
 each. The condition codes are described in paragraph \ref{para:condcodes}.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled\hfil#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled\hfil#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}ENTRY}&{\sansbold{7.5}MEANING}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 *&Set or cleared according to the result.\cr
 \textendash{}&Not affected.\cr
 0&Always cleared.\cr
 1&Always set.\cr
 U&Undefined.\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{8-2}{Condition Code Entries}\label{tab:ccentries}\index{condition codes}\index{undefined flags}\index{flags}
 
@@ -113,17 +113,17 @@ suffix \tt{.W}, as in \tt{ADD.W}, forces the 32-bit encoding. A 16-bit form whos
 illegal.
 
 A field of an instruction marked 0 in a diagram must be zero. An instruction with a nonzero bit in
-such a field, or with an unassigned opcode or function code, takes the \italic{illegal instruction}
+such a field, or with an unassigned opcode or function code, takes the \textit{illegal instruction}
 exception.
 
 The assembler also reads the aliases of Table \ref{tab:aliases}. They are not instructions of their own, and have
 no pages: each is described on the page of the instruction it stands for.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}ALIAS}&{\sansbold{7.5}STANDS FOR}&{\sansbold{7.5}SEE}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 \tt{MV rd, rs}&\tt{ADD rd, rs, r0}&\tt{ADD}\cr
 \tt{LI rd, imm}&\tt{ADDI rd, r0, imm}&\tt{ADDI}\cr
 \tt{CMP rs, rt}&\tt{SUB r0, rs, rt}&\tt{SUB}\cr
@@ -133,85 +133,85 @@ no pages: each is described on the page of the instruction it stands for.
 \tt{CALL target}&\tt{JAL r14, target}&\tt{JAL}\cr
 \tt{JR rs}&\tt{JALR r0, [rs]}&\tt{JALR}\cr
 \tt{RET}&\tt{JALR r0, [r14]}&\tt{JALR}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{8-3}{Assembler Aliases}\label{tab:aliases}
-\vfill\eject
+\vfill\clearpage
 
-\global\set pageno {3}
+\setcounter{page}{3}
 
-\include{section8/add.texish}
-\include{section8/addc.texish}
-\include{section8/addi.texish}
-\include{section8/addpc.texish}
-\include{section8/and.texish}
-\include{section8/andi.texish}
-\include{section8/bcc.texish}
-\include{section8/bchg.texish}
-\include{section8/bclr.texish}
-\include{section8/break.texish}
-\include{section8/bset.texish}
-\include{section8/btst.texish}
-\include{section8/cas.texish}
-\include{section8/case.texish}
-\include{section8/clz.texish}
-\include{section8/cmpi.texish}
-\include{section8/cop.texish}
-\include{section8/dbnz.texish}
-\include{section8/div.texish}
-\include{section8/divu.texish}
-\include{section8/eret.texish}
-\include{section8/exts.texish}
-\include{section8/extu.texish}
-\include{section8/ins.texish}
-\include{section8/jal.texish}
-\include{section8/jalr.texish}
-\include{section8/lb.texish}
-\include{section8/lbu.texish}
-\include{section8/lh.texish}
-\include{section8/lhu.texish}
-\include{section8/link.texish}
-\include{section8/lui.texish}
-\include{section8/lw.texish}
-\include{section8/mfsr.texish}
-\include{section8/movem.texish}
-\include{section8/mtsr.texish}
-\include{section8/mul.texish}
-\include{section8/mulh.texish}
-\include{section8/mulhu.texish}
-\include{section8/or.texish}
-\include{section8/ori.texish}
-\include{section8/rem.texish}
-\include{section8/remu.texish}
-\include{section8/rol.texish}
-\include{section8/roli.texish}
-\include{section8/ror.texish}
-\include{section8/sb.texish}
-\include{section8/sextb.texish}
-\include{section8/sexth.texish}
-\include{section8/sh.texish}
-\include{section8/sll.texish}
-\include{section8/slli.texish}
-\include{section8/slt.texish}
-\include{section8/slti.texish}
-\include{section8/sltiu.texish}
-\include{section8/sltu.texish}
-\include{section8/sra.texish}
-\include{section8/srai.texish}
-\include{section8/srl.texish}
-\include{section8/srli.texish}
-\include{section8/sub.texish}
-\include{section8/subc.texish}
-\include{section8/sw.texish}
-\include{section8/swap.texish}
-\include{section8/syscall.texish}
-\include{section8/tlbp.texish}
-\include{section8/tlbwi.texish}
-\include{section8/tlbwr.texish}
-\include{section8/unlk.texish}
-\include{section8/wait.texish}
-\include{section8/xor.texish}
-\include{section8/xori.texish}
-\include{section8/xsr.texish}
-\include{section8/zextb.texish}
-\include{section8/zexth.texish}
+\input{section8/add}
+\input{section8/addc}
+\input{section8/addi}
+\input{section8/addpc}
+\input{section8/and}
+\input{section8/andi}
+\input{section8/bcc}
+\input{section8/bchg}
+\input{section8/bclr}
+\input{section8/break}
+\input{section8/bset}
+\input{section8/btst}
+\input{section8/cas}
+\input{section8/case}
+\input{section8/clz}
+\input{section8/cmpi}
+\input{section8/cop}
+\input{section8/dbnz}
+\input{section8/div}
+\input{section8/divu}
+\input{section8/eret}
+\input{section8/exts}
+\input{section8/extu}
+\input{section8/ins}
+\input{section8/jal}
+\input{section8/jalr}
+\input{section8/lb}
+\input{section8/lbu}
+\input{section8/lh}
+\input{section8/lhu}
+\input{section8/link}
+\input{section8/lui}
+\input{section8/lw}
+\input{section8/mfsr}
+\input{section8/movem}
+\input{section8/mtsr}
+\input{section8/mul}
+\input{section8/mulh}
+\input{section8/mulhu}
+\input{section8/or}
+\input{section8/ori}
+\input{section8/rem}
+\input{section8/remu}
+\input{section8/rol}
+\input{section8/roli}
+\input{section8/ror}
+\input{section8/sb}
+\input{section8/sextb}
+\input{section8/sexth}
+\input{section8/sh}
+\input{section8/sll}
+\input{section8/slli}
+\input{section8/slt}
+\input{section8/slti}
+\input{section8/sltiu}
+\input{section8/sltu}
+\input{section8/sra}
+\input{section8/srai}
+\input{section8/srl}
+\input{section8/srli}
+\input{section8/sub}
+\input{section8/subc}
+\input{section8/sw}
+\input{section8/swap}
+\input{section8/syscall}
+\input{section8/tlbp}
+\input{section8/tlbwi}
+\input{section8/tlbwr}
+\input{section8/unlk}
+\input{section8/wait}
+\input{section8/xor}
+\input{section8/xori}
+\input{section8/xsr}
+\input{section8/zextb}
+\input{section8/zexth}

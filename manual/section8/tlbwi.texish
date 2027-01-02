@@ -6,9 +6,9 @@
    buffer that bits 4:0 of INDEX name. ENTRYHI supplies the virtual page number and the address
    space identifier of the entry, and ENTRYLO supplies the physical frame number and the bits V, W
    and G. The condition codes are not affected.\par\smallskip
-   Bits 11:3 and 31:24 of ENTRYLO must be 0. If one is set, the processor takes the \italic{illegal
+   Bits 11:3 and 31:24 of ENTRYLO must be 0. If one is set, the processor takes the \textit{illegal
    instruction} exception and the buffer is not written.\par\smallskip
-   In the user state \tt{TLBWI} raises the \italic{privileged instruction} exception.
+   In the user state \tt{TLBWI} raises the \textit{privileged instruction} exception.
    \caution{Software must not write an entry that matches the same address as another, since the
    translation is then unpredictable.}}
   \ccnone

@@ -1,7 +1,7 @@
 // Appendix E — Bitty Load Format. Included by manual.texish.
 
 \section{E}{Bitty Load Format}
-\def footline {\footrule{\thepage}}
+\renewcommand{\footline}{\footrule{\thepage}}
 
 \appendixopener{E}{Bitty Load Format}\label{app:loadformat}
 
@@ -16,10 +16,10 @@ A record is a line of ASCII characters with no spaces, ending in a line feed. Fi
 fields. Every field after the type is hexadecimal, written with the digits 0 to 9 and A to F.
 
 // One field of the record: its box at x, w wide, its name inside and its length in characters below.
-\def recfield x= w= name len {\rect{\x 16 \w 18}\at anchor:center {(x + w / 2, 25)}{{\sansbold{7}\name}}\at anchor:center {(x + w / 2, 7)}{{\sansreg{6.5}\len}}}
+\newcommand{\recfield}[x: value, w: value, name, len]{\rect{\x 16 \w 18}\at[anchor=center]{(x + w / 2, 25)}{{\sansbold{7}\name}}\at[anchor=center]{(x + w / 2, 7)}{{\sansreg{6.5}\len}}}
 \medskip
-\centerline{\picture width:330 height:36 {
-  \stroke{black}\nofill\linewidth{0.6}
+\centerline{\picture[width=330, height=36]{
+  \stroke{black}\nofill\linethickness{0.6}
   \recfield{0}{22}{\%}{1}
   \recfield{22}{36}{TYPE}{1}
   \recfield{58}{64}{ADDRESS}{6}
@@ -29,32 +29,32 @@ fields. Every field after the type is hexadecimal, written with the digits 0 to 
 }}
 \caption{Figure}{E-1}{Fields of a Record}\label{fig:record}
 
-\italic{Mark.} The character %, which begins every record.
+\textit{Mark.} The character %, which begins every record.
 
-\italic{Type.} H, D, Z or E, as Table \ref{tab:rectypes} gives.
+\textit{Type.} H, D, Z or E, as Table \ref{tab:rectypes} gives.
 
-\italic{Address.} Six digits: a 24-bit physical address, the full reach of the address bus.
+\textit{Address.} Six digits: a 24-bit physical address, the full reach of the address bus.
 
-\italic{Count.} Two digits in an H or D record and four in a Z or E record, as Table \ref{tab:rectypes} gives.
+\textit{Count.} Two digits in an H or D record and four in a Z or E record, as Table \ref{tab:rectypes} gives.
 
-\italic{Data.} The halfwords of an H or D record, four digits each. A halfword is written as a number,
+\textit{Data.} The halfwords of an H or D record, four digits each. A halfword is written as a number,
 the byte at the higher address first, so that it is the value an \tt{SH} instruction stores at its
 address.
 
-\italic{Checksum.} Four digits, described in paragraph \ref{para:checksum}.
+\textit{Checksum.} Four digits, described in paragraph \ref{para:checksum}.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}TYPE}&{\sansbold{7.5}ADDRESS}&{\sansbold{7.5}COUNT}&{\sansbold{7.5}DATA}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 H, header&000000&Data halfwords, 2 digits&The name of the program, two characters\cr
 &&&to a halfword, the first in the low byte\cr
 D, data&Of the first halfword&Data halfwords, 01 to 10&Up to 16 halfwords, stored at\cr
 &&&consecutive addresses\cr
 Z, zero&Of the first halfword&Halfwords, 0001 to FFFF&None: that many halfwords of zero\cr
 E, end&The entry address&Records before it, 4 digits&None\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{E-1}{Record Types}\label{tab:rectypes}
 
@@ -79,10 +79,10 @@ The program of Table \ref{tab:countlisting} counts down from 1000 and stops. It 
 entered at \tt{reset}, the reset vector, and the linker writes it in the Bitty load format.
 
 \medskip
-\centerline{\vbox{\font noto 8.5 regular\set baselineskip {11}\halign{\ruled{\ttfamily#}\hfil\hskip 6pt&\ruled{\ttfamily#}\hfil\hskip 6pt&\ruled{\ttfamily#}\hfil\hskip 6pt&\ruled{\ttfamily#}\hfil\hskip 6pt&\ruled#\hfil\hskip 6pt\vrule\cr
-\noalign{\hrule height:0.6}
+\centerline{\vbox{\normalfont\fontsize{8.5}\set baselineskip {11}\halign{\ruled{\ttfamily#}\hfil\hspace{6pt}&\ruled{\ttfamily#}\hfil\hspace{6pt}&\ruled{\ttfamily#}\hfil\hspace{6pt}&\ruled{\ttfamily#}\hfil\hspace{6pt}&\ruled#\hfil\hspace{6pt}\vrule\cr
+\noalign{\hrule[height=0.6]}
 {\sansbold{7.5}ADDRESS}&{\sansbold{7.5}CONTENTS}&{\sansbold{7.5}LABEL}&{\sansbold{7.5}SOURCE}&{\sansbold{7.5}NOTE}\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 000000&00001067&reset&J start&\cr
 000004&80FF07A7&start&LI r15, __stack_top&\tt{LUI}, then \tt{ORI}\cr
 000008&00007F97&&&\cr
@@ -94,7 +94,7 @@ entered at \tt{reset}, the reset vector, and the linker writes it in the Bitty l
 00001A&434F554E\ldots&title&.ascii "COUNTDOWN BY ONE"&16 bytes\cr
 00002C&000003E8&count&.word 1000&After two bytes of padding\cr
 000030&&table&.space 64&To 000070\cr
-\noalign{\hrule height:0.6}
+\noalign{\hrule[height=0.6]}
 }}}
 \caption{Table}{E-2}{A Program to Load}\label{tab:countlisting}
 
@@ -122,24 +122,24 @@ Information Interchange, which Table \ref{tab:ascii} gives. The code of a charac
 hexadecimal digit, the column, followed by its least significant digit, the row.
 
 // One cell of the code table: m is the column, l the row. Codes below 20 and 7F are named; SP is 20.
-\def ctlnames {NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI DLE DC1 DC2 DC3 DC4 NAK SYN ETB CAN EM SUB ESC FS GS RS US}
-\def hexdigits {0 1 2 3 4 5 6 7 8 9 A B C D E F}
-\def acode m= l= {\if {m = 0}{\sansreg{6.5}\the{\seq{\ctlnames}[l + 1]}}\else\if {m = 1}{\sansreg{6.5}\the{\seq{\ctlnames}[l + 17]}}\else\if {m * 16 + l = 32}{\sansreg{6.5}SP}\else\if {m * 16 + l = 127}{\sansreg{6.5}DEL}\else{\font noto 9 regular\mono{\chr{\the{m * 16 + l}}}}\fi\fi\fi\fi}
-\def acell m= l= {\at anchor:center {(89 + 34 * m, 217 - 14 * l)}{\acode{m}{l}}}
+\newcommand{\ctlnames}{NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI DLE DC1 DC2 DC3 DC4 NAK SYN ETB CAN EM SUB ESC FS GS RS US}
+\newcommand{\hexdigits}{0 1 2 3 4 5 6 7 8 9 A B C D E F}
+\newcommand{\acode}[m: value, l: value]{\if {m = 0}{\sansreg{6.5}\the{\seq{\ctlnames}[l + 1]}}\else\if {m = 1}{\sansreg{6.5}\the{\seq{\ctlnames}[l + 17]}}\else\if {m * 16 + l = 32}{\sansreg{6.5}SP}\else\if {m * 16 + l = 127}{\sansreg{6.5}DEL}\else{\normalfont\fontsize{9}\texttt{\chr{\the{m * 16 + l}}}}\fi\fi\fi\fi}
+\newcommand{\acell}[m: value, l: value]{\at[anchor=center]{(89 + 34 * m, 217 - 14 * l)}{\acode{m}{l}}}
 \medskip
-\centerline{\picture width:344 height:252 {
-  \stroke{black}\nofill\linewidth{0.6}
+\centerline{\picture[width=344, height=252]{
+  \stroke{black}\nofill\linethickness{0.6}
   \rect{0 0 344 252}
   \line{0 224 344 224}\line{72 238 344 238}
   \line{72 0 72 252}
   \for\k{\range{1}{7}}{\line{(72 + 34 * k, 0) (72 + 34 * k, 238)}}
   \for\r{\range{1}{15}}{\line{(0, 14 * r) (344, 14 * r)}}
-  \at anchor:center {36 238}{\vbox{\set baselineskip {8}\halign{\hfil#\hfil\cr{\sansbold{6.5}LEAST}\cr{\sansbold{6.5}SIGNIFICANT}\cr{\sansbold{6.5}DIGIT}\cr}}}
-  \at anchor:center {208 245}{{\sansbold{7}MOST SIGNIFICANT DIGIT}}
-  \for\k{\range{0}{7}}{\at anchor:center {(89 + 34 * k, 231)}{{\sansbold{7}\k}}}
+  \at[anchor=center]{36 238}{\vbox{\set baselineskip {8}\halign{\hfil#\hfil\cr{\sansbold{6.5}LEAST}\cr{\sansbold{6.5}SIGNIFICANT}\cr{\sansbold{6.5}DIGIT}\cr}}}
+  \at[anchor=center]{208 245}{{\sansbold{7}MOST SIGNIFICANT DIGIT}}
+  \for\k{\range{0}{7}}{\at[anchor=center]{(89 + 34 * k, 231)}{{\sansbold{7}\k}}}
   \for\l{\range{0}{15}}{
-    \at anchor:center {(36, 217 - 14 * l)}{{\sansbold{7}\the{\seq{\hexdigits}[l + 1]}}}
+    \at[anchor=center]{(36, 217 - 14 * l)}{{\sansbold{7}\the{\seq{\hexdigits}[l + 1]}}}
     \for\m{\range{0}{7}}{\acell{m}{l}}}
 }}
 \caption{Table}{E-3}{ASCII Code}\label{tab:ascii}
-\vfill\eject
+\vfill\clearpage

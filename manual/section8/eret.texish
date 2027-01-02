@@ -11,7 +11,7 @@
    queue.\par\smallskip
    If the restored state cannot reach the address in EPC, the fault is taken on the fetch at that
    address, not on the \tt{ERET}.\par\smallskip
-   In the user state \tt{ERET} raises the \italic{privileged instruction} exception.}
+   In the user state \tt{ERET} raises the \textit{privileged instruction} exception.}
   \ccodes{*}{*}{*}{*}{\cc{N}{Restored from the previous level of STATUS.}\cc{Z}{Restored from the previous level of STATUS.}\cc{V}{Restored from the previous level of STATUS.}\cc{C}{Restored from the previous level of STATUS.}}
   \formats{\fmteretlong}{}
   \fields{All bits other than the opcode and the function code are 0.\par}

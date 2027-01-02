@@ -9,7 +9,7 @@
    interrupted. The address must be a multiple of 4. A base of r0 means pc. The register rd = r0 is
    illegal, because the comparison value would be lost.\par\smallskip
    \tt{CAS} writes only when it succeeds. The access is translated as a write before the read starts, so
-   a page with W = 0 takes the \italic{TLB modified} exception even for a \tt{CAS} that would not have
+   a page with W = 0 takes the \textit{TLB modified} exception even for a \tt{CAS} that would not have
    stored. Any fault sets the W bit of CAUSE.}
   \exceptions{The exceptions \tt{CAS} can take, in the order of their priority.\par\smallskip
    \excmisalw

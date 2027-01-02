@@ -743,7 +743,7 @@ build(a: *Asm, mn: string, ops: Buf[Spanned[Operand]], head: Span) -> Result[Buf
 
     if mn == "LA" then return load_address(o)
 
-    Err(error(head, s"'${mn}' is not an instruction of the 48K"))
+    Err(error(head, s"'${mn}' is not an instruction of the 48000"))
 end build
 
 // Why `i`, which `isa.legal` refuses, is illegal: the reference's own reason where it names one.

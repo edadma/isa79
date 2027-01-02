@@ -1,16 +1,16 @@
-# Writers' guide to the 48K Programmer's Reference Manual
+# Writers' guide to the 48000 Programmer's Reference Manual
 
 The manual is one document in many files. `manual.texish` holds the type and frame macros, the cover,
-title, notice, preface, contents and colophon, and `\include`s one file per part, in order:
+title, notice, preface, contents and colophon, and `\input`s one file per part, in order:
 `section1.texish` to `section8.texish`, then `appendixa.texish`, `appendixb.texish`,
 `appendixc.texish`, `appendixd.texish`, `appendixe.texish`. **You write one of those files and touch no other.** The page numbers on the
 contents page are the director's to reconcile; report the number of pages your part runs to instead.
 
 ## Building
 
-Render from this directory with `texish manual.texish`. The manual needs texish 0.0.1 or later,
-the engine of github.com/texish/texish (`brew install edadma/tap/texish`); the engine before it, whose
-versions are 0.34 and lower, reads another macro language.
+Render from this directory with `texish manual.texish`. The manual needs texish 0.0.10 or
+later, the engine of github.com/texish/texish (`brew install edadma/tap/texish`). Commands, options and
+definitions are written as in LaTeX, which texish takes since 0.0.5; the names before that are errors.
 
 `formats.texish` is generated and git-ignored. Regenerate it from the repo root with
 `sysl run -p mangen --bin k48mangen . -- manual/formats.texish`, under marshal. Look at your pages
@@ -22,11 +22,11 @@ Each revision of the manual is a GitHub release of `edadma/isa79`, lettered A, B
 data book was revised. The README links to
 `releases/latest/download/48k-manual.pdf`, so the asset is always named exactly `48k-manual.pdf`.
 
-1. Set the next letter in `\def revision` at the top of the title page in `manual.texish`. It is
+1. Set the next letter in `\newcommand{\revision}` at the top of the title page in `manual.texish`. It is
    printed on the title page, the notice page's edition line and document number, and the colophon.
 2. Regenerate `formats.texish`, render, and look at the pages. The render must print no warnings.
 3. Land on dev, then tag `rev-<letter>` (lower case) on that commit and push the tag.
-4. `gh release create rev-<letter> --repo edadma/isa79 --title "48K Programmer's Reference Manual,
+4. `gh release create rev-<letter> --repo edadma/isa79 --title "48000 Programmer's Reference Manual,
    Revision <LETTER>" --notes-file <notes>`, then upload the rendered PDF named `48k-manual.pdf`. The
    notes say what changed since the previous revision.
 
@@ -104,23 +104,23 @@ In `manual.texish`:
   inside an instruction page's `\description`. Convert a sentence the sources already state; never add
   a fact for a box, and use few (about a dozen in the manual).
 - Table footnotes, as the 1979 manuals set them: `\tabmark{a}` is the raised marker, written in the
-  cell (`Z\tabmark{a}`). A table with notes is `\notedtable{\font ...\halign{...}}{\tablenote{a}{text}}`
+  cell (`Z\tabmark{a}`). A table with notes is `\notedtable{\fontsize...\halign{...}}{\tablenote{a}{text}}`
   in place of `\centerline{\vbox{...}}`: the macro measures the table and sets the notes, in 7 pt with
   the marker hung at the left, in a box of the table's width under its bottom rule, the two centred.
   Write the letters yourself, starting at a in every table, so they restart per table. The `\caption`
   follows as usual. Use a footnote for a qualification that several cells share or that would clutter a cell (Tables 4-2, 7-3,
   7-6); never invent one for a fact the cell can say.
 - `\sansbold{pt}`, `\sansreg{pt}`, `\sansblack{pt}` select the heading face at a size.
-- `\vfill\eject` ends a page. `\section` turns the running head off on the section's first page and
+- `\vfill\clearpage` ends a page. `\section` turns the running head off on the section's first page and
   on for every later page, so an opener page's text may run on to the next page; never set
   `headline` yourself and never shorten text to keep it on one page.
 
 Figures, as Section 2 builds them (read `section2.texish` for working examples):
 
-- `\picture width:\hsize height:N { ... }` opens a drawing; inside, `\rect{x y w h}`, `\line{x1 y1 x2 y2}`,
-  `\at anchor:left {x y}{{text}}`, `\dash{3 2}`, `\linetype{solid}` and `\for`. A coordinate that is
-  computed is written in parentheses, `\at anchor:left {(rx + 8, y / 2)}{...}`; a macro parameter that is
-  computed with is declared with `=`, `\def sidelabel y= label note {...}`.
+- `\picture[width=\hsize, height=N]{ ... }` opens a drawing; inside, `\rect{x y w h}`, `\line{x1 y1 x2 y2}`,
+  `\at[anchor=left]{x y}{{text}}`, `\dash{3 2}`, `\linetype{solid}` and `\for`. A coordinate that is
+  computed is written in parentheses, `\at[anchor=left]{(rx + 8, y / 2)}{...}`; a macro parameter that is
+  computed with is declared as a value, `\newcommand{\sidelabel}[y: value, label, note]{...}`.
 - `\regrow{n}{label}{note}` is one 32-bit register box with its label (Figure 2-1); `\bitends{y}` writes
   the bit numbers 31 and 0 above a box; `\sidelabel{y}{label}{note}` a label at the right;
   `\statussplit{k}` and `\statusname{k}{text}` divide and name a register at bit k.
@@ -128,7 +128,7 @@ Figures, as Section 2 builds them (read `section2.texish` for working examples):
   high bit first. `\set cw {n}` sets the cell width; redefine `\fieldlabel` to restyle names.
 - A ruled table is `\halign{\ruled...\cr ...}` as in Table 2-1; `\ruled` is the cell template.
 - Integer columns (codes, pin and bit numbers, clock counts, ranges, `8+4n`) are flush right
-  (`\ruled\hfil#\hskip 6pt`); symbols, flags and single letters are centred (`\ruled\hfil#\hfil\hskip 6pt`).
+  (`\ruled\hfil#\hspace{6pt}`); symbols, flags and single letters are centred (`\ruled\hfil#\hfil\hspace{6pt}`).
 - `\example{asm}{hex}{expansion}` is one row of an examples table.
 
 Instruction pages (`instructions.texish`, Section 8). A page is one call: `\regop` (a register
@@ -144,7 +144,7 @@ and ADDPC pages of `section8.texish` for working calls.
   `\withshort{count}`, `\sameas{}`, `\fieldrd`, `\fieldimm`.
 - Diagrams and examples are generated: `formats.texish` defines `\fmt<mnemonic>long`,
   `\fmt<mnemonic>short`, `\ex<mnemonic>long` and `\ex<mnemonic>short` (for example `\fmtaddlong`,
-  `\exaddshort`). Its header comment does not list them; `grep "^\\\\def" manual/formats.texish`
+  `\exaddshort`). Its header comment does not list them; `grep "^\\\\newcommand" manual/formats.texish`
   does. Never edit that file; if an encoding is wrong, report it.
 
 ## texish rules writers trip on
@@ -156,14 +156,14 @@ and ADDPC pages of `section8.texish` for working calls.
   starts a comment.
 - A control-sequence name is letters only: `\fmtaddlong`, never `\fmt_add_long` or `\ex2`.
 - What a macro sets ends with the macro. One that is there to set something writes `\keep\set` or
-  `\keep\def`, or `\global` where it has to outlast the group too.
+  `\keep\renewcommand`, or `\global` where it has to outlast the group too.
 - In an expression a word is a variable and a text stands in quotes: `\if {kind = "Figure"}`,
   `\if {given(count)}`, `\set gap = {hsize / 2}`.
 - A command does not swallow the space after it. Write `\larrow{} Source`, and close a symbol command
   that must touch a word with `{}`.
-- Package files (`\use`, such as `instructions.texish`) treat line breaks as layout; document files,
+- Package files (`\usepackage`, such as `instructions.texish`) treat line breaks as layout; document files,
   yours included, do not: a line break in a document is a space.
-- A page ends with `\vfill\eject`. Use `\par`, `\medskip`, `\smallskip` for spacing.
+- A page ends with `\vfill\clearpage`. Use `\par`, `\medskip`, `\smallskip` for spacing.
 
 ## Rule 9
 
